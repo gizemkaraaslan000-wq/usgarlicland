@@ -1,0 +1,132 @@
+using USGarlicLand.Domain.Common;
+using USGarlicLand.Domain.Enums;
+
+namespace USGarlicLand.Domain.Entities;
+
+/// <summary>
+/// Firma bilgileri — tekil kayıt (Id = 1).
+/// Kaynak: Genel Ayarlar ekranı "Firma Bilgileri" ve "İletişim" bölümleri.
+///
+/// UYARI: Stitch'teki VKN, MERSİS, ticaret sicil no, export@... e-postası ve
+/// +90 366 ... telefonu UYDURMADIR. Seed'e alınmaz; müşteriden alınacak
+/// (DATA_MODELS.md §0 ve §10).
+/// </summary>
+public class CompanySettings : BaseEntity
+{
+    public string LegalTitle { get; set; } = null!;
+    public string DisplayName { get; set; } = "US GARLIC LAND";
+
+    public string? TaxOffice { get; set; }
+    public string? TaxNumber { get; set; }
+    public string? TradeRegistryNo { get; set; }
+    public string? MersisNo { get; set; }
+
+    /// <summary>T.C. Ticaret Bakanlığı yetkili ihracatçı kodu.</summary>
+    public string? ExporterRegistrationCode { get; set; }
+
+    // İletişim — bu değerler müşteri kataloğundan doğrulanmıştır
+    public string? AddressLine { get; set; }           // "Mütevelli mevkii No:8"
+    public string? District { get; set; }              // "Taşköprü"
+    public string? City { get; set; }                  // "Kastamonu"
+    public string? PostalCode { get; set; }
+    public string CountryCode { get; set; } = "TR";
+
+    public string? Email { get; set; }                 // usgarlicland@gmail.com
+    public string? Phone1 { get; set; }                // +90 543 390 10 93
+    public string? Phone2 { get; set; }                // +90 545 768 84 62
+    public string? WhatsAppNumber { get; set; }
+    public string? InstagramHandle { get; set; }       // @usgarlicland
+
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
+
+    public int? LogoMediaAssetId { get; set; }
+
+    public MediaAsset? LogoMediaAsset { get; set; }
+}
+
+/// <summary>
+/// FİRMA seviyesindeki sertifikalar: GlobalG.A.P., ISO 22000, İyi Tarım Uygulamaları.
+///
+/// ProductDocument'tan ayrıdır: o ürün bazlıdır (parti analiz raporu, spesifikasyon
+/// föyü), bu ise tüm işletmeyi kapsar ve tek bir kayıttan tüm ürünlerde gösterilir.
+///
+/// YAYIN KURALI: sertifika public sitede ancak IsVerified = true VE ScanMediaAssetId
+/// dolu ise gösterilir. Belgesi yüklenmemiş bir sertifika numarası yayınlanmaz —
+/// GlobalG.A.P. numaraları alıcı tarafından herkese açık veritabanından
+/// doğrulanabildiği için bu bir uyum gerekliliğidir.
+/// </summary>
+public class CompanyCertificate : BaseEntity
+{
+    public string Name { get; set; } = null!;              // "GlobalG.A.P."
+    public string? Standard { get; set; }                  // "ISO 22000:2018"
+
+    /// <summary>GGN gibi doğrulanabilir numara.</summary>
+    public string? CertificateNumber { get; set; }
+
+    public string? IssuingBody { get; set; }
+    public DateOnly? ValidFrom { get; set; }
+    public DateOnly? ValidUntil { get; set; }
+
+    /// <summary>Sertifika taraması (PDF). Yüklenmeden public sitede gösterilmez.</summary>
+    public int? ScanMediaAssetId { get; set; }
+
+    /// <summary>Müşteri tarafından yazılı olarak beyan edildi mi.</summary>
+    public bool IsVerified { get; set; }
+
+    /// <summary>Verinin kaynağı — denetim izi.</summary>
+    public string? SourceNote { get; set; }
+
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
+
+    public MediaAsset? ScanMediaAsset { get; set; }
+}
+
+/// <summary>Sistem tercihleri — tekil kayıt (Id = 1). Kaynak: Ayarlar "Diller ve Bölge".</summary>
+public class SystemSettings : BaseEntity
+{
+    public string TimeZoneId { get; set; } = "Turkey Standard Time";  // GMT+03:00 İstanbul
+    public string CurrencyCode { get; set; } = "EUR";
+    public string DateFormat { get; set; } = "dd.MM.yyyy";
+
+    /// <summary>Sitenin varsayılan içerik dili — Ayarlar'daki radio seçimi.</summary>
+    public int DefaultLanguageId { get; set; }
+
+    public bool MaintenanceMode { get; set; }
+    public string? GoogleAnalyticsId { get; set; }
+
+    /// <summary>RFQ formu için saatlik istek limiti (bot koruması).</summary>
+    public int RfqRateLimitPerHour { get; set; } = 5;
+
+    public Language DefaultLanguage { get; set; } = null!;
+}
+
+/// <summary>Çalışma saatleri. Kaynak: public iletişim sayfası "Çalışma Saatleri" kartı.</summary>
+public class BusinessHours : BaseEntity
+{
+    public DayOfWeek DayOfWeek { get; set; }
+    public TimeOnly? OpenTime { get; set; }
+    public TimeOnly? CloseTime { get; set; }
+    public bool IsClosed { get; set; }
+
+    /// <summary>Ör. "(Sevk & Yükleme)" — TranslationKey ile 4 dilde.</summary>
+    public string? NoteKey { get; set; }
+}
+
+/// <summary>
+/// Bildirim tercihi. Kaynak: Ayarlar "Bildirimler" bölümü.
+/// UserId null ise sistem geneli varsayılan.
+/// </summary>
+public class NotificationSetting : BaseEntity
+{
+    public int? UserId { get; set; }
+    public NotificationType NotificationType { get; set; }
+    public bool IsEnabled { get; set; } = true;
+
+    /// <summary>Günlük özet için 08:30, haftalık rapor için pazartesi saati.</summary>
+    public TimeOnly? ScheduleTime { get; set; }
+    public DayOfWeek? ScheduleDayOfWeek { get; set; }
+
+    public User? User { get; set; }
+}

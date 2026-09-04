@@ -1,0 +1,329 @@
+/**
+ * Public site için API istemcisi.
+ *
+ * NEDEN `lib/api.ts` DEĞİL:
+ * `apiGet` httpOnly çerezden jeton okur ve jeton yoksa 401 döner. Public site
+ * ANONİMDİR — ziyaretçide çerez yoktur. Aynı yardımcıyı paylaşmak, panelin
+ * kimlik mantığını müşteriye açık sayfalara sızdırırdı. Bu yüzden ayrı, jetonsuz,
+ * `cookies()` çağırmayan bir istemci: sayfa böylece statik kabuk üretmeye de
+ * uygun kalır (çerez okuyan her bileşen dinamik render'a zorlanır).
+ *
+ * HATA STRATEJİSİ: fırlatmaz, `null` döner.
+ * Backend ayaktayken bile boş dönebilir (ürünlerin hepsi Draft, firma kaydı yok).
+ * Alıcıya açık bir sitede tek bir uç yüzünden 500 ekranı göstermek kabul edilemez;
+ * çağıran sayfa `null` durumunda o bölümü ya gizler ya da dürüst bir metin yazar.
+ * Sahte veri ÜRETİLMEZ.
+ */
+
+import { API_BASE_URL } from "./auth";
+import type { LocaleCode } from "./locale";
+
+// ─────────────────────────── API sözleşmesi ───────────────────────────
+// Kaynak: USGarlicLand.Application/PublicCatalog/Dtos/PublicCatalogDtos.cs
+// Enum'lar API'de İSİM olarak serileşir (JsonStringEnumConverter).
+
+export type PackagingFormat = "WithStalk" | "Stemless" | "Peeled" | "Powder";
+export type SizeGrade = "Large" | "Medium" | "Small" | "NotApplicable";
+
+/** Adın kaynağı. "none" ise istemci yapısal alanlardan kendi etiketini kurar. */
+export type NameSource = "translation" | "fallback" | "none";
+
+export interface PublicProductListItem {
+  slug: string;
+  sku: string;
+  categorySlug: string;
+  packagingFormat: PackagingFormat;
+  sizeGrade: SizeGrade;
+  bulbsPerPack: number | null;
+  netWeightMinG: number | null;
+  netWeightMaxG: number | null;
+  originText: string;
+  name: string | null;
+  nameSource: NameSource;
+  coverImageUrl: string | null;
+}
+
+export interface PublicVarietalSpec {
+  bulbDiameterMinMm: number | null;
+  bulbDiameterMaxMm: number | null;
+  bulbWeightMinG: number | null;
+  bulbWeightMaxG: number | null;
+  clovesPerBulbMin: number | null;
+  clovesPerBulbMax: number | null;
+  protectiveScalesMin: number | null;
+  protectiveScalesMax: number | null;
+  avgCloveWeightMinG: number | null;
+  avgCloveWeightMaxG: number | null;
+  shelfLifeMinMonths: number | null;
+  shelfLifeMaxMonths: number | null;
+  bulbScaleColor: string | null;
+  cloveScaleColor: string | null;
+  fleshColor: string | null;
+  anthocyaninLevel: string | null;
+  aromaProfile: string | null;
+  dryMatterLevel: string | null;
+  transportResistance: string | null;
+}
+
+/**
+ * Lojistik. `isAvailable === false` ise TÜM sayısal alanlar null'dır — backend
+ * dokuz zorunlu alan tamamlanmadan yarım tablo döndürmez. İstemci de yarım
+ * tablo ÇİZMEZ.
+ */
+export interface PublicLogistics {
+  isAvailable: boolean;
+  cartonLengthCm: number | null;
+  cartonWidthCm: number | null;
+  cartonHeightCm: number | null;
+  unitsPerCarton: number | null;
+  cartonsPerPallet: number | null;
+  palletType: string | null;
+  palletsPer20ft: number | null;
+  palletsPer40ftHq: number | null;
+  moqValue: number | null;
+  moqUnit: string | null;
+  leadTimeMinDays: number | null;
+  leadTimeMaxDays: number | null;
+  storageTempMinC: number | null;
+  storageTempMaxC: number | null;
+  requiresReefer: boolean;
+  incoterms: string[];
+}
+
+/** Yalnızca IsVerified = true olan iddialar buraya düşer. Liste boşsa bölüm çizilmez. */
+export interface PublicClaim {
+  claimType: string;
+  label: string;
+  minValue: number | null;
+  maxValue: number | null;
+  unit: string | null;
+  comparisonMinValue: number | null;
+  comparisonMaxValue: number | null;
+  comparisonLabel: string | null;
+}
+
+export interface PublicDocument {
+  documentType: string;
+  languageCode: string | null;
+  fileName: string;
+  fileSizeBytes: number;
+  pageCount: number | null;
+  /** Depo yolu değil, `/api/public/documents/{id}` biçiminde yetkili indirme ucu. */
+  downloadUrl: string;
+}
+
+export interface PublicHsCode {
+  code: string;
+  codeSystem: string;
+  countryIso: string | null;
+  regionCode: string | null;
+}
+
+export interface PublicGeographicalIndication {
+  productName: string;
+  indicationType: string;
+  fileNumber: string;
+  /** DateOnly — "2009-05-28". */
+  applicationDate: string;
+  registrationNumber: string;
+  registrationDate: string;
+  productGroup: string;
+  province: string;
+  applicant: string;
+}
+
+export interface PublicProductDetail {
+  slug: string;
+  sku: string;
+  categorySlug: string;
+  packagingFormat: PackagingFormat;
+  sizeGrade: SizeGrade;
+  bulbsPerPack: number | null;
+  netWeightMinG: number | null;
+  netWeightMaxG: number | null;
+  originText: string;
+  harvestSeason: string | null;
+  name: string | null;
+  nameSource: NameSource;
+  imageUrls: string[];
+  varietalSpecification: PublicVarietalSpec;
+  logistics: PublicLogistics;
+  claims: PublicClaim[];
+  hsCodes: PublicHsCode[];
+  documents: PublicDocument[];
+  geographicalIndication: PublicGeographicalIndication | null;
+}
+
+/** Yayın kuralı: doğrulanmış VE taraması yüklenmiş sertifikalar. Boşsa rozet çizilmez. */
+export interface PublicCertificate {
+  name: string;
+  standard: string | null;
+  certificateNumber: string | null;
+  issuingBody: string | null;
+  validUntil: string | null;
+  scanUrl: string | null;
+}
+
+export interface PublicProcessStep {
+  stepNumber: number;
+  slug: string;
+  iconName: string | null;
+}
+
+export interface PublicCompany {
+  displayName: string;
+  addressLine: string | null;
+  district: string | null;
+  city: string | null;
+  email: string | null;
+  phone1: string | null;
+  phone2: string | null;
+  instagramHandle: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  geographicalIndication: PublicGeographicalIndication | null;
+  certificates: PublicCertificate[];
+  processSteps: PublicProcessStep[];
+}
+
+// ─────────────────────────── İstemci ───────────────────────────
+
+/**
+ * Anonim GET. Hata, 404 ve ağ kopması ayrımı yapmaz — hepsi `null`.
+ * Çağıran taraf zaten "veri var mı" sorusunu soruyor; ayrıntılı hata sunucu
+ * günlüğüne yazılır, alıcının ekranına değil.
+ */
+async function publicGet<T>(path: string): Promise<T | null> {
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      headers: { Accept: "application/json" },
+      // Katalog ve firma bilgisi panelden anlık değiştirilebiliyor; alıcı bayat
+      // fiyat/spesifikasyon görmemeli.
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      console.warn(`[public-api] ${path} → HTTP ${response.status}`);
+      return null;
+    }
+
+    return (await response.json()) as T;
+  } catch (error) {
+    console.warn(
+      `[public-api] ${path} → ${error instanceof Error ? error.message : "bilinmeyen hata"}`,
+    );
+    return null;
+  }
+}
+
+/** Yayınlanmış ürünler. Hepsi Draft ise BOŞ DİZİ döner — bu bir hata değildir. */
+export function getPublicProducts(lang: LocaleCode): Promise<PublicProductListItem[] | null> {
+  return publicGet<PublicProductListItem[]>(
+    `/api/public/products?lang=${encodeURIComponent(lang)}`,
+  );
+}
+
+/** Ürün detayı. Slug yoksa veya ürün Draft ise API 404 döner → `null`. */
+export function getPublicProduct(
+  slug: string,
+  lang: LocaleCode,
+): Promise<PublicProductDetail | null> {
+  return publicGet<PublicProductDetail>(
+    `/api/public/products/${encodeURIComponent(slug)}?lang=${encodeURIComponent(lang)}`,
+  );
+}
+
+/** Firma bilgisi, coğrafi işaret kaydı, yayınlanabilir sertifikalar, üretim adımları. */
+export function getPublicCompany(): Promise<PublicCompany | null> {
+  return publicGet<PublicCompany>("/api/public/company");
+}
+
+/** Public belge indirme adresi — API mutlak yol döndürüyorsa olduğu gibi kullanılır. */
+export function documentHref(downloadUrl: string): string {
+  return downloadUrl.startsWith("http") ? downloadUrl : `${API_BASE_URL}${downloadUrl}`;
+}
+
+// ─────────────────────────── Teklif formu (RFQ) ───────────────────────────
+// Kaynak: PublicCatalogController.GetQuoteFormOptions + CreateQuoteRequestRequest
+
+export interface PublicCountryOption {
+  id: number;
+  isoAlpha2: string;
+  nameTr: string;
+  nameEn: string;
+  phoneCode: string | null;
+}
+
+export interface PublicIncotermOption {
+  id: number;
+  code: string;
+  descriptionTr: string | null;
+  descriptionEn: string | null;
+}
+
+export interface PublicProductOption {
+  id: number;
+  slug: string;
+  sku: string;
+  packagingFormat: PackagingFormat;
+  sizeGrade: SizeGrade;
+  bulbsPerPack: number | null;
+  netWeightMinG: number | null;
+  netWeightMaxG: number | null;
+  name: string | null;
+  nameSource: NameSource;
+}
+
+export interface PublicQuoteFormOptions {
+  countries: PublicCountryOption[];
+  incoterms: PublicIncotermOption[];
+  products: PublicProductOption[];
+}
+
+/** Enum'lar API'de isimle serileşir; sıraları Domain/Enums/Enums.cs ile birebir. */
+export type VolumeUnit = "Kg" | "MetricTon" | "Fcl20Reefer" | "Fcl40Reefer";
+export type RequestFrequency = "Spot" | "Monthly" | "Quarterly" | "Annual";
+export type ShipmentWindow =
+  | "Immediate"
+  | "Within15Days"
+  | "Within30Days"
+  | "NextHarvest";
+
+/** POST /api/quoterequests gövdesi. Sunucunun ürettiği alanlar burada YOKTUR. */
+export interface CreateQuoteRequestBody {
+  companyLegalName: string;
+  contactPerson: string;
+  corporateEmail: string;
+  phoneCountryCode?: string | null;
+  phoneNumber?: string | null;
+  countryId: number;
+  dischargePortText?: string | null;
+  vatOrRegistrationNo?: string | null;
+  website?: string | null;
+  volumeAmount: number;
+  volumeUnit: VolumeUnit;
+  frequency: RequestFrequency;
+  incotermId?: number | null;
+  shipmentWindow: ShipmentWindow;
+  specialRequirements?: string | null;
+  requestsCatalogue: boolean;
+  requestsSamples: boolean;
+  consentGiven: boolean;
+  productIds: number[];
+}
+
+/** 201 yanıtı — MAKBUZ. Panel alanları (iç not, atanan kişi) bilinçli olarak yok. */
+export interface QuoteRequestReceipt {
+  referenceNo: string;
+  receivedAt: string;
+  productCount: number;
+}
+
+/** Formun açılış verisi. Ülke/Incoterm listesi olmadan form kurulamaz. */
+export function getQuoteFormOptions(
+  lang: LocaleCode,
+): Promise<PublicQuoteFormOptions | null> {
+  return publicGet<PublicQuoteFormOptions>(
+    `/api/public/quote-form-options?lang=${encodeURIComponent(lang)}`,
+  );
+}

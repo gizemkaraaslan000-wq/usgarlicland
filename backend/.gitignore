@@ -1,0 +1,122 @@
+# ─────────────────────────────────────────────────────────────────────────
+# US GARLIC LAND — Backend (.NET 10)
+# ─────────────────────────────────────────────────────────────────────────
+
+# ── Derleme çıktıları ──
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+build/
+bld/
+[Ll]og/
+[Ll]ogs/
+
+# ── Yayın (publish) çıktıları ──
+publish/
+[Pp]ublish[Pp]rofiles/*.user
+*.[Pp]ublish.xml
+*.azurePubxml
+*.pubxml
+*.pubxml.user
+
+# ── Visual Studio / Rider / kullanıcıya özel ──
+.vs/
+.idea/
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+*.dotsettings.user
+
+# ── Test ve kapsam ──
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+coverage*.json
+coverage*.xml
+coverage*.info
+*.coverage
+*.coveragexml
+TestResults/
+
+# ── NuGet ──
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+!packages/build/
+*.nuget.props
+*.nuget.targets
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# ── Roslyn / MSBuild ara dosyalar ──
+*_i.c
+*_p.c
+*_h.h
+*.ilk
+*.meta
+*.obj
+*.iobj
+*.pch
+*.pdb
+*.ipdb
+*.pgc
+*.pgd
+*.rsp
+*.sbr
+*.tlb
+*.tli
+*.tlh
+*.tmp
+*.tmp_proj
+*_wpftmp.csproj
+*.vspscc
+*.vssscc
+.builds
+*.pidb
+*.svclog
+*.scc
+
+# ── SIRLAR ──────────────────────────────────────────────────────────────
+#
+# appsettings.Development.json BİLİNÇLİ OLARAK DEPOYA GİRMEZ.
+#
+# İçinde çalışan bir JWT imzalama anahtarı (Jwt:SigningKey) ve seed panel
+# şifresi (Seed:AdminPassword) var. Bunlar "yalnızca geliştirme" diye
+# etiketli olsa da gerçek anahtarlardır: ASPNETCORE_ENVIRONMENT yanlışlıkla
+# Development kalırsa bu anahtar üretimde devreye girer ve dosyayı okuyan
+# herkes geçerli jeton üretebilir (bkz. _DOCS/DEPLOYMENT_GUIDE.md, tuzak 1).
+#
+# Aynı dosya daha önce "dotnet publish" çıktısına da kopyalanıyordu; bu
+# .csproj'ta CopyToPublishDirectory="Never" ile kapatıldı. Depoya koymak o
+# düzeltmeyi anlamsız kılardı.
+#
+# Kurulum: appsettings.Development.example.json dosyasını kopyalayıp
+#          kendi değerlerinizi yazın.
+appsettings.Development.json
+appsettings.Local.json
+appsettings.*.Local.json
+secrets.json
+
+# ── Yüklenen dosyalar ──
+# Ziyaretçi/panel yüklemeleri kalıcı diskte durur, depoda değil.
+# wwwroot/uploads/.gitignore dizin iskeletini korur.
+src/USGarlicLand.Api/wwwroot/uploads/public/
+src/USGarlicLand.Api/wwwroot/uploads/private/
+
+# ── EF Core ──
+# Migration'lar DEPOYA GİRER (şema geçmişidir). Yalnızca üretilen script'ler hariç.
+migrate.sql
+*.dbmdl
+*.dbproj.schemaview

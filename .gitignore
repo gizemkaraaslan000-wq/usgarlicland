@@ -1,0 +1,50 @@
+# ─────────────────────────────────────────────────────────────────────────
+# US GARLIC LAND — depo geneli yok sayma kuralları
+#
+# Alt dizinlerin kendi .gitignore dosyaları vardır ve daha spesifik kuralları
+# onlar taşır:
+#   backend/.gitignore   — .NET derleme çıktıları ve sırlar
+#   frontend/.gitignore  — Node / Next.js çıktıları ve .env dosyaları
+# Buradaki kurallar depo genelinde geçerli olanlardır.
+# ─────────────────────────────────────────────────────────────────────────
+
+# ── İşletim sistemi ──
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# ── Editör / IDE ──
+.vs/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+.idea/
+*.swp
+*.swo
+*~
+
+# ── SIR GÜVENLİK AĞI ──────────────────────────────────────────────────────
+# Alt dizinlerdeki kurallar zaten sırları dışlıyor; bunlar ikinci savunma
+# hattıdır. Yeni bir proje klasörü eklendiğinde kimse kural yazmayı unutmasın.
+*.pfx
+*.p12
+*.key
+*.pem
+secrets.json
+appsettings.Secrets.json
+.env
+.env.*
+!.env.example
+
+# ── Yerel çalışma dosyaları ──
+*.log
+*.tmp
+/tmp/
+/scratch/

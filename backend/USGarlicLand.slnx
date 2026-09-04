@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/USGarlicLand.Api/USGarlicLand.Api.csproj" />
+    <Project Path="src/USGarlicLand.Application/USGarlicLand.Application.csproj" />
+    <Project Path="src/USGarlicLand.Domain/USGarlicLand.Domain.csproj" />
+    <Project Path="src/USGarlicLand.Infrastructure/USGarlicLand.Infrastructure.csproj" />
+  </Folder>
+</Solution>

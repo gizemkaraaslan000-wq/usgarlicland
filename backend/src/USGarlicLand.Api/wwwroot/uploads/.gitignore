@@ -1,0 +1,3 @@
+# Yuklenen dosyalar depoya girmez; dizin yapisi korunur.
+*
+!.gitignore

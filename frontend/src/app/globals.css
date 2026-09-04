@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+/* ============================================================================
+   US GARLIC LAND — Tasarım Token'ları
+   Kaynak: _DOCS/DESIGN_SYSTEM.md
+   Tailwind CSS v4 CSS-first konfigürasyon (@theme). tailwind.config.ts yoktur.
+   Buradaki her token otomatik olarak utility üretir:
+     --color-canvas       -> bg-canvas / text-canvas / border-canvas
+     --color-sage-deep    -> bg-sage-deep ...
+     --spacing-sidebar    -> w-sidebar / ml-sidebar ...
+   ========================================================================= */
+
+@theme {
+  /* ── Çekirdek marka paleti (müşteri kataloğundan piksel örneklemesiyle) ── */
+  --color-canvas: #dee1d8;          /* uygulama zemini — beyaz değil, gri değil */
+  --color-card: #ffffff;            /* içerik kartları, tablolar, modallar */
+
+  --color-sage-primary: #8e9a77;    /* marka ana yeşili — dekoratif yüzeyler */
+  --color-sage-dark: #707d5c;       /* sidebar zemini, koyu bantlar */
+  --color-sage-deep: #5b6749;       /* BİRİNCİL AKSİYON — buton dolgusu, aktif nav */
+  --color-sage-secondary: #576243;
+  --color-sage-hover: #7c8968;      /* sidebar nav hover */
+
+  --color-gold-accent: #8c8517;     /* antik altın — CI mührü, premium onay */
+  --color-gold-champagne: #f7e5a3;  /* altın highlight — çok seyrek */
+
+  --color-text-main: #0f0f0f;
+  --color-text-muted: #5a6250;      /* sage tonlu gri */
+
+  --color-border-light: #c3cbb8;    /* kart/input kenarlığı, ayraç */
+  --color-row-rule: #e4e8dc;        /* tablo satır ayracı */
+  --color-surface-subtle: #f1f3ec;  /* referans alanı, mono chip zemini */
+  --color-clove-pink: #e8cfc9;      /* mikro aksan — yalnız RTL/bidi chip'leri */
+
+  /* Panel ekranlarında ortaya çıkan, ilk yazımda eksik kalan tonlar.
+     Kod içinde sabit hex yazılmasın diye token'a alındı. */
+  --color-text-faint: #9aa48c;      /* placeholder, "veri yok" göstergeleri */
+  --color-inherited-bg: #f4f6f1;    /* devralınan/salt okunur blok zemini */
+  --color-inherited-border: #a9b58f;/* devralınan blok kenarlığı — normalden koyu */
+
+  /* ── Durum renkleri (sage ile uyumlu; saf kırmızı YOK) ── */
+  --color-status-info-fg: #2f5155;
+  --color-status-info-bg: #e0eaea;
+  --color-status-warning-fg: #6b5510;
+  --color-status-warning-bg: #f6edcf;
+  --color-status-progress-fg: #4e6b43;
+  --color-status-progress-bg: #eaeee3;
+  --color-status-success-fg: #3d5535;
+  --color-status-success-bg: #e3ebdb;
+  --color-status-danger-fg: #7a3521;   /* terracotta — asla saf kırmızı değil */
+  --color-status-danger-bg: #f5e3dc;
+
+  /* ── Tipografi ──
+     Fraunces: YALNIZCA public sitenin başlıkları
+     Inter:    public gövde metni + admin panelinin TAMAMI
+     Onaylanan karar (DESIGN_SYSTEM.md §4.1) */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* ── Geometri ── */
+  --radius-DEFAULT: 6px;   /* kart, input, buton */
+  --radius-lg: 8px;        /* sürükle-bırak alanı, modal */
+  --radius-badge: 4px;     /* rozet, chip — ASLA 999px */
+
+  /* ── Bileşen ölçüleri ── */
+  --spacing-sidebar: 264px;
+  --spacing-sidebar-collapsed: 72px;
+  --spacing-topbar: 56px;
+  --spacing-actionbar: 56px;
+  --spacing-row-compact: 36px;
+  --spacing-row-normal: 44px;
+  --spacing-row-comfortable: 56px;
+  --spacing-input: 40px;        /* admin */
+  --spacing-input-public: 44px; /* public form */
+
+  /* ── Yükseklik: gölge kullanılmaz, tek istisna kaydırılmış topbar ── */
+  --shadow-scrolled: 0 6px 8px -8px rgb(58 66 48 / 0.16);
+
+  /* ── Kırılma noktaları ── */
+  --breakpoint-sm: 390px;
+  --breakpoint-md: 900px;
+  --breakpoint-lg: 1280px;
+  --breakpoint-xl: 1440px;
+}
+
+/* ============================================================================
+   Temel katman
+   ========================================================================= */
+
+@layer base {
+  html {
+    /* Türkçe nokta/noktasız i ve Almanca uzun kelimeler için gerekli.
+       lang attribute'u layout.tsx'te locale'e göre set edilir. */
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-text-main);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* ZORUNLU: tüm sayılar tabular hizalı.
+     Panelin bütün tipografik iddiası bu — rakam sütunları dikey hizalanmalı. */
+  body,
+  table,
+  input,
+  textarea,
+  select,
+  button {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  /* Public site başlıkları serif; admin panelde .font-sans ile ezilir. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  /* Arapça bir kademe büyük — okunabilirlik (DESIGN_SYSTEM.md §4.2) */
+  :lang(ar) {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  /* Tek global focus kuralı — istisnasız her yerde */
+  :focus-visible {
+    outline: 2px solid var(--color-sage-deep);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: #9aa48c;
+  }
+}
+
+/* ============================================================================
+   Yardımcı sınıflar
+   ========================================================================= */
+
+@layer utilities {
+  /* Admin panelde serif başlık kullanılmaz */
+  .admin-surface h1,
+  .admin-surface h2,
+  .admin-surface h3,
+  .admin-surface h4 {
+    font-family: var(--font-sans);
+  }
+
+  /* Geniş içerik (tablo, diyagram) kendi kabında yatay kayar;
+     sayfa gövdesi asla yatay kaymaz. */
+  .scroll-x {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+}

@@ -1,0 +1,221 @@
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using USGarlicLand.Domain.Common;
+using USGarlicLand.Domain.Entities;
+
+namespace USGarlicLand.Infrastructure.Data;
+
+/// <summary>
+/// US GARLIC LAND ihracat portalı veritabanı bağlamı.
+/// Mimari kararlar için bkz. _DOCS/DATA_MODELS.md
+/// </summary>
+public class AppDbContext : DbContext
+{
+    private readonly ICurrentUserProvider? _currentUser;
+
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+    public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserProvider currentUser)
+        : base(options) => _currentUser = currentUser;
+
+    // ── Kimlik ──
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    // ── Referans ──
+    public DbSet<Country> Countries => Set<Country>();
+    public DbSet<Port> Ports => Set<Port>();
+    public DbSet<Incoterm> Incoterms => Set<Incoterm>();
+    public DbSet<Language> Languages => Set<Language>();
+
+    // ── i18n ──
+    public DbSet<TranslationKey> TranslationKeys => Set<TranslationKey>();
+    public DbSet<TranslationValue> TranslationValues => Set<TranslationValue>();
+    public DbSet<TranslationGlossary> TranslationGlossaries => Set<TranslationGlossary>();
+
+    // ── Medya ──
+    public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
+    public DbSet<MediaAssetAltText> MediaAssetAltTexts => Set<MediaAssetAltText>();
+    public DbSet<MediaTag> MediaTags => Set<MediaTag>();
+    public DbSet<MediaAssetTag> MediaAssetTags => Set<MediaAssetTag>();
+
+    // ── Katalog ──
+    public DbSet<GeographicalIndication> GeographicalIndications => Set<GeographicalIndication>();
+    public DbSet<VarietalSpecification> VarietalSpecifications => Set<VarietalSpecification>();
+    public DbSet<VarietalOverride> VarietalOverrides => Set<VarietalOverride>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Product> Products => Set<Product>();
+
+    // ── Lojistik ──
+    public DbSet<ProductLogistics> ProductLogistics => Set<ProductLogistics>();
+    public DbSet<ProductHsCode> ProductHsCodes => Set<ProductHsCode>();
+    public DbSet<ProductIncoterm> ProductIncoterms => Set<ProductIncoterm>();
+    public DbSet<ProductTargetMarket> ProductTargetMarkets => Set<ProductTargetMarket>();
+    public DbSet<ProductMedia> ProductMedia => Set<ProductMedia>();
+
+    // ── Belgeler ──
+    public DbSet<ProductDocument> ProductDocuments => Set<ProductDocument>();
+    public DbSet<ProductClaim> ProductClaims => Set<ProductClaim>();
+
+    // ── RFQ ──
+    public DbSet<QuoteRequest> QuoteRequests => Set<QuoteRequest>();
+    public DbSet<QuoteRequestItem> QuoteRequestItems => Set<QuoteRequestItem>();
+    public DbSet<QuoteRequestStatusHistory> QuoteRequestStatusHistories => Set<QuoteRequestStatusHistory>();
+
+    // ── İçerik ──
+    public DbSet<Page> Pages => Set<Page>();
+    public DbSet<PageSection> PageSections => Set<PageSection>();
+    public DbSet<ProcessStep> ProcessSteps => Set<ProcessStep>();
+    public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
+
+    // ── Sistem ──
+    public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
+    public DbSet<CompanyCertificate> CompanyCertificates => Set<CompanyCertificate>();
+    public DbSet<SystemSettings> SystemSettings => Set<SystemSettings>();
+    public DbSet<BusinessHours> BusinessHours => Set<BusinessHours>();
+    public DbSet<NotificationSetting> NotificationSettings => Set<NotificationSetting>();
+    public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        base.OnModelCreating(b);
+
+        b.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        ApplyGlobalConventions(b);
+        ApplySoftDeleteFilters(b);
+    }
+
+    /// <summary>
+    /// DATA_MODELS.md §9 konvansiyonları:
+    /// enum'lar nvarchar, decimal precision açıkça verilir, string'ler sınırlıdır.
+    /// </summary>
+    private static void ApplyGlobalConventions(ModelBuilder b)
+    {
+        foreach (var entity in b.Model.GetEntityTypes())
+        {
+            foreach (var prop in entity.GetProperties())
+            {
+                var type = Nullable.GetUnderlyingType(prop.ClrType) ?? prop.ClrType;
+
+                // Enum'lar okunabilirlik için metin olarak saklanır
+                if (type.IsEnum)
+                {
+                    prop.SetProviderClrType(typeof(string));
+                    prop.SetMaxLength(40);
+                }
+
+                // Varsayılan decimal precision bırakılmaz
+                if (type == typeof(decimal) && prop.GetPrecision() is null)
+                {
+                    prop.SetPrecision(12);
+                    prop.SetScale(3);
+                }
+
+                // Sınırsız nvarchar(max) kolonlarını engelle (uzun metin alanları hariç)
+                if (type == typeof(string) && prop.GetMaxLength() is null && !IsLongText(prop.Name))
+                {
+                    prop.SetMaxLength(256);
+                }
+            }
+        }
+
+        static bool IsLongText(string name) =>
+            name is "Value" or "Message" or "InternalNotes" or "SpecialRequirements"
+                 or "ContextNote" or "SettingsJson" or "OldValues" or "NewValues"
+                 or "Description" or "Caption" or "AddressLine" or "Reason"
+                 or "AltText" or "SourceNote" or "Note" or "UserAgent";
+    }
+
+    /// <summary>
+    /// Query filter'ı kendi konfigürasyon sınıfında tanımlanan entity'ler.
+    /// Bunlar hem kendisi soft-delete edilebilir hem de soft-delete edilebilir bir
+    /// principal'a zorunlu bağlı olduğu için birleşik filtre gerektirir; generic pass
+    /// bunları ezmemelidir.
+    /// </summary>
+    private static readonly HashSet<Type> ExplicitlyFilteredTypes =
+    [
+        typeof(Product),
+        typeof(ProductDocument)
+    ];
+
+    /// <summary>
+    /// Soft delete uygulayan entity'ler için global query filter.
+    ///
+    /// Bağımlı (dependent) entity'lerin filtreleri konfigürasyon sınıflarında tanımlıdır:
+    /// principal soft-delete edildiğinde alt kayıtların sorgulardan düşmesi gerekir,
+    /// aksi halde silinmiş bir ürünün lojistiği/medyası/belgesi listelenmeye devam eder.
+    /// </summary>
+    private static void ApplySoftDeleteFilters(ModelBuilder b)
+    {
+        foreach (var entity in b.Model.GetEntityTypes())
+        {
+            if (!typeof(ISoftDeletable).IsAssignableFrom(entity.ClrType)) continue;
+            if (ExplicitlyFilteredTypes.Contains(entity.ClrType)) continue;
+
+            var param = Expression.Parameter(entity.ClrType, "e");
+            var body = Expression.Equal(
+                Expression.Property(param, nameof(ISoftDeletable.IsDeleted)),
+                Expression.Constant(false));
+
+            b.Entity(entity.ClrType).HasQueryFilter(Expression.Lambda(body, param));
+        }
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        ApplyAuditInformation();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    public override int SaveChanges()
+    {
+        ApplyAuditInformation();
+        return base.SaveChanges();
+    }
+
+    /// <summary>CreatedAt/UpdatedAt ve kullanıcı alanlarını otomatik doldurur.</summary>
+    private void ApplyAuditInformation()
+    {
+        var now = DateTime.UtcNow;
+        var userId = _currentUser?.UserId;
+
+        foreach (var entry in ChangeTracker.Entries<IAuditable>())
+        {
+            switch (entry.State)
+            {
+                case EntityState.Added:
+                    entry.Entity.CreatedAt = now;
+                    entry.Entity.CreatedByUserId ??= userId;
+                    break;
+
+                case EntityState.Modified:
+                    entry.Entity.UpdatedAt = now;
+                    entry.Entity.UpdatedByUserId = userId ?? entry.Entity.UpdatedByUserId;
+                    break;
+            }
+        }
+
+        // Soft delete: silme isteğini güncellemeye çevir
+        foreach (var entry in ChangeTracker.Entries<ISoftDeletable>())
+        {
+            if (entry.State != EntityState.Deleted) continue;
+
+            entry.State = EntityState.Modified;
+            entry.Entity.IsDeleted = true;
+            entry.Entity.DeletedAt = now;
+        }
+    }
+}
+
+/// <summary>
+/// Denetim alanlarını doldurmak için oturumdaki kullanıcıyı sağlar.
+/// Api katmanında HttpContext'ten okunan bir implementasyon ile kaydedilir.
+/// </summary>
+public interface ICurrentUserProvider
+{
+    int? UserId { get; }
+}

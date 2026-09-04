@@ -1,0 +1,215 @@
+import Link from "next/link";
+import { chrome, formatDateOnly, withLang, type LocaleCode } from "@/lib/locale";
+import type { PublicCompany } from "@/lib/public-api";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+
+/**
+ * Public site alt bilgisi.
+ *
+ * TÜM İLETİŞİM VERİSİ API'DEN GELİR (`/api/public/company`). Burada tek bir
+ * telefon, e-posta veya adres SABİT YAZILMAZ: alıcı bu numarayı arayacak.
+ * Firma kaydı okunamazsa (API kapalı, kayıt tanımsız) iletişim kolonu yerine
+ * dürüst bir satır çıkar — uydurma bir numara değil.
+ *
+ * Sunucu bileşenidir; veriyi çağıran sayfa çeker ve prop olarak geçer.
+ */
+export function SiteFooter({
+  lang,
+  company,
+}: {
+  lang: LocaleCode;
+  company: PublicCompany | null;
+}) {
+  const t = chrome(lang);
+  const gi = company?.geographicalIndication ?? null;
+
+  const addressParts = [company?.addressLine, company?.district, company?.city].filter(
+    (part): part is string => Boolean(part && part.trim()),
+  );
+
+  const instagramHandle = company?.instagramHandle?.replace(/^@/, "").trim() || null;
+  const phones = [company?.phone1, company?.phone2].filter(
+    (phone): phone is string => Boolean(phone && phone.trim()),
+  );
+
+  const hasContact = Boolean(company?.email) || phones.length > 0 || Boolean(instagramHandle);
+
+  // Menüdeki gibi: sayfalar henüz yok, bağlantı yerine sönük etiket gösterilir.
+  const sitemap = [
+    { key: "home", label: t.nav.home, href: withLang("/", lang) },
+    { key: "products", label: t.nav.products, href: withLang("/products", lang) },
+    { key: "quote", label: t.requestQuote, href: withLang("/quote", lang) },
+    { key: "difference", label: t.nav.difference, href: null },
+    { key: "story", label: t.nav.story, href: null },
+    { key: "quality", label: t.nav.quality, href: null },
+    { key: "contact", label: t.nav.contact, href: null },
+  ];
+
+  return (
+    <footer className="mt-auto bg-sage-dark text-canvas">
+      {/* Üst altın hairline — altın yalnızca ince çizgi olarak kullanılır. */}
+      <div aria-hidden="true" className="h-px w-full bg-gold-accent" />
+
+      <div className="mx-auto max-w-[1440px] px-6 py-16">
+        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
+          {/* ── Marka ve adres ── */}
+          <div>
+            <h2 className="font-display text-[18px] font-semibold tracking-[0.06em] text-canvas">
+              {company?.displayName ?? t.brandLine}
+            </h2>
+
+            {addressParts.length > 0 ? (
+              <address className="mt-3 text-[13px] leading-6 not-italic text-canvas/75">
+                {addressParts.map((part) => (
+                  <span key={part} className="block">
+                    {part}
+                  </span>
+                ))}
+              </address>
+            ) : (
+              <p className="mt-3 text-[13px] leading-6 text-canvas/60">{t.brandPlace}</p>
+            )}
+          </div>
+
+          {/* ── İletişim ── */}
+          <div>
+            <FooterHeading>{t.footer.contact}</FooterHeading>
+
+            {hasContact ? (
+              <dl className="mt-3 space-y-2 text-[13px] leading-6">
+                {company?.email && (
+                  <div>
+                    <dt className="sr-only">{t.footer.email}</dt>
+                    <dd>
+                      <a
+                        href={`mailto:${company.email}`}
+                        className="text-canvas/85 underline-offset-4 hover:underline"
+                      >
+                        {company.email}
+                      </a>
+                    </dd>
+                  </div>
+                )}
+
+                {phones.map((phone) => (
+                  <div key={phone}>
+                    <dt className="sr-only">{t.footer.phone}</dt>
+                    <dd>
+                      <a
+                        href={`tel:${phone.replace(/[^\d+]/g, "")}`}
+                        dir="ltr"
+                        className="text-canvas/85 underline-offset-4 hover:underline"
+                      >
+                        <bdi>{phone}</bdi>
+                      </a>
+                    </dd>
+                  </div>
+                ))}
+
+                {instagramHandle && (
+                  <div>
+                    <dt className="sr-only">{t.footer.instagram}</dt>
+                    <dd>
+                      <a
+                        href={`https://www.instagram.com/${instagramHandle}`}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="text-canvas/85 underline-offset-4 hover:underline"
+                      >
+                        <bdi>@{instagramHandle}</bdi>
+                      </a>
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            ) : (
+              <p className="mt-3 text-[13px] leading-6 text-canvas/60">
+                {t.footer.contactUnavailable}
+              </p>
+            )}
+          </div>
+
+          {/* ── Site haritası ── */}
+          <div>
+            <FooterHeading>{t.footer.sitemap}</FooterHeading>
+            <ul className="mt-3 space-y-2 text-[13px] leading-6">
+              {sitemap.map((item) => (
+                <li key={item.key}>
+                  {item.href ? (
+                    <Link
+                      href={item.href}
+                      className="text-canvas/85 underline-offset-4 hover:underline"
+                    >
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <span aria-disabled="true" className="cursor-default text-canvas/45">
+                      {item.label}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* ── Dil ── */}
+          <div>
+            <FooterHeading>{t.footer.language}</FooterHeading>
+            <LanguageSwitcher current={lang} label={t.footer.language} className="mt-3" />
+          </div>
+        </div>
+      </div>
+
+      {/* ── CI satırı ── yalnızca kayıt API'den geldiyse. */}
+      <div className="border-t border-canvas/15">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-6 py-5 text-[11px] tracking-[0.04em] text-canvas/70 md:flex-row md:items-center md:justify-between">
+          {gi ? (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <GoldSeal />
+              <span>{gi.productName}</span>
+              <Divider />
+              <span>{gi.indicationType}</span>
+              <Divider />
+              <span className="font-mono">Tescil No {gi.registrationNumber}</span>
+              <Divider />
+              <span className="font-mono">{formatDateOnly(gi.registrationDate, lang)}</span>
+            </p>
+          ) : (
+            <p>{company?.displayName ?? t.brandLine}</p>
+          )}
+
+          <p className="text-canvas/55">
+            © <span className="font-mono">{new Date().getFullYear()}</span>{" "}
+            {company?.displayName ?? t.brandLine} · {t.footer.rights}
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+function FooterHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-canvas/60">
+      {children}
+    </h3>
+  );
+}
+
+function Divider() {
+  return (
+    <span aria-hidden="true" className="text-gold-accent">
+      ·
+    </span>
+  );
+}
+
+/** Coğrafi işaret mührü — ince çizgi, dolgu yok. */
+function GoldSeal() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="0.9" />
+      <circle cx="8" cy="8" r="4.5" stroke="currentColor" strokeWidth="0.6" strokeDasharray="1 2" />
+    </svg>
+  );
+}

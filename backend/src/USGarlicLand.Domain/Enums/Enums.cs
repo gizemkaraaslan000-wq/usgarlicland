@@ -1,0 +1,232 @@
+namespace USGarlicLand.Domain.Enums;
+
+// Tüm enum'lar veritabanına nvarchar olarak yazılır (HasConversion<string>()).
+// Gerekçe: DATA_MODELS.md §9 — DB okunabilirliği ve rapor/SQL sorgularında anlaşılırlık.
+
+// ─────────────────────────────── Katalog ───────────────────────────────
+
+/// <summary>Ürünün ambalaj formatı. Kaynak: admin ürün ekranı "Form" segmenti.</summary>
+public enum PackagingFormat
+{
+    WithStalk,   // Saplı fileli
+    Stemless,    // Sapsız (baş) fileli
+    Peeled,      // Soyulmuş
+    Powder       // Toz
+}
+
+/// <summary>SKU boy sınıfı. Toz ve soyulmuş üründe NotApplicable.</summary>
+public enum SizeGrade
+{
+    Large,
+    Medium,
+    Small,
+    NotApplicable
+}
+
+public enum ProductStatus
+{
+    Draft,
+    Published,
+    Archived
+}
+
+// ─────────────────────────────── Lojistik ───────────────────────────────
+
+public enum MoqUnit
+{
+    Kg,
+    MetricTon,
+    Carton,
+    Fcl
+}
+
+public enum PalletType
+{
+    Euro1200x800,
+    Iso1200x1000
+}
+
+/// <summary>
+/// Gümrük kodu sistemi. Admin 12 haneli GTİP, public site HS-8 gösteriyor;
+/// aynı ürün için varış ülkesine göre farklı kod olabilir (DATA_MODELS.md §1, Karar 2).
+/// </summary>
+public enum HsCodeSystem
+{
+    Gtip12,
+    Hs6,
+    Hs8,
+    Cn8,
+    Taric10
+}
+
+// ─────────────────────────────── Belgeler ───────────────────────────────
+
+public enum ProductDocumentType
+{
+    Phytosanitary,        // Bitki Sağlık Sertifikası
+    MrlAnalysis,          // Pestisit kalıntı analiz raporu
+    GlobalGap,
+    CertificateOfOrigin,  // Menşe şahadetnamesi
+    Eur1,                 // AB dolaşım belgesi
+    SpecSheet,            // Spesifikasyon föyü
+    LabAnalysis
+}
+
+public enum ProductDocumentStatus
+{
+    Missing,
+    Uploaded,
+    Expired,
+    Rejected
+}
+
+/// <summary>
+/// Laboratuvar/belge teyidi gerektiren teknik iddialar.
+/// IsVerified = false iken public API'den DÖNDÜRÜLMEZ (DATA_MODELS.md §0 ve §3.7).
+/// </summary>
+public enum ProductClaimType
+{
+    Selenium,
+    Allicin,
+    Nutrition,
+    Certification,
+    Other
+}
+
+// ─────────────────────────────── RFQ / CRM ───────────────────────────────
+
+/// <summary>Teklif talebi yaşam döngüsü. Kaynak: admin panel durum filtresi ve rozetleri.</summary>
+public enum QuoteRequestStatus
+{
+    New,             // Yeni
+    UnderReview,     // İnceleniyor
+    OnHold,          // Beklemede
+    SampleSent,      // Numune gönderildi
+    Quoted,          // Teklif verildi
+    Won,             // Kazanıldı
+    Lost,            // Kaybedildi
+    Irrelevant       // İlgisiz / spam
+}
+
+public enum VolumeUnit
+{
+    Kg,
+    MetricTon,
+    Fcl20Reefer,
+    Fcl40Reefer
+}
+
+public enum RequestFrequency
+{
+    Spot,
+    Monthly,
+    Quarterly,
+    Annual
+}
+
+public enum ShipmentWindow
+{
+    Immediate,
+    Within15Days,
+    Within30Days,
+    NextHarvest
+}
+
+public enum QuoteRequestSource
+{
+    WebForm,
+    Manual,
+    Email
+}
+
+// ─────────────────────────────── İletişim ───────────────────────────────
+
+/// <summary>Kaynak: public iletişim formu "Konu" seçeneği.</summary>
+public enum ContactSubject
+{
+    WholesaleExport,      // Toptan satış & ihracat talebi
+    SpecsAndReports,      // Ürün spesifikasyonları & analiz raporları
+    FacilityVisitSample,  // Tesis ziyareti & numune isteği
+    Other
+}
+
+public enum ContactMessageStatus
+{
+    New,
+    Read,
+    Replied,
+    Spam
+}
+
+// ─────────────────────────────── i18n ───────────────────────────────
+
+/// <summary>Kaynak: çeviri editörü rozetleri.</summary>
+public enum TranslationStatus
+{
+    Missing,      // Eksik dize
+    Draft,        // Taslak
+    NeedsReview,  // İncelemede
+    Outdated,     // Kaynak sonradan değişti
+    Approved      // Doğrulandı
+}
+
+/// <summary>Çeviri editöründeki "Modül" filtresi.</summary>
+public enum TranslationModule
+{
+    Common,
+    Marketing,
+    ProductCatalog,
+    ProformaLogistics
+}
+
+// ─────────────────────────────── Medya ───────────────────────────────
+
+public enum MediaType
+{
+    Image,
+    Pdf,
+    Document
+}
+
+// ─────────────────────────────── İçerik ───────────────────────────────
+
+public enum PageStatus
+{
+    Draft,
+    Published,
+    Archived
+}
+
+public enum PageSectionType
+{
+    Hero,
+    RichText,
+    ImageBand,
+    StatGrid,
+    PullQuote,
+    Timeline,
+    TeamGrid,
+    ProductGrid,
+    CertificateRecord,
+    CallToAction
+}
+
+// ─────────────────────────────── Sistem ───────────────────────────────
+
+public enum NotificationType
+{
+    NewRfqEmail,
+    DailyDigest,
+    WeeklyReport
+}
+
+public enum AuditAction
+{
+    Created,
+    Updated,
+    Deleted,
+    Published,
+    Unpublished,
+    Login,
+    LoginFailed
+}

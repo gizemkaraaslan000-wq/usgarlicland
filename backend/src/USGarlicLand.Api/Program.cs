@@ -1,0 +1,223 @@
+using System.Text;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
+using USGarlicLand.Application.Storage;
+using USGarlicLand.Infrastructure.Storage;
+using USGarlicLand.Api.Infrastructure;
+using USGarlicLand.Infrastructure.Data;
+using USGarlicLand.Infrastructure.Data.Seeding;
+using USGarlicLand.Infrastructure.Identity;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
+
+builder.Services.AddControllers()
+    .AddJsonOptions(o =>
+        // Enum'lar veritabanında nvarchar olarak saklanıyor ve query string'de
+        // isimle bağlanıyor. Gövdede sayı beklemek asimetri yaratır ve panel
+        // istemcisini enum sıralamasına bağımlı kılar — isimle serileştirilir.
+        o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// ─────────────────────────────── EF Core ───────────────────────────────
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(
+        builder.Configuration.GetConnectionString("DefaultConnection"),
+        sql => sql
+            .MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)
+            // Detay uçları birden çok koleksiyon projekte ediyor; tek sorguda
+            // kartezyen patlama olur (EF Query[20504] uyarısı).
+            .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
+
+// ─────────────────────────────── Kimlik doğrulama ───────────────────────────────
+
+builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
+
+var jwt = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>() ?? new JwtSettings();
+
+// İmzalama anahtarı olmadan veya zayıf anahtarla açılış YAPILMAZ.
+// Sessizce varsayılan bir anahtara düşmek, üretimde herkesin jeton üretebilmesi demektir.
+if (string.IsNullOrWhiteSpace(jwt.SigningKey) || Encoding.UTF8.GetByteCount(jwt.SigningKey) < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:SigningKey tanımlı değil veya 32 bayttan kısa. "
+        + "Geliştirmede appsettings.Development.json, üretimde Jwt__SigningKey ortam değişkeni kullanın.");
+}
+
+builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<AuthService>();
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwt.Issuer,
+            ValidAudience = jwt.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
+            // Varsayılan 5 dakikalık tolerans, 15 dakikalık jetonun ömrünü %33 uzatır.
+            ClockSkew = TimeSpan.Zero,
+        };
+    });
+
+builder.Services.AddAuthorizationBuilder()
+    // EMNİYET KEMERİ: [Authorize] yazmayı unutan her uç yine de kimlik ister.
+    // Anonim erişim bilinçli bir karardır ve [AllowAnonymous] ile açıkça belirtilir.
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+    // Panelin asgari kapısı: kimlik doğrulanmış VE beş panel rolünden birine sahip.
+    .AddPolicy(AuthorizationPolicies.AdminPanel, p => p.RequireAuthenticatedUser().RequireRole(RoleNames.All))
+    .AddPolicy(AuthorizationPolicies.CatalogWrite, p => p.RequireRole(
+        RoleNames.Admin, RoleNames.QualityLogistics, RoleNames.ContentEditor))
+    .AddPolicy(AuthorizationPolicies.RfqWrite, p => p.RequireRole(
+        RoleNames.Admin, RoleNames.ExportOperator))
+    .AddPolicy(AuthorizationPolicies.TranslationWrite, p => p.RequireRole(
+        RoleNames.Admin, RoleNames.Translator, RoleNames.ContentEditor))
+    .AddPolicy(AuthorizationPolicies.SettingsWrite, p => p.RequireRole(RoleNames.Admin));
+
+// ─────────────────────────────── Hız sınırı ───────────────────────────────
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // Giriş ve yenileme: IP başına dakikada 10 deneme.
+    options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+
+    /*
+     * Public RFQ formu: IP başına saatlik gönderim sınırı.
+     *
+     * Değer YAPILANDIRMADAN okunur. Sabit kodlanmıştı; geliştirme sırasında
+     * formu birkaç kez denemek limiti bitiriyor ve bir saat boyunca test
+     * yapılamıyordu. Üretim varsayılanı 5 olarak kalır, geliştirmede
+     * appsettings.Development.json bunu yükseltir.
+     *
+     * NOT: SystemSettings.RfqRateLimitPerHour veritabanında da duruyor ama
+     * BURADA KULLANILMIYOR — hız sınırı DI kurulurken, veritabanına
+     * erişilmeden önce yapılandırılıyor. İkisini birleştirmek için limiter'ın
+     * her istekte ayarı okuması gerekir; şimdilik yapılandırma tek kaynak.
+     */
+    var rfqLimit = builder.Configuration.GetValue("RateLimit:PublicFormPerHour", 5);
+
+    options.AddPolicy("public-form", context => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions { PermitLimit = rfqLimit, Window = TimeSpan.FromHours(1) }));
+});
+
+// ─────────────────────────────── Diğer servisler ───────────────────────────────
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserProvider, HttpCurrentUserProvider>();
+builder.Services.AddScoped<DbSeeder>();
+
+// ─────────────────────────────── Dosya deposu ───────────────────────────────
+
+builder.Services.Configure<LocalStorageOptions>(
+    builder.Configuration.GetSection(LocalStorageOptions.SectionName));
+
+// Yapılandırılmamışsa kök, uygulamanın wwwroot/uploads dizinidir.
+builder.Services.PostConfigure<LocalStorageOptions>(o =>
+{
+    if (!Path.IsPathRooted(o.RootPath))
+        o.RootPath = Path.Combine(builder.Environment.ContentRootPath, o.RootPath);
+});
+
+// Buluta taşırken DEĞİŞECEK TEK SATIR: S3StorageService veya AzureBlobStorageService.
+builder.Services.AddSingleton<IStorageService, LocalFileStorageService>();
+builder.Services.AddScoped<IMediaUsageTracker, MediaUsageTracker>();
+
+// Yükleme boyutu: en büyük izinli dosya (15 MB görsel) + çokparçalı form payı.
+builder.Services.Configure<FormOptions>(o =>
+{
+    o.MultipartBodyLengthLimit = 16 * 1024 * 1024;
+    o.ValueLengthLimit = 16 * 1024 * 1024;
+});
+
+builder.Services.AddCors(options =>
+    options.AddDefaultPolicy(policy => policy
+        .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
+        .AllowAnyHeader()
+        .AllowAnyMethod()));
+
+var app = builder.Build();
+
+// "dotnet run -- --seed" → yalnızca seed çalıştırır ve çıkar.
+// Migration UYGULAMAZ; şema değişikliği her zaman açık komutla yapılır.
+if (args.Contains("--seed"))
+{
+    using var scope = app.Services.CreateScope();
+    var seeder = scope.ServiceProvider.GetRequiredService<DbSeeder>();
+    await seeder.SeedAsync(app.Configuration["Seed:AdminPassword"]);
+    return;
+}
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseHttpsRedirection();
+app.UseCors();
+
+// ─────────────────────────────── Statik dosyalar ───────────────────────────────
+//
+// DİKKAT: çıplak app.UseStaticFiles() ÇAĞRILMIYOR. Çağrılsaydı wwwroot altındaki
+// HER ŞEY — uploads/private dahil — anonim olarak servis edilirdi. Yalnızca
+// uploads/public açılıyor; spesifikasyon PDF'leri, sertifika taramaları ve analiz
+// raporları statik servise kapalı kalıyor ve /api/media/{id}/content üzerinden,
+// yetki kontrolüyle indiriliyor.
+{
+    // Statik kök, deponun KENDİ yapılandırmasından türetilir. Sabit kodlanırsa
+    // Storage:RootPath değiştiğinde ikisi ayrışır ve "private" alt dizini statik
+    // servis ağacının içine düşerek sertifika/analiz PDF'lerini anonim erişime açabilir.
+    var storageOptions = app.Services.GetRequiredService<IOptions<LocalStorageOptions>>().Value;
+    var storageRoot = Path.GetFullPath(storageOptions.RootPath);
+
+    var publicUploads = Path.Combine(storageRoot, "public");
+    var privateUploads = Path.Combine(storageRoot, "private");
+
+    Directory.CreateDirectory(publicUploads);
+    Directory.CreateDirectory(privateUploads);
+
+    // Açılışta doğrula: private dizini public ağacının altına DÜŞEMEZ.
+    if (privateUploads.StartsWith(publicUploads + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException(
+            "Storage yapılandırması hatalı: private dizini public ağacının altında. "
+            + "Bu yapılandırmayla sertifika ve analiz belgeleri anonim indirilebilir olurdu.");
+    }
+
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(publicUploads),
+        RequestPath = storageOptions.PublicUrlPrefix,
+        ServeUnknownFileTypes = false,
+    });
+}
+
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+
+app.Run();

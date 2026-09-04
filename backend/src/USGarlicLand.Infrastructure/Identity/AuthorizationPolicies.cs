@@ -1,0 +1,37 @@
+namespace USGarlicLand.Infrastructure.Identity;
+
+/// <summary>
+/// Yetkilendirme politikaları.
+///
+/// AdminPanel: panelin TÜM uçlarının asgari kapısı. Kimliği doğrulanmış ve
+/// beş panel rolünden en az birine sahip olmayı gerektirir.
+///
+/// Neden yalnızca "Admin" rolü değil: Sefa Özel'in rolleri QualityLogistics ve
+/// ExportOperator; katı Admin şartı onu panelden tamamen dışarıda bırakırdı.
+/// "Admin yetkisi" burada "yönetim paneli erişimi" olarak yorumlanmıştır.
+///
+/// Aşağıdaki daha dar politikalar ileri fazlar için hazır: ürün/lojistik yazma
+/// yetkisi kalite-lojistik ekibine, RFQ yazma yetkisi ihracat operasyonuna,
+/// çeviri yazma yetkisi çevirmene aittir.
+/// </summary>
+public static class AuthorizationPolicies
+{
+    public const string AdminPanel = nameof(AdminPanel);
+    public const string CatalogWrite = nameof(CatalogWrite);
+    public const string RfqWrite = nameof(RfqWrite);
+    public const string TranslationWrite = nameof(TranslationWrite);
+    public const string SettingsWrite = nameof(SettingsWrite);
+}
+
+/// <summary>Rol adları — ReferenceDataSeeder ile birebir aynı olmalıdır.</summary>
+public static class RoleNames
+{
+    public const string Admin = "Admin";
+    public const string ExportOperator = "ExportOperator";
+    public const string QualityLogistics = "QualityLogistics";
+    public const string ContentEditor = "ContentEditor";
+    public const string Translator = "Translator";
+
+    public static readonly string[] All =
+        [Admin, ExportOperator, QualityLogistics, ContentEditor, Translator];
+}
