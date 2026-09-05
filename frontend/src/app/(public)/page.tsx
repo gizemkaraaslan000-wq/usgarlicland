@@ -9,6 +9,11 @@ import {
   type LocaleCode,
 } from "@/lib/locale";
 import { getPublicCompany, type PublicGeographicalIndication } from "@/lib/public-api";
+import {
+  getTranslations,
+  hasUntranslated,
+  translator,
+} from "@/lib/translations";
 
 export const metadata: Metadata = {
   title: "US Garlic Land — Taşköprü Sarımsağı",
@@ -39,32 +44,49 @@ export default async function HomePage({
   const lang = locale.code;
   const t = chrome(lang);
 
-  const company = await getPublicCompany();
+  // Firma verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
+  const [company, bundle] = await Promise.all([
+    getPublicCompany(),
+    getTranslations(lang),
+  ]);
+
   const gi = company?.geographicalIndication ?? null;
   const steps = company?.processSteps ?? [];
+
+  /*
+   * Çeviri okuyucusu. İkinci argüman koddaki Türkçe metindir: paket
+   * alınamazsa (API kapalı) ekrana o basılır — sayfa hiçbir koşulda boş
+   * kalmaz. Ayrıntı: lib/translations.ts
+   */
+  const tr = translator(bundle);
 
   return (
     <PublicShell lang={lang}>
 
       {/*
-        Anlatı metninin onaylı çevirisi yok. Sessizce Türkçe göstermek yerine
-        bunu SÖYLÜYORUZ — backend'in "nameSource: fallback" davranışının
-        arayüzdeki karşılığı.
+        Eksik çeviri uyarısı artık KOŞULLU.
+        Önceden "dil Türkçe değilse" gösteriliyordu; çeviriler tamamlandığında
+        da ekranda kalır ve YANLIŞ bilgi verirdi. Şimdi backend'in bildirdiği
+        fallbackKeys listesine bakılıyor: gerçekten çevrilmemiş bir anahtar
+        varsa gösterilir, hepsi çevrildiyse kendiliğinden kaybolur.
       */}
-      {lang !== "tr" && (
+      {hasUntranslated(bundle, HOME_KEYS) && (
         <p className="border-b border-border-light bg-surface-subtle px-6 py-2 text-center text-[12px] text-text-muted">
-          {t.fallbackNotice}
+          <bdi>{t.fallbackNotice}</bdi>
         </p>
       )}
 
       <>
-        <HeroSection lang={lang} gi={gi} />
-        <GeographicalIndicationSection lang={lang} gi={gi} />
-        <WhyUsSection steps={steps} />
+        <HeroSection lang={lang} gi={gi} tr={tr} />
+        <GeographicalIndicationSection lang={lang} gi={gi} tr={tr} />
+        <WhyUsSection steps={steps} tr={tr} />
       </>
     </PublicShell>
   );
 }
+
+/** `translator()` çıktısı: (anahtar, koddaki Türkçe) → gösterilecek metin. */
+type Tr = (key: string, kodIcindekiTurkce: string) => string;
 
 /* ═══════════════════════════ 1 · HERO ═══════════════════════════ */
 
@@ -79,9 +101,11 @@ export default async function HomePage({
 function HeroSection({
   lang,
   gi,
+  tr,
 }: {
   lang: LocaleCode;
   gi: PublicGeographicalIndication | null;
+  tr: Tr;
 }) {
   return (
     <section className="bg-canvas px-6 py-16 md:py-20">
@@ -109,7 +133,7 @@ function HeroSection({
                   böylece başlık Arapçaya çevrildiğinde aynı sarmalayıcı onu RTL çözer.
                 */}
                 <bdi>
-                  Taşköprü toprağında üç kuşak.
+                  {tr("home.hero.headline", "Taşköprü toprağında üç kuşak.")}
                 </bdi>
               </h1>
 
@@ -120,10 +144,10 @@ function HeroSection({
                   bir L harfinden sonra geldiği için UBA W7 onu doğru çözüyor.)
                 */}
                 <bdi>
-                  Üç kuşaktır aynı toprakta çalışıyoruz. Kendi 200–220 dekarlık
-                  tarlamızda yetiştirdiğimiz Taşköprü sarımsağını elle dikiyor, kendi
-                  depomuzda kurutuyor, kendi ekipmanımızla filelenip sevk edilene
-                  kadar hiçbir aşamasını başkasına bırakmıyoruz.
+                  {tr(
+                    "home.hero.body",
+                    "Üç kuşaktır aynı toprakta çalışıyoruz. Kendi 200–220 dekarlık tarlamızda yetiştirdiğimiz Taşköprü sarımsağını elle dikiyor, kendi depomuzda kurutuyor, kendi ekipmanımızla filelenip sevk edilene kadar hiçbir aşamasını başkasına bırakmıyoruz.",
+                  )}
                 </bdi>
               </p>
 
@@ -193,16 +217,18 @@ function MiniRow({ label, value }: { label: string; value: string | null }) {
 function GeographicalIndicationSection({
   lang,
   gi,
+  tr,
 }: {
   lang: LocaleCode;
   gi: PublicGeographicalIndication | null;
+  tr: Tr;
 }) {
   return (
     <section className="bg-card px-6 py-20 md:py-24">
       <div className="mx-auto grid max-w-[1440px] gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:gap-20">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-            Coğrafi İşaret
+            <bdi>{tr("home.gi.eyebrow", "Coğrafi İşaret")}</bdi>
           </p>
           <span aria-hidden="true" className="mt-3 block h-px w-16 bg-gold-accent" />
 
@@ -212,7 +238,7 @@ function GeographicalIndicationSection({
               yön sabit değil (çeviri geldiğinde kendiliğinden RTL çözülsün).
             */}
             <bdi>
-              Adı toprağına tescilli bir sarımsak.
+              {tr("home.gi.heading", "Adı toprağına tescilli bir sarımsak.")}
             </bdi>
           </h2>
 
@@ -223,16 +249,18 @@ function GeographicalIndicationSection({
             */}
             <p>
               <bdi>
-                Coğrafi işaret, bir ürünün adını ait olduğu yere bağlar: menşe adı
-                tescili yalnızca o coğrafyada, tanımlı yöntemlerle üretilen ürünün o
-                adı taşımasına izin verir. Taşköprü sarımsağının kaydı Türk Patent ve
-                Marka Kurumu nezdinde tutulur.
+                {tr(
+                  "home.gi.body1",
+                  "Coğrafi işaret, bir ürünün adını ait olduğu yere bağlar: menşe adı tescili yalnızca o coğrafyada, tanımlı yöntemlerle üretilen ürünün o adı taşımasına izin verir. Taşköprü sarımsağının kaydı Türk Patent ve Marka Kurumu nezdinde tutulur.",
+                )}
               </bdi>
             </p>
             <p>
               <bdi>
-                Taşköprü sarımsağı Türkiye&apos;nin Avrupa&apos;da coğrafi işaret
-                tescilli 9 ürününden biridir.
+                {tr(
+                  "home.gi.body2",
+                  "Taşköprü sarımsağı Türkiye'nin Avrupa'da coğrafi işaret tescilli 9 ürününden biridir.",
+                )}
               </bdi>
             </p>
           </div>
@@ -323,37 +351,72 @@ function stepLabel(slug: string): string {
   return STEP_LABELS[slug] ?? slug.replace(/-/g, " ");
 }
 
+/**
+ * Anasayfa anlatısı — çeviri anahtarları.
+ *
+ * Her satırdaki Türkçe metin İKİ İŞ yapar: (1) çeviri paketi alınamazsa
+ * ekrana basılacak son çare, (2) anahtarın ne anlama geldiğinin kod içindeki
+ * belgesi. Onaylı çeviri varsa panel değeri bunların yerine geçer.
+ *
+ * Metinler müşteri kataloğundan doğrulanmıştır; SERBESTÇE DEĞİŞTİRİLEMEZ.
+ */
 const REASONS = [
   {
+    titleKey: "home.whyus.1.title",
     title: "Kendi tarlamız",
+    bodyKey: "home.whyus.1.body",
     body:
       "200–220 dekarlık kendi arazimizde üretiyoruz. Dikim elle yapılır, sulama yer altı hatlarından verilir.",
   },
   {
+    titleKey: "home.whyus.2.title",
     title: "Katkısız üretim",
+    bodyKey: "home.whyus.2.body",
     body:
       "Hormon kullanılmaz. Toprağın beslenmesi hayvansal gübreyle sağlanır — üç kuşaktır aynı yöntem.",
   },
   {
+    titleKey: "home.whyus.3.title",
     title: "Uzun raf ömrü",
+    bodyKey: "home.whyus.3.body",
     body:
       "Doğal kurutma ve havalandırmalı depolama sayesinde 8–10 ay raf ömrü; uzun deniz yoluna dayanır.",
   },
   {
+    titleKey: "home.whyus.4.title",
     title: "Tam kontrol",
+    bodyKey: "home.whyus.4.body",
     body:
       "Dikimden ihracata kadar her aşama kendi ekipmanımız ve kendi personelimizle yürütülür.",
   },
 ];
 
-function WhyUsSection({ steps }: { steps: { stepNumber: number; slug: string }[] }) {
+/** Sayfanın çeviriye bağlı TÜM anahtarları — eksik çeviri uyarısı bunlara bakar. */
+const HOME_KEYS = [
+  "home.hero.headline",
+  "home.hero.body",
+  "home.gi.eyebrow",
+  "home.gi.heading",
+  "home.gi.body1",
+  "home.gi.body2",
+  "home.whyus.heading",
+  ...REASONS.flatMap((r) => [r.titleKey, r.bodyKey]),
+];
+
+function WhyUsSection({
+  steps,
+  tr,
+}: {
+  steps: { stepNumber: number; slug: string }[];
+  tr: Tr;
+}) {
   const sorted = [...steps].sort((a, b) => a.stepNumber - b.stepNumber);
 
   return (
     <section className="bg-canvas px-6 py-20 md:py-24">
       <div className="mx-auto max-w-[1440px]">
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-          Üretim
+          <bdi>{tr("home.whyus.eyebrow", "Üretim")}</bdi>
         </p>
         <span aria-hidden="true" className="mt-3 block h-px w-16 bg-gold-accent" />
 
@@ -362,15 +425,15 @@ function WhyUsSection({ steps }: { steps: { stepNumber: number; slug: string }[]
             Sınıf A — RTL kapta soru işareti "z"nin soluna, yani satır başına düşüyordu.
             <bdi> izole eder; yön sabit değil.
           */}
-          <bdi>
-            Neden biz?
-          </bdi>
+          <bdi>{tr("home.whyus.heading", "Neden biz?")}</bdi>
         </h2>
 
         <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {REASONS.map((reason) => (
-            <article key={reason.title} className="rounded border border-border-light bg-card p-6">
-              <h3 className="text-[17px] font-semibold text-text-main">{reason.title}</h3>
+            <article key={reason.titleKey} className="rounded border border-border-light bg-card p-6">
+              <h3 className="text-[17px] font-semibold text-text-main">
+                <bdi>{tr(reason.titleKey, reason.title)}</bdi>
+              </h3>
               <span aria-hidden="true" className="mt-3 block h-px w-10 bg-gold-accent" />
               {/*
                 Sınıf A + B — dört REASONS gövdesi de buradan basılır, o yüzden düzeltme
@@ -382,7 +445,7 @@ function WhyUsSection({ steps }: { steps: { stepNumber: number; slug: string }[]
                 çevrildiğinde ise aynı sarmalayıcı onları kendiliğinden RTL çözer.
               */}
               <p className="mt-4 text-[14px] leading-6 text-text-muted">
-                <bdi>{reason.body}</bdi>
+                <bdi>{tr(reason.bodyKey, reason.body)}</bdi>
               </p>
             </article>
           ))}

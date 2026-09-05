@@ -29,8 +29,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/products", label: "Ürünler" },
   { href: "/admin/content", label: "İçerik ve Sayfalar", disabled: true },
   { href: "/admin/translations", label: "Çeviriler" },
-  { href: "/admin/media", label: "Medya", disabled: true },
-  { href: "/admin/settings", label: "Ayarlar", disabled: true },
+  { href: "/admin/media", label: "Medya" },
+  { href: "/admin/settings", label: "Ayarlar" },
 ];
 
 interface SidebarProps {

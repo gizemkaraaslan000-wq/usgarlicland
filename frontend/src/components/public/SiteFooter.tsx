@@ -34,15 +34,21 @@ export function SiteFooter({
 
   const hasContact = Boolean(company?.email) || phones.length > 0 || Boolean(instagramHandle);
 
-  // Menüdeki gibi: sayfalar henüz yok, bağlantı yerine sönük etiket gösterilir.
-  const sitemap = [
+  /*
+   * Site haritası başlıktaki menüyle AYNI hedefleri gösterir (SiteHeader).
+   * Faz 6.5'te dört sayfa yayına alındı, dolayısıyla listenin tamamı artık
+   * bağlantılı. `href: null` dalı korunuyor: yasal sayfalar (KVKK, Gizlilik,
+   * Çerez) henüz yazılmadı ve listeye girdiklerinde sönük etiket olarak
+   * görünecekler — alıcı 404'e gönderilmez.
+   */
+  const sitemap: { key: string; label: string; href: string | null }[] = [
     { key: "home", label: t.nav.home, href: withLang("/", lang) },
     { key: "products", label: t.nav.products, href: withLang("/products", lang) },
     { key: "quote", label: t.requestQuote, href: withLang("/quote", lang) },
-    { key: "difference", label: t.nav.difference, href: null },
-    { key: "story", label: t.nav.story, href: null },
-    { key: "quality", label: t.nav.quality, href: null },
-    { key: "contact", label: t.nav.contact, href: null },
+    { key: "difference", label: t.nav.difference, href: withLang("/taskopru", lang) },
+    { key: "story", label: t.nav.story, href: withLang("/about", lang) },
+    { key: "quality", label: t.nav.quality, href: withLang("/quality", lang) },
+    { key: "contact", label: t.nav.contact, href: withLang("/contact", lang) },
   ];
 
   return (

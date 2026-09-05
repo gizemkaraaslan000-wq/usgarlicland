@@ -22,19 +22,26 @@ interface NavItem {
   href: string | null;
 }
 
+/**
+ * Menüdeki altı başlığın da sayfası artık yayında (Faz 6.5): Taşköprü Farkı,
+ * Hikayemiz, Kalite ve İhracat ve İletişim bu turda yazıldı.
+ *
+ * `href: null` dalı SİLİNMEDİ: yasal sayfalar (KVKK, Gizlilik, Çerez) henüz
+ * yazılmadı ve menüye girdiklerinde aynı davranış gerekecek — görünür ama
+ * tıklanamaz, çünkü alıcıyı 404'e göndermek menüde sönük görünmekten kötüdür.
+ */
+
 export function SiteHeader({ lang }: { lang: LocaleCode }) {
   const [isOpen, setIsOpen] = useState(false);
   const t = chrome(lang);
 
-  // Anasayfa ve katalog gerçekten var. Diğerleri GÖRÜNÜR ama tıklanamaz —
-  // alıcıyı 404'e göndermek, menüde sönük görünmekten daha kötüdür.
   const nav: NavItem[] = [
     { key: "home", label: t.nav.home, href: withLang("/", lang) },
     { key: "products", label: t.nav.products, href: withLang("/products", lang) },
-    { key: "difference", label: t.nav.difference, href: null },
-    { key: "story", label: t.nav.story, href: null },
-    { key: "quality", label: t.nav.quality, href: null },
-    { key: "contact", label: t.nav.contact, href: null },
+    { key: "difference", label: t.nav.difference, href: withLang("/taskopru", lang) },
+    { key: "story", label: t.nav.story, href: withLang("/about", lang) },
+    { key: "quality", label: t.nav.quality, href: withLang("/quality", lang) },
+    { key: "contact", label: t.nav.contact, href: withLang("/contact", lang) },
   ];
 
   return (

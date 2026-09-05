@@ -17,6 +17,7 @@ using USGarlicLand.Api.Infrastructure;
 using USGarlicLand.Infrastructure.Data;
 using USGarlicLand.Infrastructure.Data.Seeding;
 using USGarlicLand.Infrastructure.Identity;
+using USGarlicLand.Infrastructure.Localization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -225,6 +226,10 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserProvider, HttpCurrentUserProvider>();
 builder.Services.AddScoped<DbSeeder>();
+
+// Çeviri paketini panel ve public uç PAYLAŞIR; iki kopya ayrışırsa onaylanmamış
+// çeviri public pakete sızabilir (bkz. TranslationBundleBuilder).
+builder.Services.AddScoped<TranslationBundleBuilder>();
 
 // ─────────────────────────────── Dosya deposu ───────────────────────────────
 

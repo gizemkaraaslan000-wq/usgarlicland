@@ -4,10 +4,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using USGarlicLand.Application.Common;
 using USGarlicLand.Application.Localization;
+using USGarlicLand.Api.Infrastructure;
 using USGarlicLand.Domain.Entities;
 using USGarlicLand.Domain.Enums;
 using USGarlicLand.Infrastructure.Data;
 using USGarlicLand.Infrastructure.Identity;
+using USGarlicLand.Infrastructure.Localization;
 
 namespace USGarlicLand.Api.Controllers;
 
@@ -24,7 +26,7 @@ namespace USGarlicLand.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Policy = AuthorizationPolicies.AdminPanel)]
-public class TranslationsController(AppDbContext db) : ControllerBase
+public class TranslationsController(AppDbContext db, TranslationBundleBuilder bundles) : ControllerBase
 {
     // ─────────────────────────────── Kapsama ───────────────────────────────
 
@@ -409,13 +411,19 @@ public class TranslationsController(AppDbContext db) : ControllerBase
     // ─────────────────────────────── Frontend paketi ───────────────────────────────
 
     /// <summary>
-    /// Next.js'in tükettiği düz sözlük. Frontend her sayfa yüklemesinde buna dayanır.
+    /// Panelin çeviri paketi — editörün "sitede nasıl görünüyor" önizlemesi.
+    ///
+    /// ⚠ PUBLIC SİTE BU UCU KULLANAMAZ: sınıf [Authorize(AdminPanel)] altındadır
+    /// ve anonim istek 401 alır. Sitenin paketi GET /api/public/translations/{lang}
+    /// ucundan gelir (PublicCatalogController). İki uç da aynı üreticiyi
+    /// (TranslationBundleBuilder) çağırır; mantık kopyalanmaz.
     ///
     /// ETag verilir: içerik değişmediyse istemci 304 alır ve gövde aktarılmaz.
-    /// Eksik çeviriler varsayılan dile düşer; public sitede boş metin görünmez.
+    /// Eksik çeviriler varsayılan dile düşer; ekranda boş metin görünmez.
     ///
-    /// publishedOnly=true (varsayılan) yalnızca ONAYLANMIŞ çevirileri alır —
-    /// yarım kalmış taslaklar canlı siteye sızmaz. Panel önizlemesi false geçer.
+    /// publishedOnly=true (varsayılan) yalnızca ONAYLANMIŞ çevirileri alır.
+    /// false YALNIZCA burada geçilebilir — yetkili kullanıcı kendi taslağını
+    /// görmek ister. Public uç bu parametreyi hiç kabul etmez.
     /// </summary>
     [HttpGet("bundle/{languageCode}")]
     [ProducesResponseType(typeof(TranslationBundleDto), StatusCodes.Status200OK)]
@@ -426,69 +434,14 @@ public class TranslationsController(AppDbContext db) : ControllerBase
         [FromQuery] bool publishedOnly = true,
         CancellationToken ct = default)
     {
-        var language = await FindLanguageAsync(languageCode, ct);
-        if (language is null) return NotFound();
+        var result = await bundles.BuildAsync(
+            languageCode,
+            includeUnapproved: !publishedOnly,
+            // Çevirmen pasife alınmış bir dilde de çalışabilmelidir.
+            activeLanguagesOnly: false,
+            ct);
 
-        var fallback = await db.Languages.AsNoTracking().FirstOrDefaultAsync(l => l.IsDefault, ct);
-        if (fallback is null)
-            return Problem("Varsayılan dil tanımlı değil.", statusCode: StatusCodes.Status500InternalServerError);
-
-        var statuses = publishedOnly
-            ? new[] { TranslationStatus.Approved }
-            : [TranslationStatus.Approved, TranslationStatus.NeedsReview, TranslationStatus.Draft, TranslationStatus.Outdated];
-
-        var rows = await db.TranslationValues.AsNoTracking()
-            .Where(v => (v.LanguageId == language.Id || v.LanguageId == fallback.Id)
-                        && v.Value != null
-                        && statuses.Contains(v.Status))
-            .Select(v => new
-            {
-                v.TranslationKey.KeyName,
-                v.LanguageId,
-                v.Value,
-                Stamp = v.UpdatedAt ?? v.CreatedAt,
-            })
-            .ToListAsync(ct);
-
-        var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        var fallbackKeys = new List<string>();
-
-        foreach (var group in rows.GroupBy(r => r.KeyName))
-        {
-            var own = group.FirstOrDefault(r => r.LanguageId == language.Id);
-
-            if (own is not null)
-            {
-                values[group.Key] = own.Value!;
-                continue;
-            }
-
-            var fromFallback = group.FirstOrDefault(r => r.LanguageId == fallback.Id);
-            if (fromFallback is null) continue;
-
-            values[group.Key] = fromFallback.Value!;
-            fallbackKeys.Add(group.Key);
-        }
-
-        var version = TranslationRules.BuildBundleVersion(
-            rows.Count == 0 ? null : rows.Max(r => r.Stamp),
-            values.Count);
-
-        var etag = $"\"{language.Code}-{(publishedOnly ? "pub" : "all")}-{version}\"";
-
-        if (Request.Headers.IfNoneMatch.Contains(etag))
-            return StatusCode(StatusCodes.Status304NotModified);
-
-        Response.Headers.ETag = etag;
-
-        return Ok(new TranslationBundleDto(
-            language.Code,
-            language.IsRtl,
-            fallback.Code,
-            values,
-            fallbackKeys.OrderBy(k => k, StringComparer.Ordinal).ToList(),
-            DateTime.UtcNow,
-            version));
+        return this.ToActionResult(result);
     }
 
     // ─────────────────────────────── Sözlük ───────────────────────────────

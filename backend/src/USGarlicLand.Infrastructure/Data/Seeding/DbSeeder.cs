@@ -37,6 +37,9 @@ public class DbSeeder(AppDbContext db, ILogger<DbSeeder> logger)
         await CompanyDataSeeder.SeedAsync(db, adminPassword, ct);
         await CatalogDataSeeder.SeedAsync(db, ct);
 
+        // Dillere bağımlı: ReferenceDataSeeder'dan SONRA çalışmalıdır.
+        await TranslationDataSeeder.SeedAsync(db, ct);
+
         if (string.IsNullOrWhiteSpace(adminPassword))
         {
             logger.LogWarning(
@@ -45,10 +48,11 @@ public class DbSeeder(AppDbContext db, ILogger<DbSeeder> logger)
         }
 
         logger.LogInformation(
-            "Seed tamam. Dil: {Lang}, Ülke: {Country}, Ürün: {Product}, Sertifika: {Cert}",
+            "Seed tamam. Dil: {Lang}, Ülke: {Country}, Ürün: {Product}, Sertifika: {Cert}, Çeviri anahtarı: {Key}",
             await db.Languages.CountAsync(ct),
             await db.Countries.CountAsync(ct),
             await db.Products.IgnoreQueryFilters().CountAsync(ct),
-            await db.CompanyCertificates.CountAsync(ct));
+            await db.CompanyCertificates.CountAsync(ct),
+            await db.TranslationKeys.CountAsync(ct));
     }
 }

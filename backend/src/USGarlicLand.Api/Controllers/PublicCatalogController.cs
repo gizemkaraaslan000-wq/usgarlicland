@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using USGarlicLand.Api.Infrastructure;
+using USGarlicLand.Application.Localization;
 using USGarlicLand.Application.PublicCatalog;
 using USGarlicLand.Application.Storage;
 using USGarlicLand.Domain.Enums;
 using USGarlicLand.Infrastructure.Data;
+using USGarlicLand.Infrastructure.Localization;
 
 namespace USGarlicLand.Api.Controllers;
 
@@ -28,6 +31,12 @@ namespace USGarlicLand.Api.Controllers;
 ///     Belgesiz sertifika numarası yayınlanmaz.
 ///  6. ProductDocument: YALNIZCA IsPubliclyDownloadable ve güncel sürüm.
 ///  7. Çeviri: YALNIZCA Approved. Taslak/güncel değil çeviri siteye çıkmaz.
+///     Bu kural iki yerde geçerlidir: ürün adları (ResolveProductNamesAsync) VE
+///     arayüz sözlüğü (GetTranslations). Sözlük ucu panelin
+///     ?publishedOnly=false önizleme anahtarını KABUL ETMEZ; parametre olarak
+///     bile alınmaz ki ileride yanlışlıkla bağlanamasın.
+///  8. Dil: YALNIZCA IsActive. Pasife alınmış bir dil sitede seçilebilir
+///     değildir; istenirse 404 döner (yarı çevrilmiş sayfa gösterilmez).
 ///
 /// Admin DTO'ları buradan KULLANILMAZ; ayrı sözleşme var ki admin tarafına
 /// eklenen bir alan yanlışlıkla public'e sızmasın.
@@ -35,7 +44,10 @@ namespace USGarlicLand.Api.Controllers;
 [ApiController]
 [Route("api/public")]
 [AllowAnonymous]
-public class PublicCatalogController(AppDbContext db, IStorageService storage) : ControllerBase
+public class PublicCatalogController(
+    AppDbContext db,
+    IStorageService storage,
+    TranslationBundleBuilder bundles) : ControllerBase
 {
     /// <summary>Public katalog: yayınlanmış ürünler.</summary>
     [HttpGet("products")]
@@ -280,6 +292,40 @@ public class PublicCatalogController(AppDbContext db, IStorageService storage) :
                 c.Name, c.Standard, c.CertificateNumber, c.IssuingBody, c.ValidUntil,
                 storage.GetPublicUrl(c.ScanPath))).ToList(),
             steps));
+    }
+
+    /// <summary>
+    /// Public arayüz sözlüğü: sitedeki TÜM statik metinler (anahtar → metin).
+    /// Next.js her sayfa yüklemesinde buna dayanır.
+    ///
+    /// Panelin /api/translations/bundle/{lang} ucu ile aynı paketi üretir ama
+    /// AYRI bir uçtur; o uç [Authorize(AdminPanel)] altındadır ve anonim istekte
+    /// 401 döner — public site oradan besleniyor SANILMAMALIDIR.
+    ///
+    /// Sızıntı kuralları (sınıf başlığındaki liste):
+    ///  • Kural 7 — publishedOnly DAİMA true. Parametre olarak alınmaz:
+    ///    ?publishedOnly=false yazan istek sessizce yok sayılır, taslak veya
+    ///    incelemedeki çeviri buradan ÇIKMAZ.
+    ///  • Kural 8 — dil pasifse veya kod bilinmiyorsa 404. Anonim istemcinin
+    ///    yanlış dil kodu yazması bir sunucu hatası değildir; yalnızca o dil yoktur.
+    ///
+    /// Eksik çeviri varsayılan dile düşer (hangi anahtarların düştüğü
+    /// FallbackKeys ile bildirilir); sitede boş metin görünmez.
+    /// ETag verilir: içerik değişmediyse istemci 304 alır, gövde aktarılmaz.
+    /// </summary>
+    [HttpGet("translations/{languageCode}")]
+    [ProducesResponseType(typeof(TranslationBundleDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status304NotModified)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTranslations(string languageCode, CancellationToken ct)
+    {
+        var result = await bundles.BuildAsync(
+            languageCode,
+            includeUnapproved: false,
+            activeLanguagesOnly: true,
+            ct);
+
+        return this.ToActionResult(result);
     }
 
     /// <summary>
