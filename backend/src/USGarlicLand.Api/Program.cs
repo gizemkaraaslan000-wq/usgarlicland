@@ -149,9 +149,31 @@ builder.Services.Configure<FormOptions>(o =>
     o.ValueLengthLimit = 16 * 1024 * 1024;
 });
 
+var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+
+/*
+ * Boş köken listesi SESSİZ bir tam blokajdır: politika sıfır kökenle kurulur,
+ * uygulama sorunsuz açılır ve TÜM tarayıcı çağrıları reddedilir — hata yalnızca
+ * ziyaretçinin konsolunda görünür, sunucu günlüğünde hiçbir iz kalmaz.
+ *
+ * Fırlatmak yerine UYARI veriliyor: backend ile ön yüzün aynı kökenden servis
+ * edildiği geçerli dağıtımlarda CORS'a gerçekten ihtiyaç yoktur.
+ *
+ * NOT: Cors:AllowedOrigins bir DİZİDİR; ortam değişkeniyle verilirken indeks
+ * yazılmalıdır (Cors__AllowedOrigins__0). Tek bir Cors__AllowedOrigins
+ * değişkeni diziye bağlanmaz ve liste sessizce boş kalır.
+ */
+if (corsOrigins.Length == 0)
+{
+    Console.WriteLine(
+        "UYARI: Cors:AllowedOrigins boş. Tarayıcıdan gelen tüm çapraz köken "
+        + "istekleri reddedilecek. Ortam değişkeni indeksli yazılmalıdır: "
+        + "Cors__AllowedOrigins__0=https://alan-adiniz");
+}
+
 builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy => policy
-        .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
+        .WithOrigins(corsOrigins)
         .AllowAnyHeader()
         .AllowAnyMethod()));
 
@@ -174,8 +196,25 @@ if (app.Environment.IsDevelopment())
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseHttpsRedirection();
+
+/*
+ * SIRA ÖNEMLİ: UseCors, UseHttpsRedirection'dan ÖNCE.
+ *
+ * HTTPS portu belirlenebildiğinde (https launch profili ya da
+ * ASPNETCORE_HTTPS_PORT tanımlıyken) yönlendirme ara katmanı HER isteği
+ * 307 ile karşılıyordu — CORS ön kontrol (preflight) OPTIONS isteği dahil.
+ * Tarayıcılar preflight'ta yönlendirme İZLEMEZ; dolayısıyla public teklif
+ * formunun tarayıcıdan backend'e attığı POST tamamen kırılıyordu.
+ *
+ * Ölçüldü (ASPNETCORE_HTTPS_PORT=7138 ile):
+ *   ÖNCE:  OPTIONS /api/quoterequests -> 307, Access-Control-* başlığı YOK
+ *   SONRA: OPTIONS /api/quoterequests -> 204 + Access-Control-Allow-Origin
+ *
+ * CORS ara katmanı preflight'ı kendisi kısa devre yapıp 204 döndürdüğü için
+ * istek yönlendirmeye hiç ulaşmaz. Gerçek istekler yönlendirilmeye devam eder.
+ */
 app.UseCors();
+app.UseHttpsRedirection();
 
 // ─────────────────────────────── Statik dosyalar ───────────────────────────────
 //

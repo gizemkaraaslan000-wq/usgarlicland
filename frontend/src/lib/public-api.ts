@@ -203,15 +203,26 @@ async function publicGet<T>(path: string): Promise<T | null> {
     });
 
     if (!response.ok) {
-      console.warn(`[public-api] ${path} → HTTP ${response.status}`);
+      console.warn(`[public-api] ${API_BASE_URL}${path} → HTTP ${response.status}`);
       return null;
     }
 
     return (await response.json()) as T;
   } catch (error) {
-    console.warn(
-      `[public-api] ${path} → ${error instanceof Error ? error.message : "bilinmeyen hata"}`,
-    );
+    /*
+     * TAM ADRES yazilir, yalnizca yol DEGIL.
+     *
+     * Onceden gunluge sadece "[public-api] /api/public/company → fetch failed"
+     * dusuyordu; bu mesaj HANGI adrese gidildigini soylemedigi icin, backend
+     * baska bir portta acikken (launchSettings 5105 / .env 5199) sorunun
+     * kaynagi gorunmuyordu. Adres yazilinca yanlis port ilk bakista belli olur.
+     */
+    const reason = error instanceof Error ? error.message : "bilinmeyen hata";
+    const ipucu =
+      reason === "fetch failed"
+        ? " — backend bu adreste calisiyor mu? (API_BASE_URL)"
+        : "";
+    console.warn(`[public-api] ${API_BASE_URL}${path} → ${reason}${ipucu}`);
     return null;
   }
 }
@@ -238,9 +249,36 @@ export function getPublicCompany(): Promise<PublicCompany | null> {
   return publicGet<PublicCompany>("/api/public/company");
 }
 
-/** Public belge indirme adresi — API mutlak yol döndürüyorsa olduğu gibi kullanılır. */
+/**
+ * TARAYICININ backend'e ulaştığı kök.
+ *
+ * `API_BASE_URL` sunucudan sunucuya çağrılar içindir ve dağıtımda backend'in
+ * İÇ AĞ adresi olabilir (örn. http://api:8080); tarayıcı oraya erişemez.
+ * Görsel ve belge bağlantıları tarayıcıda açıldığı için bu kökü kullanır.
+ * Değişken adı ürün detay sayfasındaki indirme kökü ile aynıdır.
+ */
+const BROWSER_ORIGIN = process.env.NEXT_PUBLIC_API_BASE_URL ?? API_BASE_URL;
+
+/**
+ * Backend'in döndürdüğü GÖRELİ varlık yolunu tarayıcıda açılabilir hâle getirir.
+ *
+ * NEDEN GEREKLİ: `LocalFileStorageService.GetPublicUrl` göreli bir yol döner
+ * ("/uploads/public/2026/09/xyz.jpg"). Bu değer `<img src>` içine olduğu gibi
+ * konursa tarayıcı onu NEXT sunucusunun kökenine göre çözer ve dosyayı orada
+ * arar — ölçüldü: 3000'de 404, 5199'da 200. Yani müşteri panelden ilk ürün
+ * görselini yüklediği anda katalogdaki bütün görseller kırılırdı.
+ *
+ * Mutlak adres gelirse (ileride S3/CDN'e geçilirse) olduğu gibi bırakılır.
+ */
+export function assetUrl(path: string): string {
+  const lower = path.toLowerCase();
+  if (lower.startsWith("http://") || lower.startsWith("https://")) return path;
+  return `${BROWSER_ORIGIN}${path.startsWith("/") ? "" : "/"}${path}`;
+}
+
+/** Public belge indirme adresi. Bkz. `assetUrl` — aynı gerekçe. */
 export function documentHref(downloadUrl: string): string {
-  return downloadUrl.startsWith("http") ? downloadUrl : `${API_BASE_URL}${downloadUrl}`;
+  return assetUrl(downloadUrl);
 }
 
 // ─────────────────────────── Teklif formu (RFQ) ───────────────────────────

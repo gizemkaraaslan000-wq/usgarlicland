@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { PublicShell } from "@/components/public/PublicShell";
 import { resolveLocale } from "@/lib/locale";
+import { API_BASE_URL } from "@/lib/auth";
+import { assetUrl } from "@/lib/public-api";
 import {
   ProductCard,
   type PublicProductListItem,
@@ -29,7 +31,15 @@ export const metadata: Metadata = {
  * bu blok silinip oradaki yardımcı çağrılacak.
  * ---------------------------------------------------------------------- */
 
-const API_ORIGIN = process.env.API_BASE_URL ?? "http://localhost:5199";
+/*
+ * Backend adresi TEK KAYNAKTAN gelir (lib/auth.ts → API_BASE_URL).
+ *
+ * Burada daha önce ayni ifade yeniden yazilmisti. Ayni degerin uc dosyada
+ * tekrarlanmasi, launchSettings.json'daki port (5105) ile bu deger (5199)
+ * ayrismasina ve her sunucu-taraf fetch'in ECONNREFUSED almasina yol acti.
+ * Tek export kalinca kayma imkansiz.
+ */
+const API_ORIGIN = API_BASE_URL;
 
 
 type CatalogResult =
@@ -50,21 +60,37 @@ async function fetchCatalog(lang: string): Promise<CatalogResult> {
 
     if (!response.ok) {
       // Ayrıntı sunucu günlüğüne yazılır, alıcının ekranına DEĞİL.
-      console.error("[public/products] katalog HTTP hatasi:", response.status);
+      console.error(
+        `[public/products] ${API_ORIGIN} → HTTP ${response.status}`,
+      );
       return { state: "error", message: `HTTP ${response.status}` };
     }
 
+    const items = (await response.json()) as PublicProductListItem[];
+
+    /*
+     * Görsel yolu backend'den GÖRELİ gelir ("/uploads/public/..."). <img src>
+     * içine olduğu gibi konursa tarayıcı onu Next kökenine göre çözer ve 404
+     * alır (ölçüldü). assetUrl tarayıcıya dönük kökeni ekler.
+     */
     return {
       state: "ok",
-      items: (await response.json()) as PublicProductListItem[],
+      items: items.map((item) => ({
+        ...item,
+        coverImageUrl: item.coverImageUrl ? assetUrl(item.coverImageUrl) : null,
+      })),
     };
   } catch (error) {
-    console.error("[public/products] katalog alınamadı:", error);
-    return {
-      state: "error",
-      message:
-        error instanceof Error ? error.message : "API'ye ulaşılamadı.",
-    };
+    // Adres günlüğe YAZILIR: "fetch failed" tek başına hangi porta
+    // gidildiğini söylemiyor. Gerekçe için bkz. lib/public-api.ts.
+    const reason = error instanceof Error ? error.message : "API'ye ulaşılamadı.";
+    console.error(
+      `[public/products] ${API_ORIGIN} → ${reason}` +
+        (reason === "fetch failed"
+          ? " — backend bu adreste çalışıyor mu? (API_BASE_URL)"
+          : ""),
+    );
+    return { state: "error", message: reason };
   }
 }
 

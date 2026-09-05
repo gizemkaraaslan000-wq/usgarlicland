@@ -1,6 +1,8 @@
 import { cache } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
 import { resolveLocale, withLang } from "@/lib/locale";
+import { API_BASE_URL } from "@/lib/auth";
+import { assetUrl } from "@/lib/public-api";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -76,8 +78,11 @@ interface PublicProductDetail {
  * yardımcı şimdilik burada; o dosya birleştiğinde bu blok oraya taşınacak.
  * ---------------------------------------------------------------------- */
 
-/** Sunucudan sunucuya çağrı — iç ağ adresi olabilir. */
-const API_ORIGIN = process.env.API_BASE_URL ?? "http://localhost:5199";
+/**
+ * Sunucudan sunucuya çağrı — iç ağ adresi olabilir.
+ * Değer TEK KAYNAKTAN gelir; gerekçe için bkz. products/page.tsx.
+ */
+const API_ORIGIN = API_BASE_URL;
 
 /**
  * Belge indirme bağlantısı TARAYICIDAN açılır, bu yüzden dışarıdan
@@ -117,9 +122,13 @@ const loadProduct = cache(
         return { state: "error", message: `HTTP ${response.status}` };
       }
 
+      const product = (await response.json()) as PublicProductDetail;
+
+      // Görseller GÖRELİ gelir; tarayıcı kökenine çevrilmezse 404 olurlar.
+      // Gerekçe: lib/public-api.ts → assetUrl.
       return {
         state: "ok",
-        product: (await response.json()) as PublicProductDetail,
+        product: { ...product, imageUrls: product.imageUrls.map(assetUrl) },
       };
     } catch (error) {
       return {

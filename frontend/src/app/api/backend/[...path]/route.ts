@@ -33,10 +33,70 @@ function isAllowed(path: string): boolean {
   );
 }
 
-async function forward(request: NextRequest, pathSegments: string[]) {
-  const path = pathSegments.join("/");
+/**
+ * Yol parçalarını ÇÖZÜP doğrular ve güvenli bir yol döndürür; şüpheli her
+ * girdide `null` verir.
+ *
+ * NEDEN GEREKLİ — ayrıştırıcı farkı (parser differential):
+ * Beyaz liste kontrolü daha önce ham parçalar üzerinde yapılıyordu. Yüzde
+ * kodlanmış bir ayraç (`%2f`) bu kontrolden GEÇİYOR — çünkü dize hâlâ
+ * "api/products/..." ile başlıyor gibi görünüyor — ama giden istekte backend
+ * onu çözüp `..` geçişini uyguluyordu. Ölçülen sonuç:
+ *
+ *     /api/backend/api/auth/me                  -> 403  (doğru)
+ *     /api/backend/api/products/..%2fauth%2fme  -> 200  (BEYAZ LİSTE AŞILDI)
+ *     /api/backend/api/products/..%2f..%2fhealth-> 200  (API önekinin dışına çıktı)
+ *
+ * Yetki yükseltmesi değildi (backend kendi [Authorize] politikalarını
+ * uygulamaya devam ediyor) ama vekilin TEK amacı olan "yalnızca bu uçlar
+ * tarayıcıya açık" sınırı tamamen delinmişti.
+ *
+ * Kural: her parça tek seferde çözülür; çözülmüş hâlde ayraç, `.` veya `..`
+ * içeren ya da boş kalan hiçbir parça kabul edilmez. Gerçek yollar
+ * ("api/products/3/documents", "api/translations/12/ar") bu kuralın tamamen
+ * içindedir.
+ */
+function safePath(segments: string[]): { decoded: string; encoded: string } | null {
+  const parts: string[] = [];
 
-  if (!isAllowed(path)) {
+  for (const raw of segments) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(raw);
+    } catch {
+      return null; // bozuk yüzde kodlaması
+    }
+
+    // Çözülmüş parçada ayraç varsa, gizlenmiş bir yol geçişidir.
+    if (decoded.includes("/") || decoded.includes("\\")) return null;
+    if (decoded === "" || decoded === "." || decoded === "..") return null;
+
+    // Boş bayt ve diğer denetim karakterleri.
+    for (let i = 0; i < decoded.length; i++) {
+      const c = decoded.charCodeAt(i);
+      if (c < 0x20 || c === 0x7f) return null;
+    }
+
+    parts.push(decoded);
+  }
+
+  if (parts.length === 0) return null;
+
+  return {
+    // Beyaz liste bunu görür.
+    decoded: parts.join("/"),
+    // Giden istek bunu kullanır; her parça yeniden kodlandığı için
+    // backend'in göreceği yol beyaz listenin denetlediğiyle AYNIDIR.
+    encoded: parts.map(encodeURIComponent).join("/"),
+  };
+}
+
+async function forward(request: NextRequest, pathSegments: string[]) {
+  const parsed = safePath(pathSegments);
+
+  // Beyaz liste ÇÖZÜLMÜŞ yolu denetler, istek KODLANMIŞ yolu kullanır.
+  // İkisi aynı parçalardan üretildiği için aralarında fark kalmaz.
+  if (parsed === null || !isAllowed(parsed.decoded)) {
     return NextResponse.json(
       { error: "Bu yol vekil üzerinden çağrılamaz." },
       { status: 403 },
@@ -49,7 +109,7 @@ async function forward(request: NextRequest, pathSegments: string[]) {
     return NextResponse.json({ error: "Oturum bulunamadı." }, { status: 401 });
   }
 
-  const url = `${API_BASE_URL}/${path}${request.nextUrl.search}`;
+  const url = `${API_BASE_URL}/${parsed.encoded}${request.nextUrl.search}`;
   const headers = new Headers();
   headers.set("Authorization", `Bearer ${token}`);
 

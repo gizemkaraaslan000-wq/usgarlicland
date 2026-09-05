@@ -285,10 +285,12 @@ public class PublicCatalogController(AppDbContext db, IStorageService storage) :
     /// <summary>
     /// Teklif formunun açılır listeleri: ülkeler, teslim şekilleri ve seçilebilir ürünler.
     ///
-    /// Ayrı bir uç olmasının sebebi: /api/countries ve /api/incoterms panel uçlarıdır
-    /// ve [Authorize] altındadır. Formun alıcısı anonimdir; ona yalnızca formu
-    /// doldurmak için gereken alanlar verilir — ülkenin iç sıralaması, pasiflik
-    /// bayrağı, liman listesi gibi panel alanları burada yoktur.
+    /// Ayrı bir uç olmasının sebebi: ülke ve Incoterm referans listeleri için
+    /// panelde HİÇBİR uç yoktur (CountriesController / IncotermsController
+    /// yazılmadı — bkz. ROADMAP "Teslim Durumu"). Yazıldığında da bu uç
+    /// kalmalıdır: panel DTO'su büyüdükçe ülkenin iç sıralaması, pasiflik
+    /// bayrağı ve liman listesi gibi alanlar anonim forma sızardı. Alıcıya
+    /// yalnızca formu doldurmak için gereken alanlar verilir.
     /// </summary>
     [HttpGet("quote-form-options")]
     [ProducesResponseType(typeof(PublicQuoteFormOptionsDto), StatusCodes.Status200OK)]
