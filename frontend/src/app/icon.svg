@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="US Garlic Land">
+  <!--
+    US GARLIC LAND — marka işareti.
+
+    Tasarım kısıtları (_DOCS/DESIGN_SYSTEM.md):
+      • Karikatür sarımsak / maskot / illüstrasyon YASAK — bu bir GEOMETRİK
+        işarettir: kubbe + üç diş ayrımı + sap. Yüz, gülümseme, kol yok.
+      • Renkler token'lardan: sage-deep #5B6749 (zemin), canvas #DEE1D8 (baş),
+        gold-accent #8C8517 (sap). Yeni renk uydurulmadı.
+      • Köşe yarıçapı 6 — tasarım sistemindeki --radius-DEFAULT ile aynı oran
+        (32px kutuda 6px, kart geometrisiyle tutarlı).
+
+    16px'te okunurluk: diş ayrım çizgileri 1.25 birim kalınlıkta ve yalnızca
+    ikisi var; daha ince ya da daha çok çizgi bu boyutta lekeye dönüşüyordu.
+  -->
+  <rect width="32" height="32" rx="6" fill="#5B6749"/>
+
+  <!-- Sap — altın aksan, tasarım sisteminde altın yalnızca ince vurgu olarak. -->
+  <path d="M16 6.5c0 1.6-.6 2.7-1.5 3.4M16 6.5c0 1.6.6 2.7 1.5 3.4"
+        stroke="#8C8517" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+
+  <!--
+    Baş: alttan geniş, üstten sivri bir kubbe. Simetrik Bézier ile çizildi;
+    doğrudan elips kullanılsaydı sarımsaktan çok soğana benzerdi.
+  -->
+  <path d="M16 9.4c4.2 0 7 3.6 7 7.9 0 3.8-3.1 6.3-7 6.3s-7-2.5-7-6.3c0-4.3 2.8-7.9 7-7.9z"
+        fill="#DEE1D8"/>
+
+  <!-- Diş ayrımları — sage-deep, zeminle aynı renk: oyuk hissi verir. -->
+  <path d="M13.2 11.6c-1 1.7-1.5 3.6-1.5 5.7 0 2.2.6 4.1 1.6 5.6M18.8 11.6c1 1.7 1.5 3.6 1.5 5.7 0 2.2-.6 4.1-1.6 5.6"
+        stroke="#5B6749" stroke-width="1.25" stroke-linecap="round" fill="none" opacity=".55"/>
+</svg>
