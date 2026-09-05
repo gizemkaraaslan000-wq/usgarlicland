@@ -1,11 +1,14 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { PublicShell } from "@/components/public/PublicShell";
-import { resolveLocale } from "@/lib/locale";
+import { resolveLocale, type LocaleCode } from "@/lib/locale";
 import { API_BASE_URL } from "@/lib/auth";
 import { assetUrl } from "@/lib/public-api";
+import { getTranslations, translator } from "@/lib/translations";
 import {
   ProductCard,
   type PublicProductListItem,
+  type Tr,
 } from "@/components/public/ProductCard";
 
 /**
@@ -19,11 +22,36 @@ import {
  * Inter'a çevirir, public sitenin başlıkları Fraunces olmalıdır.
  */
 
-export const metadata: Metadata = {
-  title: "Ürün Kataloğu · US Garlic Land",
-  description:
-    "Taşköprü coğrafi işaretli sarımsak ürünleri: ambalaj formatları, boy sınıfları ve net ağırlık aralıkları.",
-};
+/**
+ * Çeviri paketi TEK KEZ çekilir.
+ *
+ * `generateMetadata` ile sayfa gövdesi aynı istekte aynı paketi ister;
+ * react `cache()` olmadan `/api/public/translations/{lang}` iki kez
+ * çağrılırdı. Aynı gerekçe products/[slug]/page.tsx → loadProduct'ta da var.
+ */
+const loadBundle = cache((lang: LocaleCode) => getTranslations(lang));
+
+/**
+ * Sekme başlığı ve arama motoru açıklaması da ziyaretçinin gördüğü metindir;
+ * sabit `metadata` yerine `generateMetadata` kullanılıyor ki dile göre
+ * değişebilsin. Paket alınamazsa ikinci argümandaki Türkçe basılır.
+ */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const lang = resolveLocale((await searchParams).lang).code;
+  const tr = translator(await loadBundle(lang));
+
+  return {
+    title: tr("products.catalog.meta.title", "Ürün Kataloğu · US Garlic Land"),
+    description: tr(
+      "products.catalog.meta.description",
+      "Taşköprü coğrafi işaretli sarımsak ürünleri: ambalaj formatları, boy sınıfları ve net ağırlık aralıkları.",
+    ),
+  };
+}
 
 /* ── Geçici yerel veri çekme ──────────────────────────────────────────────
  * NOT: lib/public-api.ts paralel bir görevde yazılıyor. Çakışmamak için
@@ -102,19 +130,33 @@ export default async function ProductCatalogPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const lang = resolveLocale((await searchParams).lang).code;
-  const result = await fetchCatalog(lang);
+
+  // Katalog verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
+  const [result, bundle] = await Promise.all([
+    fetchCatalog(lang),
+    loadBundle(lang),
+  ]);
+
+  /*
+   * Çeviri okuyucusu. İkinci argüman koddaki Türkçe metindir: paket
+   * alınamazsa (API kapalı) ekrana o basılır — sayfa hiçbir koşulda boş
+   * kalmaz. Ayrıntı: lib/translations.ts
+   */
+  const tr = translator(bundle);
 
   return (
     <PublicShell lang={lang}><div>
       <section className="bg-canvas">
         <div className="mx-auto max-w-[1440px] px-6 py-20 md:py-24">
           <p className="text-start text-[11px] font-semibold uppercase tracking-[0.08em] text-text-muted">
-            Katalog
+            <bdi>{tr("products.catalog.eyebrow", "Katalog")}</bdi>
           </p>
 
           {/* Fraunces — public başlık kuralı. */}
           <h1 className="mt-4 max-w-3xl text-start text-[34px] leading-[42px] font-semibold text-text-main md:text-[46px] md:leading-[56px]">
-            Taşköprü sarımsağı ürün kataloğu
+            <bdi>
+              {tr("products.catalog.heading", "Taşköprü sarımsağı ürün kataloğu")}
+            </bdi>
           </h1>
 
           {/*
@@ -127,9 +169,10 @@ export default async function ProductCatalogPage({
           */}
           <p className="mt-6 max-w-2xl text-start text-[16px] leading-7 text-text-muted">
             <bdi>
-              Ambalaj formatı, boy sınıfı ve net ağırlık aralığı yayınlanmış her
-              ürün burada listelenir. Teknik belgeler ve yükleme bilgileri ürün
-              sayfalarında yer alır.
+              {tr(
+                "products.catalog.intro",
+                "Ambalaj formatı, boy sınıfı ve net ağırlık aralığı yayınlanmış her ürün burada listelenir. Teknik belgeler ve yükleme bilgileri ürün sayfalarında yer alır.",
+              )}
             </bdi>
           </p>
 
@@ -140,9 +183,9 @@ export default async function ProductCatalogPage({
       <section className="bg-card">
         <div className="mx-auto max-w-[1440px] px-6 py-20 md:py-24">
           {result.state === "error" ? (
-            <LoadFailure />
+            <LoadFailure tr={tr} />
           ) : result.items.length === 0 ? (
-            <EmptyCatalog />
+            <EmptyCatalog tr={tr} />
           ) : (
             <>
               {/*
@@ -156,7 +199,8 @@ export default async function ProductCatalogPage({
               */}
               <p className="text-start text-[13px] text-text-muted">
                 <bdi dir="ltr">
-                  {new Intl.NumberFormat("tr-TR").format(result.items.length)} ürün
+                  {new Intl.NumberFormat("tr-TR").format(result.items.length)}{" "}
+                  {tr("products.catalog.count.unit", "ürün")}
                 </bdi>
               </p>
 
@@ -168,6 +212,7 @@ export default async function ProductCatalogPage({
                     key={product.slug}
                     product={product}
                     lang={lang}
+                    tr={tr}
                   />
                 ))}
               </div>
@@ -183,7 +228,7 @@ export default async function ProductCatalogPage({
  * Boş durum: yayınlanmış ürün yok.
  * SAHTE KART ÜRETİLMEZ — iskelet kart, "yakında" görseli, örnek ürün yok.
  */
-function EmptyCatalog() {
+function EmptyCatalog({ tr }: { tr: Tr }) {
   return (
     <div className="mx-auto max-w-xl py-16 text-center">
       <svg
@@ -200,27 +245,40 @@ function EmptyCatalog() {
       </svg>
 
       <h2 className="mt-6 text-[22px] leading-8 font-semibold text-text-main">
-        Katalog henüz yayınlanmadı
+        <bdi>{tr("products.catalog.empty.heading", "Katalog henüz yayınlanmadı")}</bdi>
       </h2>
 
+      {/* Sınıf A — cümle sonundaki nokta RTL kapta satır başına kaçar. */}
       <p className="mt-3 text-[14px] leading-6 text-text-muted">
-        Ürünler yönetim panelinden yayına alındığında burada listelenecek.
+        <bdi>
+          {tr(
+            "products.catalog.empty.body",
+            "Ürünler yönetim panelinden yayına alındığında burada listelenecek.",
+          )}
+        </bdi>
       </p>
     </div>
   );
 }
 
 /** Yükleme hatası — boş durumdan ayrı, çünkü sebebi ve çözümü farklı. */
-function LoadFailure() {
+function LoadFailure({ tr }: { tr: Tr }) {
   return (
     <div className="mx-auto max-w-xl py-16 text-center">
       <h2 className="text-[22px] leading-8 font-semibold text-text-main">
-        Katalog şu anda görüntülenemiyor
+        <bdi>
+          {tr("products.catalog.error.heading", "Katalog şu anda görüntülenemiyor")}
+        </bdi>
       </h2>
 
+      {/* Sınıf A — iki cümlenin de noktalaması RTL kapta kayar; <bdi> izole eder. */}
       <p className="mt-3 text-[14px] leading-6 text-text-muted">
-        Ürün verisi alınamadı. Lütfen birazdan tekrar deneyin; sorun sürerse
-        bizimle iletişime geçebilirsiniz.
+        <bdi>
+          {tr(
+            "products.catalog.error.body",
+            "Ürün verisi alınamadı. Lütfen birazdan tekrar deneyin; sorun sürerse bizimle iletişime geçebilirsiniz.",
+          )}
+        </bdi>
       </p>
 
       {/*

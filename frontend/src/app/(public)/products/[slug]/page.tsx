@@ -1,8 +1,9 @@
 import { cache } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
-import { resolveLocale, withLang } from "@/lib/locale";
+import { resolveLocale, withLang, type LocaleCode } from "@/lib/locale";
 import { API_BASE_URL } from "@/lib/auth";
 import { assetUrl } from "@/lib/public-api";
+import { getTranslations, translator } from "@/lib/translations";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,6 +16,7 @@ import {
   sizeGradeLabel,
   type PackagingFormat,
   type SizeGrade,
+  type Tr,
 } from "@/components/public/ProductCard";
 import {
   ProductTabs,
@@ -139,6 +141,27 @@ const loadProduct = cache(
   },
 );
 
+/**
+ * Çeviri paketi de aynı gerekçeyle cache'lenir: `generateMetadata` ve sayfa
+ * gövdesi aynı istekte aynı paketi ister, cache() olmadan
+ * `/api/public/translations/{lang}` iki kez çağrılırdı.
+ */
+const loadBundle = cache((lang: LocaleCode) => getTranslations(lang));
+
+/**
+ * Yer tutucu doldurucu: "{title} — ürün görseli" → "Saplı Sarımsak — ürün görseli".
+ *
+ * Çeviri okuyucusu düz dize döndürür; şablon dizeleri anahtarın İÇİNDE
+ * durur ki çevirmen sözcük sırasını dile göre değiştirebilsin (Arapçada
+ * menşe ile ad yer değiştirir). Değerler ADA GÖRE yerleştirilir, sıraya
+ * göre değil — çeviri sırayı bozarsa bile doğru değer doğru yere gider.
+ */
+function fill(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) =>
+    Object.prototype.hasOwnProperty.call(values, name) ? values[name] : whole,
+  );
+}
+
 /* ── Metadata ─────────────────────────────────────────────────────────── */
 
 export async function generateMetadata({
@@ -150,17 +173,30 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const lang = resolveLocale((await searchParams).lang).code;
-  const result = await loadProduct(slug, lang);
+  const [result, bundle] = await Promise.all([
+    loadProduct(slug, lang),
+    loadBundle(lang),
+  ]);
+  const tr = translator(bundle);
 
   if (result.state !== "ok") {
-    return { title: "Ürün · US Garlic Land" };
+    return {
+      title: tr("products.detail.meta.fallbackTitle", "Ürün · US Garlic Land"),
+    };
   }
 
+  // Ürün adı ve menşe SUNUCUDAN gelir; yalnızca çevresindeki cümle çevrilir.
+  const title = productTitle(result.product, tr);
+
   return {
-    title: `${productTitle(result.product)} · US Garlic Land`,
-    description: `${result.product.originText} menşeli ${productTitle(
-      result.product,
-    )}. Ambalaj, çeşit özellikleri ve kalite belgeleri.`,
+    title: `${title} · US Garlic Land`,
+    description: fill(
+      tr(
+        "products.detail.meta.description",
+        "{origin} menşeli {title}. Ambalaj, çeşit özellikleri ve kalite belgeleri.",
+      ),
+      { origin: result.product.originText, title },
+    ),
   };
 }
 
@@ -175,7 +211,19 @@ export default async function ProductDetailPage({
 }) {
   const { slug } = await params;
   const lang = resolveLocale((await searchParams).lang).code;
-  const result = await loadProduct(slug, lang);
+
+  // Ürün verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
+  const [result, bundle] = await Promise.all([
+    loadProduct(slug, lang),
+    loadBundle(lang),
+  ]);
+
+  /*
+   * Çeviri okuyucusu. İkinci argüman koddaki Türkçe metindir: paket
+   * alınamazsa (API kapalı) ekrana o basılır — sayfa hiçbir koşulda boş
+   * kalmaz. Ayrıntı: lib/translations.ts
+   */
+  const tr = translator(bundle);
 
   if (result.state === "not-found") notFound();
 
@@ -184,8 +232,17 @@ export default async function ProductDetailPage({
       <PublicShell lang={lang}><div className="bg-canvas">
         <div className="mx-auto max-w-[1440px] px-6 py-24">
           <UnavailableBlock
-            title="Ürün bilgileri şu anda görüntülenemiyor"
-            body={`Veri alınamadı (${result.message}). Lütfen birazdan tekrar deneyin; sorun sürerse bizimle iletişime geçebilirsiniz.`}
+            title={tr(
+              "products.detail.error.heading",
+              "Ürün bilgileri şu anda görüntülenemiyor",
+            )}
+            body={fill(
+              tr(
+                "products.detail.error.body",
+                "Veri alınamadı ({reason}). Lütfen birazdan tekrar deneyin; sorun sürerse bizimle iletişime geçebilirsiniz.",
+              ),
+              { reason: result.message },
+            )}
           />
         </div>
       </div></PublicShell>
@@ -193,20 +250,36 @@ export default async function ProductDetailPage({
   }
 
   const product = result.product;
-  const title = productTitle(product);
+  const title = productTitle(product, tr);
   const isRtl = RTL_LANGS.has(lang);
   const [coverImage, ...otherImages] = product.imageUrls;
 
+  /*
+   * Satır ETİKETLERİ arayüz metnidir ve çevrilir; DEĞERLER ya sunucudan
+   * gelir (menşe, hasat dönemi) ya da enum sözlüğünden çözülür.
+   */
   const summaryRows: SpecRow[] = [
-    ...maybeRow("Baş adedi", bulbsPerPackText(product.bulbsPerPack)),
     ...maybeRow(
-      "Net ağırlık",
+      tr("products.field.bulbsPerPack", "Baş adedi"),
+      bulbsPerPackText(product.bulbsPerPack, tr),
+    ),
+    ...maybeRow(
+      tr("products.field.netWeight", "Net ağırlık"),
       netWeightText(product.netWeightMinG, product.netWeightMaxG),
     ),
-    ...maybeRow("Ambalaj formatı", packagingFormatLabel(product.packagingFormat)),
-    ...maybeRow("Boy sınıfı", sizeGradeLabel(product.sizeGrade)),
-    ...maybeRow("Menşe", product.originText),
-    ...maybeRow("Hasat dönemi", product.harvestSeason),
+    ...maybeRow(
+      tr("products.field.packagingFormat", "Ambalaj formatı"),
+      packagingFormatLabel(product.packagingFormat, tr),
+    ),
+    ...maybeRow(
+      tr("products.field.sizeGrade", "Boy sınıfı"),
+      sizeGradeLabel(product.sizeGrade, tr),
+    ),
+    ...maybeRow(tr("products.field.origin", "Menşe"), product.originText),
+    ...maybeRow(
+      tr("products.field.harvestSeason", "Hasat dönemi"),
+      product.harvestSeason,
+    ),
   ];
 
   return (
@@ -214,17 +287,24 @@ export default async function ProductDetailPage({
       {/* ── Üst bölüm ─────────────────────────────────────────────────── */}
       <section className="bg-canvas">
         <div className="mx-auto max-w-[1440px] px-6 py-16 md:py-20">
-          <nav aria-label="Sayfa yolu" className="text-[13px] text-text-muted">
+          <nav
+            aria-label={tr("products.detail.breadcrumb.label", "Sayfa yolu")}
+            className="text-[13px] text-text-muted"
+          >
             <Link
               href={`/products?lang=${lang}`}
               className="transition-colors duration-[120ms] ease-out hover:text-text-main"
             >
-              Katalog
+              <bdi>{tr("products.detail.breadcrumb.catalog", "Katalog")}</bdi>
             </Link>
             <span className="mx-2 text-text-faint" aria-hidden="true">
               /
             </span>
-            <span className="text-text-main">{title}</span>
+            {/* Başlık sunucudan gelen ad ya da yapısal etiket olabilir; <bdi>
+                onu kendi yön hesabına kapatır. */}
+            <span className="text-text-main">
+              <bdi>{title}</bdi>
+            </span>
           </nav>
 
           <div className="mt-10 grid gap-12 lg:grid-cols-2 lg:gap-16">
@@ -240,7 +320,7 @@ export default async function ProductDetailPage({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <ImagePlaceholder />
+                  <ImagePlaceholder tr={tr} />
                 )}
               </div>
 
@@ -254,7 +334,13 @@ export default async function ProductDetailPage({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={url}
-                        alt={`${title} — ürün görseli`}
+                        alt={fill(
+                          tr(
+                            "products.detail.gallery.imageAlt",
+                            "{title} — ürün görseli",
+                          ),
+                          { title },
+                        )}
                         loading="lazy"
                         className="h-full w-full object-cover"
                       />
@@ -272,7 +358,9 @@ export default async function ProductDetailPage({
 
               {/* Fraunces — public başlık kuralı. */}
               <h1 className="mt-4 text-start text-[34px] leading-[42px] font-semibold text-text-main md:text-[44px] md:leading-[54px]">
-                {title}
+                {/* Başlık sunucudan gelen ad ya da yapısal etiket; <bdi> onu
+                    kendi yön hesabına kapatır (kap Arapçada RTL). */}
+                <bdi>{title}</bdi>
               </h1>
 
               {product.name === null ? (
@@ -286,9 +374,10 @@ export default async function ProductDetailPage({
                     sarmalayıcı onu kendiliğinden RTL çözer.
                   */}
                   <bdi>
-                    Ürün adının bu dildeki onaylı çevirisi henüz yayınlanmadı.
-                    Başlık, ambalaj formatı ve boy sınıfı alanlarından
-                    kurulmuştur.
+                    {tr(
+                      "products.detail.untranslatedName",
+                      "Ürün adının bu dildeki onaylı çevirisi henüz yayınlanmadı. Başlık, ambalaj formatı ve boy sınıfı alanlarından kurulmuştur.",
+                    )}
                   </bdi>
                 </p>
               ) : null}
@@ -300,6 +389,7 @@ export default async function ProductDetailPage({
               {product.geographicalIndication ? (
                 <GeographicalIndicationSeal
                   indication={product.geographicalIndication}
+                  tr={tr}
                 />
               ) : null}
 
@@ -313,7 +403,9 @@ export default async function ProductDetailPage({
                   href={withLang(`/quote?product=${product.slug}`, lang)}
                   className="inline-flex h-input-public items-center rounded bg-sage-deep px-6 text-[15px] font-medium text-card transition-colors duration-[120ms] ease-out hover:bg-sage-secondary"
                 >
-                  Bu ürün için teklif isteyin
+                  <bdi>
+                    {tr("products.detail.cta.quote", "Bu ürün için teklif isteyin")}
+                  </bdi>
                 </Link>
 
                 <p className="mt-3 text-start text-[12px] leading-5 text-text-muted">
@@ -323,8 +415,10 @@ export default async function ProductDetailPage({
                     aynı cümleyi BidiText ile sarıyor, kalıp bilinçli aynı.
                   */}
                   <bdi>
-                    Talebiniz ulaştığında ekranda bir referans numarası
-                    göreceksiniz.
+                    {tr(
+                      "products.detail.cta.note",
+                      "Talebiniz ulaştığında ekranda bir referans numarası göreceksiniz.",
+                    )}
                   </bdi>
                 </p>
               </div>
@@ -337,7 +431,7 @@ export default async function ProductDetailPage({
       <section className="bg-card">
         <div className="mx-auto max-w-[1440px] px-6 py-20 md:py-24">
           <h2 className="text-start text-[26px] leading-9 font-semibold text-text-main md:text-[32px] md:leading-10">
-            Teknik dosya
+            <bdi>{tr("products.detail.tech.heading", "Teknik dosya")}</bdi>
           </h2>
 
           <p className="mt-4 max-w-2xl text-start text-[15px] leading-7 text-text-muted">
@@ -348,8 +442,10 @@ export default async function ProductDetailPage({
               geçsin.
             */}
             <bdi>
-              Yükleme bilgileri, kalite belgeleri ve doğrulanmış teknik iddialar.
-              Doğrulanmamış hiçbir değer bu sayfada yayınlanmaz.
+              {tr(
+                "products.detail.tech.intro",
+                "Yükleme bilgileri, kalite belgeleri ve doğrulanmış teknik iddialar. Doğrulanmamış hiçbir değer bu sayfada yayınlanmaz.",
+              )}
             </bdi>
           </p>
 
@@ -380,8 +476,10 @@ export default async function ProductDetailPage({
  */
 function GeographicalIndicationSeal({
   indication,
+  tr,
 }: {
   indication: PublicGeographicalIndication;
+  tr: Tr;
 }) {
   return (
     <div className="mt-8 flex gap-4 rounded border border-gold-accent p-5">
@@ -399,21 +497,32 @@ function GeographicalIndicationSeal({
       </svg>
 
       <div>
+        {/*
+          Etiketler arayüz metnidir ve çevrilir. Tescil türü, ürün adı, numara,
+          tarih, il ve tescil sahibi TESCİL KAYDINDAN birebir gelir; çeviri
+          anahtarına çevrilmez ve metin eklenmez.
+        */}
         <p className="text-start text-[11px] font-semibold uppercase tracking-[0.06em] text-text-muted">
-          Coğrafi İşaret · {indication.indicationType}
+          <bdi>{tr("products.detail.gi.eyebrow", "Coğrafi İşaret")}</bdi> ·{" "}
+          <bdi>{indication.indicationType}</bdi>
         </p>
 
         <p className="mt-2 text-start text-[15px] font-medium text-text-main">
-          {indication.productName}
+          <bdi>{indication.productName}</bdi>
         </p>
 
         <p className="mt-2 text-start text-[13px] leading-6 text-text-muted">
-          Tescil No {indication.registrationNumber} ·{" "}
-          {formatDateTr(indication.registrationDate)} · {indication.province}
+          <bdi>{tr("products.detail.gi.registrationNo", "Tescil No")}</bdi>{" "}
+          {/* Numara ve tarih Latin rakamdır: dir="ltr" ile sabitlenir ki RTL
+              kapta "15.06.2010" ters okunmasın. */}
+          <bdi dir="ltr">{indication.registrationNumber}</bdi> ·{" "}
+          <bdi dir="ltr">{formatDateTr(indication.registrationDate)}</bdi> ·{" "}
+          <bdi>{indication.province}</bdi>
         </p>
 
         <p className="mt-1 text-start text-[12px] leading-5 text-text-muted">
-          Tescil sahibi: {indication.applicant}
+          <bdi>{tr("products.detail.gi.holder", "Tescil sahibi:")}</bdi>{" "}
+          <bdi>{indication.applicant}</bdi>
         </p>
       </div>
     </div>

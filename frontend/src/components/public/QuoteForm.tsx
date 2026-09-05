@@ -9,6 +9,7 @@ import {
   type SizeGrade,
 } from "./ProductCard";
 import { withLang, type LocaleCode } from "@/lib/locale";
+import { translator, type TranslationBundle } from "@/lib/translations";
 import type {
   CreateQuoteRequestBody,
   PublicQuoteFormOptions,
@@ -40,33 +41,67 @@ import type {
  * Bu yüzden tarayıcı doğrudan backend'e POST eder. Uç zaten anonimdir
  * ([AllowAnonymous]) ve CORS `Cors:AllowedOrigins` ile açıktır. `apiOrigin`
  * sunucu bileşeninden prop olarak iner — NEXT_PUBLIC_ değişkeni EKLENMEDİ.
+ *
+ * ── ÇEVİRİ: PAKET PROP OLARAK İNER ───────────────────────────────────────
+ * Bu bir istemci bileşenidir ve `getTranslations` ÇAĞIRMAZ; paketi sunucu
+ * bileşeni (quote/page.tsx) çeker. Sınırdan `tr` fonksiyonunun kendisi
+ * geçemez — fonksiyon prop'u atar (Next 16, server-and-client-boundary) —
+ * bu yüzden düz JSON olan paketin kendisi iner ve okuyucu burada,
+ * sayfadakiyle AYNI `translator()` ile kurulur.
  */
 
 /* ── Enum sözlükleri ──────────────────────────────────────────────────────
- * Çeviri DEĞİL: sabit sayıda teknik terimin müşterinin katalog diliyle
- * karşılığı. Ürüne dair hiçbir iddia içermez. Diğer diller i18n fazında.
+ * Sabit sayıda teknik terim: her satır bir enum değerinin görünen karşılığı.
+ * Ürüne dair hiçbir iddia içermez.
+ *
+ * `label` alanı SİLİNMEDİ: paket alınamadığında (API kapalı) ekrana basılan
+ * son çare odur ve anahtarın ne anlama geldiğinin kod içindeki belgesidir.
+ * Onaylı çeviri varsa `tr()` onun yerine paket değerini koyar.
  * ---------------------------------------------------------------------- */
 
-const VOLUME_UNITS: { value: VolumeUnit; label: string }[] = [
-  { value: "MetricTon", label: "Ton (MT)" },
-  { value: "Kg", label: "Kilogram (kg)" },
-  { value: "Fcl20Reefer", label: "20' Reefer konteyner (FCL)" },
-  { value: "Fcl40Reefer", label: "40' Reefer konteyner (FCL)" },
+const VOLUME_UNITS: { value: VolumeUnit; key: string; label: string }[] = [
+  { value: "MetricTon", key: "quote.volumeunit.mt", label: "Ton (MT)" },
+  { value: "Kg", key: "quote.volumeunit.kg", label: "Kilogram (kg)" },
+  {
+    value: "Fcl20Reefer",
+    key: "quote.volumeunit.fcl20",
+    label: "20' Reefer konteyner (FCL)",
+  },
+  {
+    value: "Fcl40Reefer",
+    key: "quote.volumeunit.fcl40",
+    label: "40' Reefer konteyner (FCL)",
+  },
 ];
 
-const FREQUENCIES: { value: RequestFrequency; label: string }[] = [
-  { value: "Spot", label: "Tek seferlik (spot)" },
-  { value: "Monthly", label: "Aylık" },
-  { value: "Quarterly", label: "Üç aylık" },
-  { value: "Annual", label: "Yıllık" },
+const FREQUENCIES: { value: RequestFrequency; key: string; label: string }[] = [
+  { value: "Spot", key: "quote.frequency.spot", label: "Tek seferlik (spot)" },
+  { value: "Monthly", key: "quote.frequency.monthly", label: "Aylık" },
+  { value: "Quarterly", key: "quote.frequency.quarterly", label: "Üç aylık" },
+  { value: "Annual", key: "quote.frequency.annual", label: "Yıllık" },
 ];
 
-const SHIPMENT_WINDOWS: { value: ShipmentWindow; label: string }[] = [
-  { value: "Immediate", label: "Hemen" },
-  { value: "Within15Days", label: "15 gün içinde" },
-  { value: "Within30Days", label: "30 gün içinde" },
-  { value: "NextHarvest", label: "Gelecek hasat döneminde" },
+const SHIPMENT_WINDOWS: { value: ShipmentWindow; key: string; label: string }[] = [
+  { value: "Immediate", key: "quote.shipment.immediate", label: "Hemen" },
+  {
+    value: "Within15Days",
+    key: "quote.shipment.within15",
+    label: "15 gün içinde",
+  },
+  {
+    value: "Within30Days",
+    key: "quote.shipment.within30",
+    label: "30 gün içinde",
+  },
+  {
+    value: "NextHarvest",
+    key: "quote.shipment.nextharvest",
+    label: "Gelecek hasat döneminde",
+  },
 ];
+
+/** `translator()` çıktısı: (anahtar, koddaki Türkçe) → gösterilecek metin. */
+type Tr = (key: string, kodIcindekiTurkce: string) => string;
 
 /* ── Hata eşlemesi ────────────────────────────────────────────────────────
  * ASP.NET ValidationProblemDetails anahtarları özellik adıdır (PascalCase),
@@ -172,12 +207,17 @@ export function QuoteForm({
   apiOrigin,
   lang,
   preselectedSlug,
+  bundle,
 }: {
   options: PublicQuoteFormOptions;
   apiOrigin: string;
   lang: LocaleCode;
   preselectedSlug: string | null;
+  /** Sunucuda çekilen çeviri paketi; `null` ise metinler koddaki Türkçe kalır. */
+  bundle: TranslationBundle | null;
 }) {
+  const tr = useMemo(() => translator(bundle), [bundle]);
+
   const preselectedId = useMemo(() => {
     if (!preselectedSlug) return null;
     return options.products.find((p) => p.slug === preselectedSlug)?.id ?? null;
@@ -272,7 +312,10 @@ export function QuoteForm({
       // 429 gövdesiz gelir; doğrulama akışına düşerse alıcı sebebi anlamaz.
       if (response.status === 429) {
         fail({}, [
-          "Bu bağlantıdan kısa sürede çok sayıda talep gönderildi. Lütfen bir süre sonra tekrar deneyin veya doğrudan e-posta ile bize ulaşın.",
+          tr(
+            "quote.error.ratelimit",
+            "Bu bağlantıdan kısa sürede çok sayıda talep gönderildi. Lütfen bir süre sonra tekrar deneyin veya doğrudan e-posta ile bize ulaşın.",
+          ),
         ]);
         return;
       }
@@ -281,34 +324,42 @@ export function QuoteForm({
       const parsed = parseValidationErrors(payload);
 
       if (parsed.general.length === 0 && Object.keys(parsed.fields).length === 0) {
+        // {status} yer tutucudur ve çeviride de korunur; ham anahtar değil,
+        // gerçek durum kodu basılsın diye çalışma anında değiştirilir.
         parsed.general.push(
-          `Talep gönderilemedi (HTTP ${response.status}). Lütfen birazdan tekrar deneyin.`,
+          tr(
+            "quote.error.http",
+            "Talep gönderilemedi (HTTP {status}). Lütfen birazdan tekrar deneyin.",
+          ).replace("{status}", String(response.status)),
         );
       }
 
       fail(parsed.fields, parsed.general);
     } catch {
       fail({}, [
-        "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+        tr(
+          "quote.error.network",
+          "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+        ),
       ]);
     }
   }
 
   if (submission.phase === "sent") {
-    return <SuccessPanel receipt={submission.receipt} lang={lang} />;
+    return <SuccessPanel receipt={submission.receipt} lang={lang} tr={tr} />;
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="mt-10">
       {(generalErrors.length > 0 || Object.keys(errors).length > 0) && (
-        <ErrorSummary general={generalErrors} fields={errors} />
+        <ErrorSummary general={generalErrors} fields={errors} tr={tr} />
       )}
 
       {/* ── 01 · Firma Bilgileri ─────────────────────────────────────── */}
-      <Section number="01" title="Firma Bilgileri">
+      <Section number="01" title={tr("quote.section1.title", "Firma Bilgileri")}>
         <Grid>
           <Field
-            label="Firma ünvanı"
+            label={tr("quote.field.company.label", "Firma ünvanı")}
             required
             name="companyLegalName"
             errors={errors.companyLegalName}
@@ -323,10 +374,13 @@ export function QuoteForm({
           </Field>
 
           <Field
-            label="İlgili kişi ve görevi"
+            label={tr("quote.field.contact.label", "İlgili kişi ve görevi")}
             required
             name="contactPerson"
-            hint="Örnek: Markus Weber, Satın Alma Müdürü"
+            hint={tr(
+              "quote.field.contact.hint",
+              "Örnek: Markus Weber, Satın Alma Müdürü",
+            )}
             errors={errors.contactPerson}
           >
             <input
@@ -339,7 +393,7 @@ export function QuoteForm({
           </Field>
 
           <Field
-            label="Kurumsal e-posta"
+            label={tr("quote.field.email.label", "Kurumsal e-posta")}
             required
             name="corporateEmail"
             errors={errors.corporateEmail}
@@ -356,7 +410,12 @@ export function QuoteForm({
             />
           </Field>
 
-          <Field label="Ülke" required name="countryId" errors={errors.countryId}>
+          <Field
+            label={tr("quote.field.country.label", "Ülke")}
+            required
+            name="countryId"
+            errors={errors.countryId}
+          >
             <select
               id="countryId"
               dir="ltr"
@@ -364,7 +423,10 @@ export function QuoteForm({
               onChange={(e) => onCountryChange(e.target.value)}
               className={inputClass(errors.countryId)}
             >
-              <option value="">Seçiniz</option>
+              {/* <option> yalnızca metin taşır: <bdi> buraya konamaz. */}
+              <option value="">
+                {tr("quote.field.country.placeholder", "Seçiniz")}
+              </option>
               {options.countries.map((country) => (
                 <option key={country.id} value={country.id}>
                   {lang === "tr" ? country.nameTr : country.nameEn}
@@ -373,7 +435,11 @@ export function QuoteForm({
             </select>
           </Field>
 
-          <Field label="Telefon" name="phoneNumber" errors={errors.phoneNumber}>
+          <Field
+            label={tr("quote.field.phone.label", "Telefon")}
+            name="phoneNumber"
+            errors={errors.phoneNumber}
+          >
             {/* Alan kodu ve numara AYRI kolonlar; birleşik yazım sunucuda ayrıştırılamaz. */}
             <div className="flex gap-2">
               <input
@@ -382,7 +448,7 @@ export function QuoteForm({
                 onChange={(e) => set("phoneCountryCode", e.target.value)}
                 placeholder="+49"
                 dir="ltr"
-                aria-label="Telefon ülke kodu"
+                aria-label={tr("quote.field.phone.codearia", "Telefon ülke kodu")}
                 className={`${inputClass(errors.phoneCountryCode)} w-20 shrink-0`}
               />
               <input
@@ -391,14 +457,14 @@ export function QuoteForm({
                 onChange={(e) => set("phoneNumber", e.target.value)}
                 dir="ltr"
                 autoComplete="tel-national"
-                aria-label="Telefon numarası"
+                aria-label={tr("quote.field.phone.numberaria", "Telefon numarası")}
                 className={inputClass(errors.phoneNumber)}
               />
             </div>
           </Field>
 
           <Field
-            label="Vergi / ticaret sicil numarası"
+            label={tr("quote.field.vat.label", "Vergi / ticaret sicil numarası")}
             name="vatOrRegistrationNo"
             errors={errors.vatOrRegistrationNo}
           >
@@ -411,7 +477,11 @@ export function QuoteForm({
             />
           </Field>
 
-          <Field label="Web sitesi" name="website" errors={errors.website}>
+          <Field
+            label={tr("quote.field.website.label", "Web sitesi")}
+            name="website"
+            errors={errors.website}
+          >
             <input
               id="website"
               value={form.website}
@@ -427,20 +497,27 @@ export function QuoteForm({
       {/* ── 02 · Ürün Seçimi ─────────────────────────────────────────── */}
       <Section
         number="02"
-        title="Ürün Seçimi"
-        description="Birden fazla ürün seçebilirsiniz. En az bir ürün seçilmelidir."
+        title={tr("quote.section2.title", "Ürün Seçimi")}
+        description={tr(
+          "quote.section2.description",
+          "Birden fazla ürün seçebilirsiniz. En az bir ürün seçilmelidir.",
+        )}
       >
         {options.products.length === 0 ? (
           <p className="rounded border border-border-light bg-surface-subtle p-6 text-[14px] leading-6 text-text-muted">
             <BidiText>
-              Katalog şu anda görüntülenemiyor. Talebinizi doğrudan e-posta ile
-              iletebilirsiniz.
+              {tr(
+                "quote.section2.empty",
+                "Katalog şu anda görüntülenemiyor. Talebinizi doğrudan e-posta ile iletebilirsiniz.",
+              )}
             </BidiText>
           </p>
         ) : (
           <>
             <fieldset aria-describedby={errors.productIds ? "productIds-error" : undefined}>
-              <legend className="sr-only">Ürünler</legend>
+              <legend className="sr-only">
+                {tr("quote.section2.legend", "Ürünler")}
+              </legend>
               <div className="grid gap-3 md:grid-cols-2">
                 {options.products.map((product) => {
                   const checked = form.productIds.includes(product.id);
@@ -481,7 +558,9 @@ export function QuoteForm({
                         {weight ? (
                           <span className="mt-1 block text-[13px] text-text-muted">
                             {/* bdi: "400–500 g" RTL'de "g 500–400" olarak TERS okunur. */}
-                            <BidiText>Net ağırlık:</BidiText>{" "}
+                            <BidiText>
+                              {tr("quote.product.netweight", "Net ağırlık:")}
+                            </BidiText>{" "}
                             <bdi dir="ltr">{weight}</bdi>
                           </span>
                         ) : null}
@@ -502,7 +581,7 @@ export function QuoteForm({
 
         <Grid className="mt-8">
           <Field
-            label="Talep edilen miktar"
+            label={tr("quote.field.volume.label", "Talep edilen miktar")}
             required
             name="volumeAmount"
             errors={errors.volumeAmount}
@@ -519,20 +598,24 @@ export function QuoteForm({
               <select
                 value={form.volumeUnit}
                 onChange={(e) => set("volumeUnit", e.target.value as VolumeUnit)}
-                aria-label="Miktar birimi"
+                aria-label={tr("quote.field.volume.unitaria", "Miktar birimi")}
                 dir="ltr"
                 className={`${inputClass(undefined)} w-[52%] shrink-0`}
               >
                 {VOLUME_UNITS.map((unit) => (
                   <option key={unit.value} value={unit.value}>
-                    {unit.label}
+                    {tr(unit.key, unit.label)}
                   </option>
                 ))}
               </select>
             </div>
           </Field>
 
-          <Field label="Talep sıklığı" name="frequency" errors={errors.frequency}>
+          <Field
+            label={tr("quote.field.frequency.label", "Talep sıklığı")}
+            name="frequency"
+            errors={errors.frequency}
+          >
             <select
               id="frequency"
               dir="ltr"
@@ -542,14 +625,14 @@ export function QuoteForm({
             >
               {FREQUENCIES.map((item) => (
                 <option key={item.value} value={item.value}>
-                  {item.label}
+                  {tr(item.key, item.label)}
                 </option>
               ))}
             </select>
           </Field>
 
           <Field
-            label="Sevkiyat zamanı"
+            label={tr("quote.field.shipment.label", "Sevkiyat zamanı")}
             name="shipmentWindow"
             errors={errors.shipmentWindow}
           >
@@ -562,7 +645,7 @@ export function QuoteForm({
             >
               {SHIPMENT_WINDOWS.map((item) => (
                 <option key={item.value} value={item.value}>
-                  {item.label}
+                  {tr(item.key, item.label)}
                 </option>
               ))}
             </select>
@@ -571,12 +654,18 @@ export function QuoteForm({
       </Section>
 
       {/* ── 03 · Hedef Liman ve Teslim Şekli ────────────────────────── */}
-      <Section number="03" title="Hedef Liman ve Teslim Şekli">
+      <Section
+        number="03"
+        title={tr("quote.section3.title", "Hedef Liman ve Teslim Şekli")}
+      >
         <Grid>
           <Field
-            label="Boşaltma limanı"
+            label={tr("quote.field.port.label", "Boşaltma limanı")}
             name="dischargePortText"
-            hint="Liman adı ve ülkesi — örnek: Hamburg, Almanya"
+            hint={tr(
+              "quote.field.port.hint",
+              "Liman adı ve ülkesi — örnek: Hamburg, Almanya",
+            )}
             errors={errors.dischargePortText}
           >
             <input
@@ -588,7 +677,7 @@ export function QuoteForm({
           </Field>
 
           <Field
-            label="Teslim şekli (Incoterm)"
+            label={tr("quote.field.incoterm.label", "Teslim şekli (Incoterm)")}
             name="incotermId"
             errors={errors.incotermId}
           >
@@ -599,7 +688,9 @@ export function QuoteForm({
               onChange={(e) => set("incotermId", e.target.value)}
               className={inputClass(errors.incotermId)}
             >
-              <option value="">Belirtmek istemiyorum</option>
+              <option value="">
+                {tr("quote.field.incoterm.none", "Belirtmek istemiyorum")}
+              </option>
               {options.incoterms.map((incoterm) => {
                 const description =
                   lang === "tr" ? incoterm.descriptionTr : incoterm.descriptionEn;
@@ -615,9 +706,12 @@ export function QuoteForm({
 
         <div className="mt-6">
           <Field
-            label="Özel istekleriniz"
+            label={tr("quote.field.notes.label", "Özel istekleriniz")}
             name="specialRequirements"
-            hint="Ambalaj, etiketleme, sertifika veya analiz talepleriniz."
+            hint={tr(
+              "quote.field.notes.hint",
+              "Ambalaj, etiketleme, sertifika veya analiz talepleriniz.",
+            )}
             errors={errors.specialRequirements}
           >
             <textarea
@@ -635,13 +729,16 @@ export function QuoteForm({
             id="requestsCatalogue"
             checked={form.requestsCatalogue}
             onChange={(v) => set("requestsCatalogue", v)}
-            label="Ürün kataloğunu e-posta ile almak istiyorum."
+            label={tr(
+              "quote.option.catalogue",
+              "Ürün kataloğunu e-posta ile almak istiyorum.",
+            )}
           />
           <CheckboxRow
             id="requestsSamples"
             checked={form.requestsSamples}
             onChange={(v) => set("requestsSamples", v)}
-            label="Numune talep ediyorum."
+            label={tr("quote.option.samples", "Numune talep ediyorum.")}
           />
         </div>
 
@@ -657,7 +754,10 @@ export function QuoteForm({
             id="consentGiven"
             checked={form.consentGiven}
             onChange={(v) => set("consentGiven", v)}
-            label="Teklif talebimin değerlendirilmesi amacıyla paylaştığım kişisel verilerin işlenmesine açık rıza veriyorum."
+            label={tr(
+              "quote.consent.label",
+              "Teklif talebimin değerlendirilmesi amacıyla paylaştığım kişisel verilerin işlenmesine açık rıza veriyorum.",
+            )}
             required
           />
           {errors.consentGiven ? (
@@ -672,12 +772,19 @@ export function QuoteForm({
           disabled={isSending}
           className="inline-flex h-input-public items-center rounded bg-sage-deep px-8 text-[15px] font-semibold text-card transition-colors duration-[120ms] ease-out hover:bg-sage-secondary disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <BidiText>{isSending ? "Gönderiliyor…" : "Teklif Talebini Gönder"}</BidiText>
+          <BidiText>
+            {isSending
+              ? tr("quote.submit.sending", "Gönderiliyor…")
+              : tr("quote.submit.label", "Teklif Talebini Gönder")}
+          </BidiText>
         </button>
 
         <p className="text-[13px] leading-5 text-text-muted">
           <BidiText>
-            Talebiniz ulaştığında ekranda bir referans numarası göreceksiniz.
+            {tr(
+              "quote.submit.note",
+              "Talebiniz ulaştığında ekranda bir referans numarası göreceksiniz.",
+            )}
           </BidiText>
         </p>
       </div>
@@ -690,9 +797,11 @@ export function QuoteForm({
 function SuccessPanel({
   receipt,
   lang,
+  tr,
 }: {
   receipt: QuoteRequestReceipt;
   lang: LocaleCode;
+  tr: Tr;
 }) {
   return (
     <div
@@ -701,35 +810,36 @@ function SuccessPanel({
       className="mt-10 rounded-lg border border-border-light bg-card p-8 md:p-12"
     >
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sage-deep">
-        <BidiText>Teklif Talebi</BidiText>
+        <BidiText>{tr("quote.success.eyebrow", "Teklif Talebi")}</BidiText>
       </p>
 
       {/* Fraunces — globals.css h1–h4 kuralı, sınıfla ezilmiyor. */}
       <h2 className="mt-4 text-[30px] leading-[1.15] font-semibold text-text-main md:text-[38px]">
-        <BidiText>Talebiniz alındı.</BidiText>
+        <BidiText>{tr("quote.success.heading", "Talebiniz alındı.")}</BidiText>
       </h2>
 
       <p className="mt-5 max-w-[62ch] text-[15px] leading-7 text-text-muted">
         <BidiText>
-          Talebiniz kayıt altına alındı ve ihracat ekibimize iletildi. Aşağıdaki
-          referans numarasını saklayın; bizimle iletişime geçtiğinizde talebinizi
-          bu numarayla buluruz.
+          {tr(
+            "quote.success.body",
+            "Talebiniz kayıt altına alındı ve ihracat ekibimize iletildi. Aşağıdaki referans numarasını saklayın; bizimle iletişime geçtiğinizde talebinizi bu numarayla buluruz.",
+          )}
         </BidiText>
       </p>
 
       <dl className="mt-8 grid gap-px overflow-hidden rounded border border-border-light bg-border-light sm:grid-cols-3">
-        <ReceiptCell label="Referans numarası">
+        <ReceiptCell label={tr("quote.success.reference", "Referans numarası")}>
           {/* Mono + bdi: referans Latin harf/rakam karışımı, RTL'de bölünmemeli. */}
           <bdi dir="ltr" className="font-mono text-[17px] font-semibold tracking-[0.04em]">
             {receipt.referenceNo}
           </bdi>
         </ReceiptCell>
-        <ReceiptCell label="Alınma zamanı">
+        <ReceiptCell label={tr("quote.success.receivedat", "Alınma zamanı")}>
           <bdi dir="ltr" className="tabular-nums">
             {formatReceivedAt(receipt.receivedAt, lang)}
           </bdi>
         </ReceiptCell>
-        <ReceiptCell label="Talep edilen ürün">
+        <ReceiptCell label={tr("quote.success.productcount", "Talep edilen ürün")}>
           <bdi dir="ltr" className="tabular-nums">
             {receipt.productCount}
           </bdi>
@@ -741,13 +851,15 @@ function SuccessPanel({
           href={withLang("/products", lang)}
           className="inline-flex h-input-public items-center rounded bg-sage-deep px-6 text-[14px] font-semibold text-card transition-colors duration-[120ms] ease-out hover:bg-sage-secondary"
         >
-          <BidiText>Ürünleri incelemeye devam edin</BidiText>
+          <BidiText>
+            {tr("quote.success.cta.products", "Ürünleri incelemeye devam edin")}
+          </BidiText>
         </Link>
         <Link
           href={withLang("/", lang)}
           className="inline-flex h-input-public items-center rounded border border-border-light px-6 text-[14px] font-medium text-text-main transition-colors duration-[120ms] ease-out hover:bg-surface-subtle"
         >
-          <BidiText>Ana sayfaya dönün</BidiText>
+          <BidiText>{tr("quote.success.cta.home", "Ana sayfaya dönün")}</BidiText>
         </Link>
       </div>
     </div>
@@ -798,9 +910,11 @@ function ReceiptCell({
 function ErrorSummary({
   general,
   fields,
+  tr,
 }: {
   general: string[];
   fields: FieldErrors;
+  tr: Tr;
 }) {
   const items = [
     ...general.map((message) => ({
@@ -819,8 +933,12 @@ function ErrorSummary({
       className="mb-10 rounded border border-status-danger-fg bg-status-danger-bg p-5"
     >
       <p className="text-[14px] font-semibold text-status-danger-fg">
+        {/* {count} yer tutucudur ve çeviride de korunur; madde sayısı burada girer. */}
         <BidiText>
-          Talep gönderilemedi. Lütfen aşağıdaki {items.length} maddeyi düzeltin.
+          {tr(
+            "quote.error.summary",
+            "Talep gönderilemedi. Lütfen aşağıdaki {count} maddeyi düzeltin.",
+          ).replace("{count}", String(items.length))}
         </BidiText>
       </p>
       <ul className="mt-3 list-disc space-y-1 ps-5 text-[13px] leading-6 text-status-danger-fg">

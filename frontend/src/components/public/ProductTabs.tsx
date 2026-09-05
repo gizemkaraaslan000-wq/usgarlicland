@@ -22,6 +22,12 @@ import {
  * ⚠ DÜRÜSTLÜK: bu bileşen eksik veriyi tahmin etmez, ortalama almaz,
  * yerine "tipik" bir değer koymaz. Alan boşsa satır kurulmaz; bölümün
  * tamamı boşsa neden boş olduğu açıkça yazılır.
+ *
+ * ⚠ ÇEVİRİ: sabit metinler `tr` PROP'undan geçer. İstemci bileşeni olduğu
+ * için `getTranslations` buradan ÇAĞRILMAZ — paket sunucuda çekilir.
+ * Prop verilmezse koddaki Türkçe basılır (bkz. TR_FALLBACK). Sunucudan
+ * gelen değerler (iddia etiketi, HS kodu, renk/aroma metni, Incoterm kodu)
+ * çeviri anahtarına ÇEVRİLMEZ: onlar kendi çeviri yollarından gelir.
  */
 
 /* ── API sözleşmesi (PublicCatalogDtos.cs) ───────────────────────────────
@@ -100,34 +106,65 @@ export interface PublicHsCode {
   regionCode: string | null;
 }
 
-/* ── Enum sözlükleri ─────────────────────────────────────────────────── */
+/* ── Çeviri okuyucusu ────────────────────────────────────────────────────
+ * Bu bir İSTEMCİ bileşenidir: `getTranslations` SUNUCU işidir ve buradan
+ * ÇAĞRILMAZ. Paket çağıran sayfada çekilir, okuyucu buraya PROP olarak iner.
+ *
+ * Her çağrının ikinci argümanı koddaki Türkçe metindir ve zorunludur:
+ * paket alınamazsa (API kapalı) ekrana o basılır. Aynı metin backend
+ * seed'indeki Tr değeriyle BİREBİR aynıdır (TranslationSeedProductTabs.cs).
+ * -------------------------------------------------------------------- */
 
-const DOCUMENT_TYPE_LABEL: Record<string, string> = {
-  Phytosanitary: "Bitki Sağlık Sertifikası",
-  MrlAnalysis: "Pestisit Kalıntı (MRL) Analizi",
-  GlobalGap: "GLOBALG.A.P. Sertifikası",
-  CertificateOfOrigin: "Menşe Şahadetnamesi",
-  Eur1: "EUR.1 Dolaşım Belgesi",
-  SpecSheet: "Ürün Spesifikasyon Formu",
-  LabAnalysis: "Laboratuvar Analiz Raporu",
+export type Translate = (key: string, kodIcindekiTurkce: string) => string;
+
+/**
+ * Prop verilmediğinde kullanılan yedek: anahtarı yok sayar, koddaki
+ * Türkçeyi döndürür. Böylece `tr` geçmeyen bir çağıran ne derlemeyi kırar
+ * ne de ekrana ham anahtar adı düşürür.
+ */
+const TR_FALLBACK: Translate = (_key: string, fb: string) => fb;
+
+/* ── Enum sözlükleri ─────────────────────────────────────────────────────
+ * Her giriş [çeviri anahtarı, koddaki Türkçe] çiftidir; ikinci eleman hem
+ * son çare metin hem de anahtarın ne demek olduğunun kod içi belgesidir.
+ * -------------------------------------------------------------------- */
+
+type LabelEntry = readonly [key: string, tr: string];
+
+const DOCUMENT_TYPE_LABEL: Record<string, LabelEntry> = {
+  Phytosanitary: ["product.doctype.phytosanitary", "Bitki Sağlık Sertifikası"],
+  MrlAnalysis: ["product.doctype.mrlAnalysis", "Pestisit Kalıntı (MRL) Analizi"],
+  GlobalGap: ["product.doctype.globalGap", "GLOBALG.A.P. Sertifikası"],
+  CertificateOfOrigin: [
+    "product.doctype.certificateOfOrigin",
+    "Menşe Şahadetnamesi",
+  ],
+  Eur1: ["product.doctype.eur1", "EUR.1 Dolaşım Belgesi"],
+  SpecSheet: ["product.doctype.specSheet", "Ürün Spesifikasyon Formu"],
+  LabAnalysis: ["product.doctype.labAnalysis", "Laboratuvar Analiz Raporu"],
 };
 
-const PALLET_TYPE_LABEL: Record<string, string> = {
-  Euro1200x800: "Euro palet (1200 × 800 mm)",
-  Iso1200x1000: "ISO palet (1200 × 1000 mm)",
+const PALLET_TYPE_LABEL: Record<string, LabelEntry> = {
+  Euro1200x800: ["product.pallet.euro1200x800", "Euro palet (1200 × 800 mm)"],
+  Iso1200x1000: ["product.pallet.iso1200x1000", "ISO palet (1200 × 1000 mm)"],
 };
 
-const MOQ_UNIT_LABEL: Record<string, string> = {
-  Kg: "kg",
-  MetricTon: "ton",
-  Carton: "koli",
-  Fcl: "konteyner (FCL)",
+const MOQ_UNIT_LABEL: Record<string, LabelEntry> = {
+  Kg: ["product.moq.unit.kg", "kg"],
+  MetricTon: ["product.moq.unit.metricTon", "ton"],
+  Carton: ["product.moq.unit.carton", "koli"],
+  Fcl: ["product.moq.unit.fcl", "konteyner (FCL)"],
 };
 
 /** Bilinmeyen enum değeri gizlenmez, ham hâliyle gösterilir. */
-function labelOf(dictionary: Record<string, string>, key: string | null): string {
+function labelOf(
+  dictionary: Record<string, LabelEntry>,
+  tr: Translate,
+  key: string | null,
+): string {
   if (!key) return "";
-  return dictionary[key] ?? key;
+  const entry = dictionary[key];
+  return entry ? tr(entry[0], entry[1]) : key;
 }
 
 /** Dosya boyutu — Türkçe ondalık ayracı virgül. */
@@ -145,9 +182,9 @@ function formatFileSize(bytes: number): string {
 /* ── Sekme kabuğu ────────────────────────────────────────────────────── */
 
 const TABS = [
-  { key: "logistics", label: "Lojistik" },
-  { key: "documents", label: "Kalite Belgeleri" },
-  { key: "claims", label: "İddialar" },
+  { key: "logistics", trKey: "product.tabs.logistics", label: "Lojistik" },
+  { key: "documents", trKey: "product.tabs.documents", label: "Kalite Belgeleri" },
+  { key: "claims", trKey: "product.tabs.claims", label: "İddialar" },
 ] as const;
 
 export function ProductTabs({
@@ -158,6 +195,7 @@ export function ProductTabs({
   hsCodes,
   downloadOrigin,
   isRtl = false,
+  tr = TR_FALLBACK,
 }: {
   spec: PublicVarietalSpec;
   logistics: PublicLogistics;
@@ -171,6 +209,11 @@ export function ProductTabs({
    */
   downloadOrigin: string;
   isRtl?: boolean;
+  /**
+   * Çeviri okuyucusu — SUNUCUDA `translator(bundle)` ile kurulup buraya
+   * prop olarak geçilir. Verilmezse koddaki Türkçe metinler basılır.
+   */
+  tr?: Translate;
 }) {
   const [active, setActive] = useState(0);
   const baseId = useId();
@@ -200,7 +243,7 @@ export function ProductTabs({
     <div>
       <div
         role="tablist"
-        aria-label="Ürün teknik bilgileri"
+        aria-label={tr("product.tabs.ariaLabel", "Ürün teknik bilgileri")}
         onKeyDown={onKeyDown}
         className="scroll-x flex gap-8 border-b border-border-light"
       >
@@ -229,7 +272,13 @@ export function ProductTabs({
               <span className="me-2 font-mono text-[11px] text-text-faint">
                 {`0${index + 1}`}
               </span>
-              {tab.label}
+              {/*
+                SINIF A — sekme adı Türkçe bir sözcük öbeğidir ve solunda
+                "01" sıra numarası durur. Rakam dizisi nötr açılış yapar;
+                RTL kapta ad ile numara birbirine göre kayabilir. <bdi> yönü
+                SABİTLEMEZ: ad çevrildiğinde kendi yönünü çözer.
+              */}
+              <bdi>{tr(tab.trKey, tab.label)}</bdi>
             </button>
           );
         })}
@@ -237,7 +286,7 @@ export function ProductTabs({
 
       <div className="pt-10">
         <TabPanel id={baseId} tabKey="logistics" hidden={active !== 0}>
-          <LogisticsPanel logistics={logistics} hsCodes={hsCodes} />
+          <LogisticsPanel logistics={logistics} hsCodes={hsCodes} tr={tr} />
         </TabPanel>
 
         <TabPanel id={baseId} tabKey="documents" hidden={active !== 1}>
@@ -245,11 +294,12 @@ export function ProductTabs({
             documents={documents}
             spec={spec}
             downloadOrigin={downloadOrigin}
+            tr={tr}
           />
         </TabPanel>
 
         <TabPanel id={baseId} tabKey="claims" hidden={active !== 2}>
-          <ClaimsPanel claims={claims} />
+          <ClaimsPanel claims={claims} tr={tr} />
         </TabPanel>
       </div>
     </div>
@@ -285,9 +335,11 @@ function TabPanel({
 function LogisticsPanel({
   logistics,
   hsCodes,
+  tr,
 }: {
   logistics: PublicLogistics;
   hsCodes: PublicHsCode[];
+  tr: Translate;
 }) {
   const rows: SpecRow[] = [];
 
@@ -303,39 +355,47 @@ function LogisticsPanel({
         : null;
 
     rows.push(
-      ...maybeRow("Koli ölçüleri", carton),
+      ...maybeRow(tr("product.logistics.cartonDimensions", "Koli ölçüleri"), carton),
       ...maybeRow(
-        "Koli içi adet",
-        formatValueTr(logistics.unitsPerCarton, "adet"),
+        tr("product.logistics.unitsPerCarton", "Koli içi adet"),
+        formatValueTr(logistics.unitsPerCarton, tr("product.unit.piece", "adet")),
       ),
       ...maybeRow(
-        "Palet başına koli",
-        formatValueTr(logistics.cartonsPerPallet, "koli"),
-      ),
-      ...maybeRow("Palet tipi", labelOf(PALLET_TYPE_LABEL, logistics.palletType)),
-      ...maybeRow(
-        "20ft konteyner",
-        formatValueTr(logistics.palletsPer20ft, "palet"),
+        tr("product.logistics.cartonsPerPallet", "Palet başına koli"),
+        formatValueTr(logistics.cartonsPerPallet, tr("product.unit.carton", "koli")),
       ),
       ...maybeRow(
-        "40ft HQ konteyner",
-        formatValueTr(logistics.palletsPer40ftHq, "palet"),
+        tr("product.logistics.palletType", "Palet tipi"),
+        labelOf(PALLET_TYPE_LABEL, tr, logistics.palletType),
       ),
       ...maybeRow(
-        "Asgari sipariş (MOQ)",
+        tr("product.logistics.palletsPer20ft", "20ft konteyner"),
+        formatValueTr(logistics.palletsPer20ft, tr("product.unit.pallet", "palet")),
+      ),
+      ...maybeRow(
+        tr("product.logistics.palletsPer40ftHq", "40ft HQ konteyner"),
+        formatValueTr(logistics.palletsPer40ftHq, tr("product.unit.pallet", "palet")),
+      ),
+      ...maybeRow(
+        tr("product.logistics.moq", "Asgari sipariş (MOQ)"),
         logistics.moqValue != null
           ? `${formatNumberTr(logistics.moqValue, true)} ${labelOf(
               MOQ_UNIT_LABEL,
+              tr,
               logistics.moqUnit,
             )}`.trim()
           : null,
       ),
       ...maybeRow(
-        "Tedarik süresi",
-        formatRangeTr(logistics.leadTimeMinDays, logistics.leadTimeMaxDays, "gün"),
+        tr("product.logistics.leadTime", "Tedarik süresi"),
+        formatRangeTr(
+          logistics.leadTimeMinDays,
+          logistics.leadTimeMaxDays,
+          tr("product.unit.day", "gün"),
+        ),
       ),
       ...maybeRow(
-        "Depolama sıcaklığı",
+        tr("product.logistics.storageTemp", "Depolama sıcaklığı"),
         formatRangeTr(
           logistics.storageTempMinC,
           logistics.storageTempMaxC,
@@ -344,10 +404,25 @@ function LogisticsPanel({
         ),
       ),
       {
-        label: "Soğutmalı konteyner",
-        value: logistics.requiresReefer
-          ? "Gerekli (reefer)"
-          : "Gerekmiyor — havalandırmalı kuru konteyner yeterli",
+        label: tr("product.logistics.reefer", "Soğutmalı konteyner"),
+        /*
+          SINIF A — değer tam bir Türkçe cümledir ("Gerekmiyor — havalandırmalı
+          kuru konteyner yeterli"). SpecTable her değeri <bdi dir="ltr"> içine
+          alır; oraya çıplak bırakılırsa Arapça karşılık LTR bir kapta kalır.
+          İçeriye ikinci bir <bdi> koyup yönü SERBEST bırakıyoruz: cümle
+          çevrildiğinde kendi yönünü çözer, dıştaki izolasyon ise sayısal
+          değerleri korumaya devam eder.
+        */
+        value: (
+          <bdi>
+            {logistics.requiresReefer
+              ? tr("product.logistics.reefer.required", "Gerekli (reefer)")
+              : tr(
+                  "product.logistics.reefer.notRequired",
+                  "Gerekmiyor — havalandırmalı kuru konteyner yeterli",
+                )}
+          </bdi>
+        ),
       },
     );
   }
@@ -355,7 +430,10 @@ function LogisticsPanel({
   return (
     <div className="space-y-10">
       {logistics.isAvailable ? (
-        <SpecTable caption="Yükleme ve sevkiyat" rows={rows} />
+        <SpecTable
+          caption={tr("product.logistics.caption", "Yükleme ve sevkiyat")}
+          rows={rows}
+        />
       ) : (
         /*
          * ⚠ Backend Kural 4: dokuz zorunlu alan tamamlanmadan HİÇBİR lojistik
@@ -363,8 +441,14 @@ function LogisticsPanel({
          * alıcıyı yanlış navlun hesabına götürür. Boş bırakılıyor.
          */
         <UnavailableBlock
-          title="Konteyner yükleme ve palet bilgileri henüz yayınlanmadı"
-          body="Bu ürün için lojistik detaylarını — koli ölçüleri, palet konfigürasyonu, konteyner kapasitesi ve asgari sipariş miktarı — teklif talebiyle birlikte paylaşıyoruz."
+          title={tr(
+            "product.logistics.empty.title",
+            "Konteyner yükleme ve palet bilgileri henüz yayınlanmadı",
+          )}
+          body={tr(
+            "product.logistics.empty.body",
+            "Bu ürün için lojistik detaylarını — koli ölçüleri, palet konfigürasyonu, konteyner kapasitesi ve asgari sipariş miktarı — teklif talebiyle birlikte paylaşıyoruz.",
+          )}
         />
       )}
 
@@ -377,7 +461,10 @@ function LogisticsPanel({
               SABİTLEMEZ, başlık Arapçaya çevrildiğinde kendiliğinden RTL çözer.
             */}
             <bdi>
-              Teslim şekilleri (Incoterms)
+              {tr(
+                "product.logistics.incoterms.heading",
+                "Teslim şekilleri (Incoterms)",
+              )}
             </bdi>
           </h4>
           <ul className="mt-3 flex flex-wrap gap-2">
@@ -397,7 +484,10 @@ function LogisticsPanel({
               metin çevrildiğinde aynı sarmalayıcı onu RTL olarak çözer.
             */}
             <bdi>
-              Yükleme limanı ve varış limanı teklif aşamasında netleşir.
+              {tr(
+                "product.logistics.incoterms.note",
+                "Yükleme limanı ve varış limanı teklif aşamasında netleşir.",
+              )}
             </bdi>
           </p>
         </section>
@@ -406,7 +496,13 @@ function LogisticsPanel({
       {hsCodes.length > 0 ? (
         <section>
           <h4 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-text-muted">
-            Gümrük tarife kodları
+            {/*
+              SINIF A — Türkçe başlık. Yön SABİTLENMEZ: Arapçaya çevrildiğinde
+              <bdi> onu kendiliğinden RTL çözer.
+            */}
+            <bdi>
+              {tr("product.logistics.hsCodes.heading", "Gümrük tarife kodları")}
+            </bdi>
           </h4>
           <SpecTable
             rows={hsCodes.map((hs) => ({
@@ -423,8 +519,10 @@ function LogisticsPanel({
               <bdi> metni kendi yönüne göre çözsün.
             */}
             <bdi>
-              Yalnızca doğrulanmış kodlar listelenir. Varış ülkesinin güncel
-              tarifesi yükleme öncesi ayrıca teyit edilir.
+              {tr(
+                "product.logistics.hsCodes.note",
+                "Yalnızca doğrulanmış kodlar listelenir. Varış ülkesinin güncel tarifesi yükleme öncesi ayrıca teyit edilir.",
+              )}
             </bdi>
           </p>
         </section>
@@ -439,18 +537,24 @@ function DocumentsPanel({
   documents,
   spec,
   downloadOrigin,
+  tr,
 }: {
   documents: PublicDocument[];
   spec: PublicVarietalSpec;
   downloadOrigin: string;
+  tr: Translate;
 }) {
-  const specRows = buildVarietalRows(spec);
+  const specRows = buildVarietalRows(spec, tr);
 
   return (
     <div className="space-y-12">
       <section>
         <h4 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-text-muted">
-          İndirilebilir belgeler
+          {/*
+            SINIF A — Türkçe başlık; yön SABİTLENMEZ, çeviri geldiğinde <bdi>
+            kendi kararını versin.
+          */}
+          <bdi>{tr("product.documents.heading", "İndirilebilir belgeler")}</bdi>
         </h4>
 
         {documents.length > 0 ? (
@@ -468,7 +572,9 @@ function DocumentsPanel({
                       (MRL) Analizi"). RTL kapta bu nötrler yer değiştirir.
                       Yön SABİTLENMEZ: etiket çevrildiğinde kendi yönünü bulsun.
                     */}
-                    <bdi>{labelOf(DOCUMENT_TYPE_LABEL, document.documentType)}</bdi>
+                    <bdi>
+                      {labelOf(DOCUMENT_TYPE_LABEL, tr, document.documentType)}
+                    </bdi>
                   </p>
                   <p className="mt-1 text-start font-mono text-[12px] break-all text-text-muted">
                     {/*
@@ -495,7 +601,10 @@ function DocumentsPanel({
                           ? document.languageCode.toUpperCase()
                           : null,
                         document.pageCount != null
-                          ? `${formatNumberTr(document.pageCount)} sayfa`
+                          ? `${formatNumberTr(document.pageCount)} ${tr(
+                              "product.unit.page",
+                              "sayfa",
+                            )}`
                           : null,
                         formatFileSize(document.fileSizeBytes),
                       ]
@@ -508,7 +617,11 @@ function DocumentsPanel({
                     href={`${downloadOrigin}${document.downloadUrl}`}
                     className="shrink-0 rounded border border-gold-accent px-3 py-1.5 text-[13px] font-medium text-text-main transition-colors duration-[120ms] ease-out hover:bg-surface-subtle"
                   >
-                    İndir
+                    {/*
+                      SINIF A — buton metni tek Türkçe sözcük; yön SERBEST
+                      bırakılır, çeviri geldiğinde <bdi> onu kendi yönünde çözer.
+                    */}
+                    <bdi>{tr("product.documents.download", "İndir")}</bdi>
                   </a>
                 </div>
               </li>
@@ -521,7 +634,10 @@ function DocumentsPanel({
               kaçar. Yön SERBEST, çeviri geldiğinde <bdi> kendi kararını versin.
             */}
             <bdi>
-              Kalite belgeleri talep üzerine paylaşılır.
+              {tr(
+                "product.documents.empty",
+                "Kalite belgeleri talep üzerine paylaşılır.",
+              )}
             </bdi>
           </p>
         )}
@@ -529,7 +645,11 @@ function DocumentsPanel({
 
       <section>
         <h4 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-text-muted">
-          Çeşit özellikleri
+          {/*
+            SINIF A — Türkçe başlık; yön SABİTLENMEZ, çeviri geldiğinde <bdi>
+            kendi kararını versin.
+          */}
+          <bdi>{tr("product.documents.spec.heading", "Çeşit özellikleri")}</bdi>
         </h4>
         <p className="mt-2 mb-5 max-w-2xl text-[13px] leading-6 text-text-muted">
           {/*
@@ -537,8 +657,10 @@ function DocumentsPanel({
             noktası RTL kapta satır başına kaçar. Yön SABİTLENMEZ.
           */}
           <bdi>
-            Aşağıdaki değerler Taşköprü sarımsağının kayıtlı çeşit tanımından
-            gelir; her ürün için ayrıca ölçülen parti değerleri değildir.
+            {tr(
+              "product.documents.spec.note",
+              "Aşağıdaki değerler Taşköprü sarımsağının kayıtlı çeşit tanımından gelir; her ürün için ayrıca ölçülen parti değerleri değildir.",
+            )}
           </bdi>
         </p>
 
@@ -551,7 +673,10 @@ function DocumentsPanel({
               RTL kapta satır başına kaçar. Yön SERBEST bırakılır.
             */}
             <bdi>
-              Çeşit özellikleri henüz yayınlanmadı.
+              {tr(
+                "product.documents.spec.empty",
+                "Çeşit özellikleri henüz yayınlanmadı.",
+              )}
             </bdi>
           </p>
         )}
@@ -561,45 +686,81 @@ function DocumentsPanel({
 }
 
 /** Çeşit özellikleri — dolu olan alanlar sırayla, boşlar hiç kurulmadan. */
-function buildVarietalRows(spec: PublicVarietalSpec): SpecRow[] {
+function buildVarietalRows(spec: PublicVarietalSpec, tr: Translate): SpecRow[] {
+  /*
+   * ⚠ Yalnızca ETİKETLER ve SÖZCÜK birimler ("diş", "kat", "ay") çeviriden
+   * geçer. Sembol birimler (mm, g) ve sunucudan gelen serbest metin değerler
+   * (renk, aroma, kuru madde) OLDUĞU GİBİ kalır: onlar kendi çeviri
+   * yollarından gelir, burada anahtara çevrilmez.
+   */
   return [
     ...maybeRow(
-      "Baş çapı",
+      tr("product.spec.bulbDiameter", "Baş çapı"),
       formatRangeTr(spec.bulbDiameterMinMm, spec.bulbDiameterMaxMm, "mm"),
     ),
     ...maybeRow(
-      "Baş ağırlığı",
+      tr("product.spec.bulbWeight", "Baş ağırlığı"),
       formatRangeTr(spec.bulbWeightMinG, spec.bulbWeightMaxG, "g"),
     ),
     ...maybeRow(
-      "Baş başına diş sayısı",
-      formatRangeTr(spec.clovesPerBulbMin, spec.clovesPerBulbMax, "diş"),
+      tr("product.spec.clovesPerBulb", "Baş başına diş sayısı"),
+      formatRangeTr(
+        spec.clovesPerBulbMin,
+        spec.clovesPerBulbMax,
+        tr("product.unit.clove", "diş"),
+      ),
     ),
     ...maybeRow(
-      "Koruyucu dış kabuk",
-      formatRangeTr(spec.protectiveScalesMin, spec.protectiveScalesMax, "kat"),
+      tr("product.spec.protectiveScales", "Koruyucu dış kabuk"),
+      formatRangeTr(
+        spec.protectiveScalesMin,
+        spec.protectiveScalesMax,
+        tr("product.unit.layer", "kat"),
+      ),
     ),
     ...maybeRow(
-      "Ortalama diş ağırlığı",
+      tr("product.spec.avgCloveWeight", "Ortalama diş ağırlığı"),
       formatRangeTr(spec.avgCloveWeightMinG, spec.avgCloveWeightMaxG, "g", true),
     ),
     ...maybeRow(
-      "Raf ömrü",
-      formatRangeTr(spec.shelfLifeMinMonths, spec.shelfLifeMaxMonths, "ay"),
+      tr("product.spec.shelfLife", "Raf ömrü"),
+      formatRangeTr(
+        spec.shelfLifeMinMonths,
+        spec.shelfLifeMaxMonths,
+        tr("product.unit.month", "ay"),
+      ),
     ),
-    ...maybeRow("Baş kabuk rengi", spec.bulbScaleColor),
-    ...maybeRow("Diş kabuk rengi", spec.cloveScaleColor),
-    ...maybeRow("Diş eti rengi", spec.fleshColor),
-    ...maybeRow("Antosiyanin dağılımı", spec.anthocyaninLevel),
-    ...maybeRow("Aroma profili", spec.aromaProfile),
-    ...maybeRow("Kuru madde", spec.dryMatterLevel),
-    ...maybeRow("Taşımaya dayanıklılık", spec.transportResistance),
+    ...maybeRow(
+      tr("product.spec.bulbScaleColor", "Baş kabuk rengi"),
+      spec.bulbScaleColor,
+    ),
+    ...maybeRow(
+      tr("product.spec.cloveScaleColor", "Diş kabuk rengi"),
+      spec.cloveScaleColor,
+    ),
+    ...maybeRow(tr("product.spec.fleshColor", "Diş eti rengi"), spec.fleshColor),
+    ...maybeRow(
+      tr("product.spec.anthocyanin", "Antosiyanin dağılımı"),
+      spec.anthocyaninLevel,
+    ),
+    ...maybeRow(tr("product.spec.aroma", "Aroma profili"), spec.aromaProfile),
+    ...maybeRow(tr("product.spec.dryMatter", "Kuru madde"), spec.dryMatterLevel),
+    ...maybeRow(
+      tr("product.spec.transportResistance", "Taşımaya dayanıklılık"),
+      spec.transportResistance,
+    ),
   ];
 }
 
 /* ── 03 · İddialar ───────────────────────────────────────────────────── */
 
-function ClaimsPanel({ claims }: { claims: PublicClaim[] }) {
+function ClaimsPanel({
+  claims,
+  tr,
+}: {
+  claims: PublicClaim[];
+  tr: Translate;
+}) {
   /*
    * ⚠ API YALNIZCA IsVerified = true iddiaları döndürür (backend Kural 2).
    * Liste boşsa doğrulanmış iddia yok demektir — katalogdaki doğrulanmamış
@@ -609,8 +770,14 @@ function ClaimsPanel({ claims }: { claims: PublicClaim[] }) {
   if (claims.length === 0) {
     return (
       <UnavailableBlock
-        title="Bağımsız laboratuvar raporuyla doğrulanmış teknik iddia henüz yayınlanmadı"
-        body="Bu bölümde yalnızca arkasında bağımsız analiz raporu bulunan değerler yayınlanır. Doğrulama tamamlanmadan hiçbir sayı gösterilmez."
+        title={tr(
+          "product.claims.empty.title",
+          "Bağımsız laboratuvar raporuyla doğrulanmış teknik iddia henüz yayınlanmadı",
+        )}
+        body={tr(
+          "product.claims.empty.body",
+          "Bu bölümde yalnızca arkasında bağımsız analiz raporu bulunan değerler yayınlanır. Doğrulama tamamlanmadan hiçbir sayı gösterilmez.",
+        )}
       />
     );
   }
@@ -623,8 +790,10 @@ function ClaimsPanel({ claims }: { claims: PublicClaim[] }) {
           noktası RTL kapta satır başına düşer. Yön SABİTLENMEZ.
         */}
         <bdi>
-          Aşağıdaki her değerin arkasında yüklenmiş bir kaynak belge vardır;
-          doğrulanmamış iddialar bu sayfada yer almaz.
+          {tr(
+            "product.claims.note",
+            "Aşağıdaki her değerin arkasında yüklenmiş bir kaynak belge vardır; doğrulanmamış iddialar bu sayfada yer almaz.",
+          )}
         </bdi>
       </p>
 

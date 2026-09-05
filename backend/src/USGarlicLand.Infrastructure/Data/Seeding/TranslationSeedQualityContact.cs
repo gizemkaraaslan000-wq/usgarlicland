@@ -1,0 +1,400 @@
+using USGarlicLand.Domain.Enums;
+
+namespace USGarlicLand.Infrastructure.Data.Seeding;
+
+/// <summary>
+/// Kalite ve İhracat (/quality) ile İletişim (/contact) sayfalarının sabit
+/// arayüz ve anlatı dizeleri.
+///
+/// TÜRKÇE metinler sayfalardaki mevcut metinlerin BİREBİR kopyasıdır; bu
+/// dosyada yeni sayı, sertifika adı, tarih veya iddia ÜRETİLMEZ. Sertifika
+/// adı/numarası, adres, telefon, e-posta ve üretim adımı kayıtları buraya
+/// yazılmaz — onlar /api/public/company ucundan gelir ve kendi çeviri
+/// yollarını kullanır. Burada yalnızca ETİKETLER ve AÇIKLAMALAR vardır.
+///
+/// ── DURUM ────────────────────────────────────────────────────────────────
+/// EN/AR karşılıkları TranslationSeedWriter tarafından NeedsReview +
+/// IsMachineTranslated = true olarak yazılır; public paket yalnızca Approved
+/// servis ettiği için bir insan onaylayana kadar SİTEYE ÇIKMAZLAR.
+///
+/// ── ÇEVİRİ KARARLARI (anasayfa sözlüğüyle tutarlı) ───────────────────────
+///   Taşköprü / Kastamonu / US Garlic Land → çevrilmez (AR: طاشكوپرو، كستامونو)
+///   sarımsak → garlic / ثوم          diş → clove / فص      baş → bulb / رأس
+///   file → net / شبكة                koli → carton / كرتون
+///   palet → pallet / منصة نقالة      raf ömrü → shelf life / عمر تخزيني
+///   coğrafi işaret → geographical indication / مؤشر جغرافي
+///   teklif talebi → quote request / طلب عرض سعر
+///   "Kalite ve İhracat" başlığı arayüz kabuğuyla (locale.ts → chrome.nav)
+///   aynı çevrilir: "Quality &amp; Export" / "الجودة والتصدير".
+/// Arapça rakamlar BATI ARAPÇA (0-9) yazılır — sitenin geri kalanı böyle
+/// (locale.ts: "ar-u-nu-latn"). Bu dosyadaki dizeler sayı taşımaz.
+///
+/// ── MODÜL SEÇİMİ ─────────────────────────────────────────────────────────
+/// ProductCatalog: kayda/spesifikasyona ait sözlük etiketleri (üretim adımı
+/// slug adları ve açıklamaları, sertifika alan başlıkları).
+/// Marketing: sayfa anlatısı, form etiketleri ve eylem butonları.
+/// </summary>
+internal static class TranslationSeedQualityContact
+{
+    internal static readonly TranslationSeedEntry[] Strings =
+    [
+        // ═══════════════════ /quality · Giriş ═══════════════════
+
+        new("quality.intro.eyebrow", TranslationModule.Marketing,
+            "Kalite sayfasının versal üst etiketi. Marka adı (US GARLIC LAND) çevrilmez; ayraç '·' korunur. İkinci yarı, menüdeki 'Kalite ve İhracat' etiketiyle AYNI çevrilmelidir.",
+            Tr: "US GARLIC LAND · Kalite ve İhracat",
+            En: "US GARLIC LAND · Quality & Export",
+            Ar: "US GARLIC LAND · الجودة والتصدير"),
+
+        new("quality.intro.heading", TranslationModule.Marketing,
+            "Kalite sayfasının H1 başlığı. Tarla → konteyner karşıtlığı korunmalı.",
+            Tr: "Kalite tarlada başlar, konteynerde biter.",
+            En: "Quality begins in the field and ends in the container.",
+            Ar: "تبدأ الجودة في الحقل وتنتهي في الحاوية."),
+
+        new("quality.intro.body", TranslationModule.Marketing,
+            "Kalite sayfası giriş paragrafı. Sayfanın ne anlattığını (ve ne anlatmadığını) söyler.",
+            Tr: "İhracat, hasattan sonra başlayan ayrı bir iş değil; dikimde verilen kararların devamı. Bu sayfada ürünün hangi aşamalardan geçtiğini, hangi kayıtları yayınlayabildiğimizi ve sevkiyata nasıl hazırlandığını anlatıyoruz.",
+            En: "Export is not a separate job that begins after the harvest; it is the continuation of the decisions made at planting. On this page we explain which stages the product passes through, which records we are able to publish, and how it is prepared for shipment.",
+            Ar: "التصدير ليس عملًا منفصلًا يبدأ بعد الحصاد؛ بل هو امتداد للقرارات المتخذة عند الزراعة. في هذه الصفحة نشرح المراحل التي يمر بها المنتج، والسجلات التي يمكننا نشرها، وكيفية تجهيزه للشحن."),
+
+        // ═══════ /quality · Üretim döngüsü adımları (slug sözlüğü) ═══════
+        // Backend adımları slug olarak döndürür; görünen ad buradan gelir.
+
+        new("quality.step.elle-dikim.label", TranslationModule.ProductCatalog,
+            "Üretim döngüsü adımı 'elle-dikim' için görünen ad. Kısa etiket.",
+            Tr: "Elle Dikim", En: "Hand Planting", Ar: "زراعة يدوية"),
+
+        new("quality.step.yer-alti-sulama.label", TranslationModule.ProductCatalog,
+            "Üretim döngüsü adımı 'yer-alti-sulama' için görünen ad. Kısa etiket.",
+            Tr: "Yer Altı Sulama", En: "Subsurface Irrigation", Ar: "ري تحت سطح التربة"),
+
+        new("quality.step.dogal-besleme.label", TranslationModule.ProductCatalog,
+            "Üretim döngüsü adımı 'dogal-besleme' için görünen ad. Kısa etiket.",
+            Tr: "Doğal Besleme", En: "Natural Feeding", Ar: "تغذية طبيعية"),
+
+        new("quality.step.hasat.label", TranslationModule.ProductCatalog,
+            "Üretim döngüsü adımı 'hasat' için görünen ad. Kısa etiket.",
+            Tr: "Hasat", En: "Harvest", Ar: "حصاد"),
+
+        new("quality.step.depolama.label", TranslationModule.ProductCatalog,
+            "Üretim döngüsü adımı 'depolama' için görünen ad. Kısa etiket.",
+            Tr: "Depolama", En: "Storage", Ar: "تخزين"),
+
+        new("quality.step.isleme-ve-fileleme.label", TranslationModule.ProductCatalog,
+            "Üretim döngüsü adımı 'isleme-ve-fileleme' için görünen ad. 'File' = ürünün sevk edildiği ağ torba (net / شبكة).",
+            Tr: "İşleme ve Fileleme", En: "Processing and Netting", Ar: "المعالجة والتعبئة في شِباك"),
+
+        new("quality.step.ihracat.label", TranslationModule.ProductCatalog,
+            "Üretim döngüsü adımı 'ihracat' için görünen ad. Kısa etiket.",
+            Tr: "İhracat", En: "Export", Ar: "التصدير"),
+
+        // ═══════ /quality · Adım açıklamaları ═══════
+
+        new("quality.step.elle-dikim.note", TranslationModule.ProductCatalog,
+            "'Elle Dikim' adımının açıklaması. 'Diş' = sarımsak dişi (clove / فص), 'tooth' DEĞİL.",
+            Tr: "Dişler tek tek elle dikilir; toprağa giriş derinliği ve yönü sonraki ayların gelişimini belirler.",
+            En: "The cloves are planted by hand one by one; the depth and orientation at which they enter the soil determine the growth of the months that follow.",
+            Ar: "تُزرع الفصوص واحدًا واحدًا باليد؛ ويحدد عمق دخولها التربة واتجاهها نموَّ الأشهر التالية."),
+
+        new("quality.step.yer-alti-sulama.note", TranslationModule.ProductCatalog,
+            "'Yer Altı Sulama' adımının açıklaması. Yöntem iddiasıdır: sulama yer altı hatlarından verilir.",
+            Tr: "Su yer altı hatlarından verilir, böylece bitkinin yaprak ve kabuk yüzeyi ıslanmaz.",
+            En: "Water is delivered through subsurface lines, so the leaf and skin surfaces of the plant do not get wet.",
+            Ar: "يُوصَّل الماء عبر خطوط تحت سطح التربة، فلا تبتلّ أسطح أوراق النبات وقشرته."),
+
+        new("quality.step.dogal-besleme.note", TranslationModule.ProductCatalog,
+            "'Doğal Besleme' adımının açıklaması. 'Üç kuşak' ifadesi anasayfadakiyle tutarlı çevrilmeli.",
+            Tr: "Toprağın beslenmesi hayvansal gübreyle sağlanır — üç kuşaktır uygulanan yöntem.",
+            En: "The soil is fed with animal manure — the method applied for three generations.",
+            Ar: "تُغذَّى التربة بالسماد العضوي الحيواني — الطريقة المتَّبعة منذ ثلاثة أجيال."),
+
+        new("quality.step.hasat.note", TranslationModule.ProductCatalog,
+            "'Hasat' adımının açıklaması. 'Baş' = sarımsak başı (bulb / رأس).",
+            Tr: "Hasat, başın kabuk yapısı tamamlandıktan sonra yapılır.",
+            En: "Harvest takes place after the skin structure of the bulb is complete.",
+            Ar: "يجري الحصاد بعد اكتمال بنية قشرة الرأس."),
+
+        new("quality.step.depolama.note", TranslationModule.ProductCatalog,
+            "'Depolama' adımının açıklaması. 'Kendi depomuz' vurgusu korunmalı.",
+            Tr: "Kurutma doğal yolla yapılır; ürün havalandırmalı kendi depomuzda bekletilir.",
+            En: "Drying is done naturally; the product is held in our own ventilated store.",
+            Ar: "يتم التجفيف بطريقة طبيعية؛ ويُحفظ المنتج في مستودعنا المُهوَّى."),
+
+        new("quality.step.isleme-ve-fileleme.note", TranslationModule.ProductCatalog,
+            "'İşleme ve Fileleme' adımının açıklaması. Boylama = boy sınıfına ayırma (grading).",
+            Tr: "Ayıklama, boylama ve fileleme kendi ekipmanımızla, kendi personelimizle yürütülür.",
+            En: "Sorting, grading and netting are carried out with our own equipment and our own staff.",
+            Ar: "تُنفَّذ عمليات الفرز والتدريج والتعبئة في شِباك بمعداتنا وطاقمنا."),
+
+        new("quality.step.ihracat.note", TranslationModule.ProductCatalog,
+            "'İhracat' adımının açıklaması. Ambalaj formatı siparişe göre değişir; burada SAYI YOK.",
+            Tr: "Sevkiyat öncesi ürün siparişin formatına göre hazırlanır ve yüklemeye alınır.",
+            En: "Before shipment the product is prepared according to the format of the order and taken to loading.",
+            Ar: "قبل الشحن يُجهَّز المنتج وفق صيغة الطلب ويُنقل إلى التحميل."),
+
+        // ═══════ /quality · Üretim döngüsü bölümü ═══════
+
+        new("quality.process.eyebrow", TranslationModule.Marketing,
+            "Üretim döngüsü bölümünün versal üst etiketi.",
+            Tr: "Üretim Döngüsü", En: "Production Cycle", Ar: "دورة الإنتاج"),
+
+        new("quality.process.heading", TranslationModule.Marketing,
+            "Üretim döngüsü bölümünün başlığı.",
+            Tr: "Ürünün geçtiği aşamalar.",
+            En: "The stages the product passes through.",
+            Ar: "المراحل التي يمر بها المنتج."),
+
+        new("quality.process.body", TranslationModule.Marketing,
+            "Üretim döngüsü bölümünün açıklama paragrafı. Adımların üretim kaydından geldiğini söyler.",
+            Tr: "Aşamaların sırası ve adları üretim kaydımızdan gelir. Hepsi kendi tarlamızda, kendi depomuzda ve kendi ekipmanımızla yürütülür.",
+            En: "The order and the names of the stages come from our production record. All of them are carried out on our own fields, in our own store and with our own equipment.",
+            Ar: "يأتي ترتيب المراحل وأسماؤها من سجل إنتاجنا. وتُنفَّذ جميعها في أرضنا وفي مستودعنا وبمعداتنا."),
+
+        // ═══════ /quality · Belgeler bölümü ═══════
+
+        new("quality.certificates.eyebrow", TranslationModule.Marketing,
+            "Belgeler bölümünün versal üst etiketi.",
+            Tr: "Belgeler", En: "Documents", Ar: "الوثائق"),
+
+        new("quality.certificates.heading", TranslationModule.Marketing,
+            "Belgeler bölümünün başlığı. 'Tarama' = belgenin taranmış nüshası.",
+            Tr: "Yalnızca taraması elimizde olan kayıtlar.",
+            En: "Only the records whose scans we hold.",
+            Ar: "السجلات التي بحوزتنا نسخها الممسوحة فقط."),
+
+        new("quality.certificates.body", TranslationModule.Marketing,
+            "Belgeler bölümünün dürüstlük açıklaması: listede olmayan belge iddia edilmez.",
+            Tr: "Bu bölümde sadece doğrulanmış ve taraması yüklenmiş belgeler listelenir. Bir belge burada görünmüyorsa ya kaydı tamamlanmamıştır ya da yayınlanabilir değildir; adı yazılmış ama arkasında belgesi olmayan bir satır bu listede bulunmaz.",
+            En: "Only documents that have been verified and whose scans have been uploaded are listed in this section. If a document does not appear here, either its record is incomplete or it is not publishable; a line with a name written on it but no document behind it is not found in this list.",
+            Ar: "لا تُدرَج في هذا القسم إلا الوثائق المُتحقَّق منها والتي رُفعت نسخها الممسوحة. وإذا لم تظهر وثيقة هنا فإما أن سجلها غير مكتمل أو أنها غير قابلة للنشر؛ ولا يوجد في هذه القائمة سطر مكتوب باسم دون وثيقة خلفه."),
+
+        new("quality.certificates.empty", TranslationModule.Marketing,
+            "Yayınlanabilir belge kaydı yokken (veya firma kaydı okunamazken) çıkan dürüst satır. Örnek belge adı UYDURULMAZ.",
+            Tr: "Yayınlanabilir belge kaydı şu anda görüntülenemiyor. Belgelerin güncel hâli talep üzerine, teklif yazışması sırasında paylaşılır.",
+            En: "No publishable document record can be displayed right now. The current version of the documents is shared on request, during the quote correspondence.",
+            Ar: "لا يمكن عرض أي سجل وثائق قابل للنشر حاليًا. وتُشارَك النسخة الحالية من الوثائق عند الطلب أثناء مراسلات عرض السعر."),
+
+        new("quality.certificate.number.label", TranslationModule.ProductCatalog,
+            "Belge kartındaki alan başlığı. Değer API'den gelir; yalnızca ETİKET çevrilir. Kısa tutulmalı (versal, dar sütun).",
+            Tr: "Belge No", En: "Document No", Ar: "رقم الوثيقة"),
+
+        new("quality.certificate.issuer.label", TranslationModule.ProductCatalog,
+            "Belge kartındaki alan başlığı: belgeyi veren kurum. Değer API'den gelir.",
+            Tr: "Veren Kurum", En: "Issuing Body", Ar: "الجهة المانحة"),
+
+        new("quality.certificate.validity.label", TranslationModule.ProductCatalog,
+            "Belge kartındaki alan başlığı: geçerlilik tarihi. Değer API'den gelir ve dile göre biçimlenir.",
+            Tr: "Geçerlilik", En: "Validity", Ar: "الصلاحية"),
+
+        new("quality.certificate.view", TranslationModule.Marketing,
+            "Belge taramasını yeni sekmede açan bağlantının metni. Buton genişliği sınırlı, kısa tutun.",
+            Tr: "Belgeyi görüntüleyin", En: "View the document", Ar: "اعرض الوثيقة"),
+
+        // ═══════ /quality · İhracata hazırlık bölümü ═══════
+
+        new("quality.export.eyebrow", TranslationModule.Marketing,
+            "İhracat bölümünün versal üst etiketi.",
+            Tr: "İhracat", En: "Export", Ar: "التصدير"),
+
+        new("quality.export.heading", TranslationModule.Marketing,
+            "İhracat bölümünün başlığı: sevkiyat siparişe göre kurulur.",
+            Tr: "Sevkiyat, siparişin formatına göre kurulur.",
+            En: "Shipment is set up according to the format of the order.",
+            Ar: "يُبنى الشحن وفق صيغة الطلب."),
+
+        new("quality.export.body1", TranslationModule.Marketing,
+            "İhracat bölümü 1. paragraf. 'Fileleme' = ağ torbaya koyma (netting), 'paletleme' = palete dizme (palletising). Boy sınıfı = size grade.",
+            Tr: "Ürün, siparişte belirlenen ambalaj formatına ve boy sınıfına göre hazırlanır; fileleme ve paletleme sevkiyattan hemen önce yapılır ki ürün depoda kendi koşullarında beklesin. Uzun deniz yolu için belirleyici olan aşama, dikimde ve kurutmada verilen kararlardır.",
+            En: "The product is prepared according to the packaging format and the size grade specified in the order; netting and palletising are done just before shipment so that the product waits in the store under its own conditions. The decisive stage for a long sea voyage is the decisions made at planting and drying.",
+            Ar: "يُجهَّز المنتج وفق صيغة التعبئة وفئة الحجم المحددتين في الطلب؛ ويجري التعبئة في شِباك والتحميل على منصات نقالة قبيل الشحن مباشرة كي ينتظر المنتج في المستودع ضمن ظروفه الخاصة. والمرحلة الحاسمة للرحلة البحرية الطويلة هي القرارات المتخذة عند الزراعة والتجفيف."),
+
+        new("quality.export.body2", TranslationModule.Marketing,
+            "İhracat bölümü 2. paragraf. Bilinçli olarak SAYI YOKTUR: koli/palet/konteyner değerleri ürüne göre değişir ve ürün lojistik tablosunda yayınlanır. Çeviriye sayı EKLENMEZ.",
+            Tr: "Koli ölçüsü, paletteki koli sayısı, konteyner çevrimi, asgari sipariş miktarı ve termin süresi ürüne göre değişir. Bu değerleri burada genel bir sayı olarak yazmıyoruz; her ürünün kendi lojistik tablosunda, kayıt tamamlandığı ölçüde yayınlanır.",
+            En: "Carton dimensions, the number of cartons per pallet, the container turnaround, the minimum order quantity and the lead time vary by product. We do not write these values here as a general figure; they are published in each product's own logistics table, to the extent that the record is complete.",
+            Ar: "تختلف أبعاد الكرتون وعدد الكراتين على المنصة النقالة ودورة الحاوية والحد الأدنى لكمية الطلب ومدة التسليم من منتج إلى آخر. ولا نكتب هذه القيم هنا كرقم عام؛ بل تُنشر في جدول اللوجستيات الخاص بكل منتج بقدر اكتمال السجل."),
+
+        new("quality.export.cta", TranslationModule.Marketing,
+            "İhracat bölümünden ürün kataloğuna götüren buton metni.",
+            Tr: "Ürün lojistik tablolarına gidin",
+            En: "Go to the product logistics tables",
+            Ar: "انتقل إلى جداول اللوجستيات للمنتجات"),
+
+        // ═══════ /quality · Kapanış ═══════
+
+        new("quality.closing.heading", TranslationModule.Marketing,
+            "Kalite sayfası kapanış kutusunun başlığı.",
+            Tr: "Sevkiyat koşullarını konuşalım.",
+            En: "Let's talk about shipment terms.",
+            Ar: "لنتحدث عن شروط الشحن."),
+
+        new("quality.closing.body", TranslationModule.Marketing,
+            "Kapanış kutusunun açıklaması. 'Teslim şekli' Incoterm'e karşılık gelir; kod harfleri (EXW/FOB/CIF) burada geçmiyor.",
+            Tr: "Miktarınızı, teslim şeklinizi ve hedef limanınızı yazın; talebiniz ihracat ekibimize referans numarasıyla iletilsin.",
+            En: "Write your quantity, your delivery term and your destination port; let your request reach our export team with a reference number.",
+            Ar: "اكتب الكمية وشرط التسليم وميناء الوصول؛ ليصل طلبك إلى فريق التصدير لدينا برقم مرجعي."),
+
+        new("quality.closing.quote", TranslationModule.Marketing,
+            "Kapanış kutusundaki birincil buton. Arayüz kabuğundaki 'Teklif İsteyin' ile AYNI çevrilmeli. Kısa tutun.",
+            Tr: "Teklif İsteyin", En: "Request a Quote", Ar: "اطلب عرض سعر"),
+
+        new("quality.closing.contact", TranslationModule.Marketing,
+            "Kapanış kutusundaki ikincil buton: iletişim sayfasına gider. Menüdeki 'İletişim' ile AYNI çevrilmeli.",
+            Tr: "İletişim", En: "Contact", Ar: "اتصل بنا"),
+
+        // ═══════════════════ /contact · Giriş ═══════════════════
+
+        new("contact.intro.eyebrow", TranslationModule.Marketing,
+            "İletişim sayfasının versal üst etiketi. Marka adı çevrilmez; ayraç '·' korunur.",
+            Tr: "US GARLIC LAND · İletişim",
+            En: "US GARLIC LAND · Contact",
+            Ar: "US GARLIC LAND · اتصل بنا"),
+
+        new("contact.intro.heading", TranslationModule.Marketing,
+            "İletişim sayfasının H1 başlığı.",
+            Tr: "Bize doğrudan ulaşın.",
+            En: "Reach us directly.",
+            Ar: "تواصل معنا مباشرة."),
+
+        new("contact.intro.body", TranslationModule.Marketing,
+            "İletişim sayfası giriş paragrafı. Teklif formunun neden daha hızlı olduğunu söyler.",
+            Tr: "Ürün, numune ve sevkiyat sorularınız için aşağıdaki kanallardan bize ulaşabilirsiniz. Miktar ve hedef liman içeren talepler için teklif formu daha hızlı sonuç verir: talebiniz referans numarasıyla kayda geçer.",
+            En: "You can reach us through the channels below for your questions about products, samples and shipment. For requests that include a quantity and a destination port, the quote form gives a faster result: your request is recorded with a reference number.",
+            Ar: "يمكنك التواصل معنا عبر القنوات أدناه لأسئلتك حول المنتجات والعينات والشحن. أما الطلبات التي تتضمن كمية وميناء وصول فيعطي نموذج طلب عرض السعر نتيجة أسرع: إذ يُسجَّل طلبك برقم مرجعي."),
+
+        // ═══════ /contact · İletişim bilgileri bölümü ═══════
+
+        new("contact.details.eyebrow", TranslationModule.Marketing,
+            "İletişim bilgileri bölümünün versal üst etiketi.",
+            Tr: "Bilgiler", En: "Details", Ar: "المعلومات"),
+
+        new("contact.details.address.label", TranslationModule.Marketing,
+            "Adres kartının başlığı. Adresin KENDİSİ API'den gelir ve çevrilmez; yalnızca bu etiket çevrilir.",
+            Tr: "Adres", En: "Address", Ar: "العنوان"),
+
+        new("contact.details.quoteCta", TranslationModule.Marketing,
+            "Firma kaydı okunamadığında gösterilen tek çalışan kanalın butonu: teklif formu.",
+            Tr: "Teklif formuna gidin",
+            En: "Go to the quote form",
+            Ar: "انتقل إلى نموذج طلب عرض السعر"),
+
+        // ═══════ /contact · Mesaj formu (yalnızca arayüz) ═══════
+
+        new("contact.form.eyebrow", TranslationModule.Marketing,
+            "Mesaj formu bölümünün versal üst etiketi.",
+            Tr: "Mesaj", En: "Message", Ar: "رسالة"),
+
+        new("contact.form.heading", TranslationModule.Marketing,
+            "Form bölümünün başlığı. Form BİLİNÇLİ olarak devre dışıdır; başlık bunu söyler, yumuşatılmamalıdır.",
+            Tr: "Mesaj formu henüz açık değil.",
+            En: "The message form is not open yet.",
+            Ar: "نموذج الرسالة غير مفعَّل بعد."),
+
+        new("contact.form.notice", TranslationModule.Marketing,
+            "Formun ÜSTÜNDEKİ uyarı kutusu: alanlar devre dışıdır ve mesaj göndermez. Anlam yumuşatılmamalı.",
+            Tr: "Aşağıdaki alanlar formun tasarımını gösterir; şu anda devre dışıdır ve mesaj göndermez. Nedeni ve bu arada işleyen kanallar formun hemen altında yazıyor.",
+            En: "The fields below show the design of the form; they are currently disabled and do not send a message. The reason, and the channels that work in the meantime, are written just below the form.",
+            Ar: "تعرض الحقول أدناه تصميم النموذج؛ وهي معطَّلة حاليًا ولا تُرسل أي رسالة. والسبب والقنوات العاملة في هذه الأثناء مكتوبة أسفل النموذج مباشرة."),
+
+        new("contact.form.legend", TranslationModule.Marketing,
+            "Ekran okuyucuya okunan form başlığı (sr-only <legend>). Ekranda görünmez ama sesli okunur.",
+            Tr: "İletişim formu — devre dışı önizleme",
+            En: "Contact form — disabled preview",
+            Ar: "نموذج الاتصال — معاينة معطَّلة"),
+
+        new("contact.form.name", TranslationModule.Marketing,
+            "Form alanı etiketi: kişinin adı ve soyadı. Kısa tutun.",
+            Tr: "Ad Soyad", En: "Full Name", Ar: "الاسم واللقب"),
+
+        new("contact.form.company", TranslationModule.Marketing,
+            "Form alanı etiketi: alıcının firması (kurumsal alıcı). Kısa tutun.",
+            Tr: "Firma", En: "Company", Ar: "الشركة"),
+
+        new("contact.form.email", TranslationModule.Marketing,
+            "Form alanı etiketi: e-posta adresi. Altbilgideki 'E-posta' etiketiyle AYNI çevrilmeli.",
+            Tr: "E-posta", En: "E-mail", Ar: "البريد الإلكتروني"),
+
+        new("contact.form.subject", TranslationModule.Marketing,
+            "Form alanı etiketi: mesajın konusu. Kısa tutun.",
+            Tr: "Konu", En: "Subject", Ar: "الموضوع"),
+
+        new("contact.form.message", TranslationModule.Marketing,
+            "Form alanı etiketi: mesaj metni kutusu.",
+            Tr: "Mesajınız", En: "Your Message", Ar: "رسالتك"),
+
+        new("contact.form.submitTitle", TranslationModule.Marketing,
+            "Pasif Gönder butonunun title'ı — fare üzerine gelince çıkan ipucu. Cümledir, nokta korunur.",
+            Tr: "Mesaj gönderimi henüz etkin değil.",
+            En: "Message sending is not active yet.",
+            Ar: "إرسال الرسائل غير مفعَّل بعد."),
+
+        new("contact.form.submit", TranslationModule.Marketing,
+            "Gönder butonunun metni. Buton PASİFTİR; metin yine de doğru çevrilmeli. Tek kelime.",
+            Tr: "Gönder", En: "Send", Ar: "إرسال"),
+
+        // ═══════ /contact · Neden gönderilemiyor + alternatifler ═══════
+
+        new("contact.status.heading", TranslationModule.Marketing,
+            "Formun altındaki açıklama kutusunun başlığı. Soru cümlesi, tonu korunmalı.",
+            Tr: "Neden gönderemiyorsunuz?",
+            En: "Why can't you send?",
+            Ar: "لماذا لا يمكنك الإرسال؟"),
+
+        new("contact.status.body", TranslationModule.Marketing,
+            "Formun neden kapalı olduğunun açıklaması. Teknik gerekçe: mesajları karşılayacak API ucu henüz yok.",
+            Tr: "Mesajları karşılayacak sunucu ucu henüz yayına alınmadı. Formu çalışıyormuş gibi gösterip mesajınızı hiçbir yere ulaşmadan kaybetmektense, alanları kapatıp durumu söylemeyi tercih ettik. Yayına alındığında bu bölüm kaldırılacak.",
+            En: "The server endpoint that will receive messages has not been released yet. Rather than showing the form as if it worked and losing your message before it reaches anywhere, we chose to close the fields and state the situation. This section will be removed once it is released.",
+            Ar: "لم تُنشر بعد نقطة الخادم التي ستستقبل الرسائل. وبدلًا من عرض النموذج وكأنه يعمل ثم ضياع رسالتك دون أن تصل إلى أي جهة، فضّلنا تعطيل الحقول وبيان الوضع. وسيُزال هذا القسم عند نشرها."),
+
+        new("contact.status.meanwhile", TranslationModule.Marketing,
+            "Alternatif kanalların listesinden önceki versal ara başlık.",
+            Tr: "Bu arada", En: "In the meantime", Ar: "في هذه الأثناء"),
+
+        new("contact.status.email", TranslationModule.Marketing,
+            "Alternatif kanal 1: doğrudan e-posta. Adresin KENDİSİ API'den gelir ve hemen ardından yazılır; iki nokta üst üste korunur.",
+            Tr: "Doğrudan e-posta yazabilirsiniz:",
+            En: "You can write directly by e-mail:",
+            Ar: "يمكنك المراسلة مباشرة عبر البريد الإلكتروني:"),
+
+        new("contact.status.quote", TranslationModule.Marketing,
+            "Alternatif kanal 2: teklif formu. 'Teslim şekli' Incoterm'e karşılık gelir.",
+            Tr: "Miktar, teslim şekli ve hedef liman içeren talepler için teklif formu çalışıyor; talebiniz referans numarasıyla kayda geçer.",
+            En: "For requests that include a quantity, a delivery term and a destination port, the quote form works; your request is recorded with a reference number.",
+            Ar: "بالنسبة إلى الطلبات التي تتضمن كمية وشرط تسليم وميناء وصول، فإن نموذج طلب عرض السعر يعمل؛ ويُسجَّل طلبك برقم مرجعي."),
+
+        new("contact.status.phone", TranslationModule.Marketing,
+            "Alternatif kanal 3: telefon. Numara UYDURULMAZ; satır yalnızca numaranın nerede yazdığını söyler.",
+            Tr: "Telefon numaralarımız bu sayfanın üst bölümünde ve altbilgide yazılı.",
+            En: "Our telephone numbers are written in the upper section of this page and in the footer.",
+            Ar: "أرقام هواتفنا مكتوبة في القسم العلوي من هذه الصفحة وفي تذييلها."),
+
+        new("contact.status.cta", TranslationModule.Marketing,
+            "Açıklama kutusundaki birincil buton: teklif formunu açar.",
+            Tr: "Teklif Formunu Açın",
+            En: "Open the Quote Form",
+            Ar: "افتح نموذج طلب عرض السعر"),
+
+        // ═══════ /contact · Kapanış ═══════
+
+        new("contact.closing.heading", TranslationModule.Marketing,
+            "İletişim sayfası kapanış kutusunun başlığı. Soru cümlesi, tonu korunmalı.",
+            Tr: "Önce ürünü mü görmek istersiniz?",
+            En: "Would you rather see the product first?",
+            Ar: "هل تفضّل رؤية المنتج أولًا؟"),
+
+        new("contact.closing.body", TranslationModule.Marketing,
+            "Kapanış açıklaması. 'Kalite ve İhracat' sayfa adıdır; menüdeki etiketle AYNI çevrilmeli. Boy sınıfı = size grade.",
+            Tr: "Ambalaj formatları ve boy sınıfları katalogda; üretim yöntemimiz ve yayınlanabilir belgeler Kalite ve İhracat sayfasında.",
+            En: "Packaging formats and size grades are in the catalogue; our production method and the publishable documents are on the Quality & Export page.",
+            Ar: "صيغ التعبئة وفئات الحجم موجودة في الكتالوج؛ أما طريقة إنتاجنا والوثائق القابلة للنشر فموجودة في صفحة الجودة والتصدير."),
+
+        new("contact.closing.products", TranslationModule.Marketing,
+            "Kapanış kutusundaki birincil buton. Arayüz kabuğundaki 'Ürünleri İnceleyin' ile AYNI çevrilmeli.",
+            Tr: "Ürünleri İnceleyin", En: "View Products", Ar: "تصفح المنتجات"),
+
+        new("contact.closing.quality", TranslationModule.Marketing,
+            "Kapanış kutusundaki ikincil buton: kalite sayfasına gider. Menüdeki 'Kalite ve İhracat' ile AYNI çevrilmeli.",
+            Tr: "Kalite ve İhracat", En: "Quality & Export", Ar: "الجودة والتصدير"),
+    ];
+}

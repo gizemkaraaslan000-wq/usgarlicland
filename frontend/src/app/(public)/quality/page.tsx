@@ -14,6 +14,7 @@ import {
   type PublicCertificate,
   type PublicProcessStep,
 } from "@/lib/public-api";
+import { getTranslations, hasUntranslated, translator } from "@/lib/translations";
 
 /**
  * Kalite ve İhracat — /quality
@@ -30,6 +31,12 @@ import {
  *    bu sayfada SAYI YAZILMAZ, ürün detayındaki lojistik tablosuna yönlendirilir.
  *  • Ülke sayısı, ihracat hacmi, müşteri referansı ve ödül İDDİA EDİLMEZ.
  *
+ * ⚠ ÇEVİRİ: sayfadaki her sabit metin `tr("anahtar", "koddaki Türkçe")` ile
+ * basılır. İkinci argüman koddaki Türkçe metnin BİREBİR kendisidir: çeviri
+ * paketi alınamazsa (API kapalı) ekrana o düşer, sayfa asla boş kalmaz.
+ * Anahtarların EN/AR karşılıkları backend seed'inde (TranslationSeedQualityContact)
+ * durur ve bir insan onaylayana kadar public pakete girmez.
+ *
  * ⚠ `.admin-surface` sınıfı bu ağaçta ASLA kullanılmaz: o sınıf h1–h4'ü Inter'a
  * çevirir, public sitenin başlıkları Fraunces olmalıdır.
  */
@@ -40,6 +47,9 @@ export const metadata: Metadata = {
     "Tarladan sevkiyata üretim döngüsü, yayınlanabilir sertifika kayıtları ve ihracata hazırlık süreci.",
 };
 
+/** `translator()` çıktısı: (anahtar, koddaki Türkçe) → gösterilecek metin. */
+type Tr = (key: string, kodIcindekiTurkce: string) => string;
+
 export default async function QualityPage({
   searchParams,
 }: {
@@ -49,49 +59,63 @@ export default async function QualityPage({
   const lang = resolveLocale(params.lang).code;
   const t = chrome(lang);
 
-  const company = await getPublicCompany();
+  // Firma verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
+  const [company, bundle] = await Promise.all([
+    getPublicCompany(),
+    getTranslations(lang),
+  ]);
+
   const steps = company?.processSteps ?? [];
   const certificates = company?.certificates ?? [];
 
+  const tr = translator(bundle);
+
   return (
     <PublicShell lang={lang}>
-      {lang !== "tr" && (
+      {/*
+        Eksik çeviri uyarısı KOŞULLU: "dil Türkçe değilse" değil, backend'in
+        bildirdiği fallbackKeys listesine bakılır. Çeviriler onaylandığında
+        uyarı kendiliğinden kaybolur. (Anasayfayla aynı kalıp.)
+      */}
+      {hasUntranslated(bundle, QUALITY_KEYS) && (
         <p className="border-b border-border-light bg-surface-subtle px-6 py-2 text-center text-[12px] text-text-muted">
           <bdi>{t.fallbackNotice}</bdi>
         </p>
       )}
 
-      <PageIntro />
-      <ProcessSection steps={steps} />
-      <CertificateSection lang={lang} certificates={certificates} />
-      <ExportSection lang={lang} />
-      <ClosingCta lang={lang} />
+      <PageIntro tr={tr} />
+      <ProcessSection steps={steps} tr={tr} />
+      <CertificateSection lang={lang} certificates={certificates} tr={tr} />
+      <ExportSection lang={lang} tr={tr} />
+      <ClosingCta lang={lang} tr={tr} />
     </PublicShell>
   );
 }
 
 /* ═══════════════════════════ Giriş ═══════════════════════════ */
 
-function PageIntro() {
+function PageIntro({ tr }: { tr: Tr }) {
   return (
     <section className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
       <div className="mx-auto max-w-[1440px]">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sage-deep">
-          <bdi>US GARLIC LAND · Kalite ve İhracat</bdi>
+          <bdi>{tr("quality.intro.eyebrow", "US GARLIC LAND · Kalite ve İhracat")}</bdi>
         </p>
 
         <h1 className="mt-5 max-w-[18ch] text-[38px] leading-[1.08] font-semibold text-text-main md:text-[52px]">
-          <bdi>Kalite tarlada başlar, konteynerde biter.</bdi>
+          <bdi>
+            {tr("quality.intro.heading", "Kalite tarlada başlar, konteynerde biter.")}
+          </bdi>
         </h1>
 
         <span aria-hidden="true" className="mt-8 block h-px w-16 bg-gold-accent" />
 
         <p className="mt-6 max-w-[62ch] text-[16px] leading-8 text-text-muted md:text-[18px]">
           <bdi>
-            İhracat, hasattan sonra başlayan ayrı bir iş değil; dikimde verilen
-            kararların devamı. Bu sayfada ürünün hangi aşamalardan geçtiğini,
-            hangi kayıtları yayınlayabildiğimizi ve sevkiyata nasıl
-            hazırlandığını anlatıyoruz.
+            {tr(
+              "quality.intro.body",
+              "İhracat, hasattan sonra başlayan ayrı bir iş değil; dikimde verilen kararların devamı. Bu sayfada ürünün hangi aşamalardan geçtiğini, hangi kayıtları yayınlayabildiğimizi ve sevkiyata nasıl hazırlandığını anlatıyoruz.",
+            )}
           </bdi>
         </p>
       </div>
@@ -106,9 +130,11 @@ function PageIntro() {
  *
  * Backend adımları SLUG olarak döndürür (`elle-dikim`), çünkü görünen ad çeviri
  * modülüne aittir ve sunucu Türkçe metin uydurmaz. Bilinen slug'lar burada
- * Türkçeye çevrilir; TANINMAYAN bir slug gelirse tire'ler boşluğa çevrilerek
- * olduğu gibi gösterilir — sahte bir başlık üretilmez. (Aynı eşleme anasayfada
- * da var; kaynak, backend'in seed ettiği slug listesidir.)
+ * çeviri anahtarına bağlanır (`quality.step.<slug>.label`); buradaki Türkçe
+ * metin çeviri paketi alınamazsa basılan son çaredir. TANINMAYAN bir slug
+ * gelirse tire'ler boşluğa çevrilerek olduğu gibi gösterilir — ne sahte bir
+ * başlık ne de sahte bir anahtar üretilir. (Aynı eşleme anasayfada da var;
+ * kaynak, backend'in seed ettiği slug listesidir.)
  */
 const STEP_LABELS: Record<string, string> = {
   "elle-dikim": "Elle Dikim",
@@ -137,11 +163,47 @@ const STEP_NOTES: Record<string, string> = {
     "Sevkiyat öncesi ürün siparişin formatına göre hazırlanır ve yüklemeye alınır.",
 };
 
-function stepLabel(slug: string): string {
-  return STEP_LABELS[slug] ?? slug.replace(/-/g, " ");
+function stepLabel(slug: string, tr: Tr): string {
+  const label = STEP_LABELS[slug];
+  // Tanınmayan slug için ÇEVİRİ ANAHTARI da uydurulmaz: ham slug okunur hâle getirilir.
+  return label ? tr(`quality.step.${slug}.label`, label) : slug.replace(/-/g, " ");
 }
 
-function ProcessSection({ steps }: { steps: PublicProcessStep[] }) {
+function stepNote(slug: string, tr: Tr): string | null {
+  const note = STEP_NOTES[slug];
+  return note ? tr(`quality.step.${slug}.note`, note) : null;
+}
+
+/** Sayfanın çeviriye bağlı TÜM anahtarları — eksik çeviri uyarısı bunlara bakar. */
+const QUALITY_KEYS = [
+  "quality.intro.eyebrow",
+  "quality.intro.heading",
+  "quality.intro.body",
+  "quality.process.eyebrow",
+  "quality.process.heading",
+  "quality.process.body",
+  "quality.certificates.eyebrow",
+  "quality.certificates.heading",
+  "quality.certificates.body",
+  "quality.certificates.empty",
+  "quality.certificate.number.label",
+  "quality.certificate.issuer.label",
+  "quality.certificate.validity.label",
+  "quality.certificate.view",
+  "quality.export.eyebrow",
+  "quality.export.heading",
+  "quality.export.body1",
+  "quality.export.body2",
+  "quality.export.cta",
+  "quality.closing.heading",
+  "quality.closing.body",
+  "quality.closing.quote",
+  "quality.closing.contact",
+  ...Object.keys(STEP_LABELS).map((slug) => `quality.step.${slug}.label`),
+  ...Object.keys(STEP_NOTES).map((slug) => `quality.step.${slug}.note`),
+];
+
+function ProcessSection({ steps, tr }: { steps: PublicProcessStep[]; tr: Tr }) {
   const sorted = [...steps].sort((a, b) => a.stepNumber - b.stepNumber);
 
   // Adım kaydı yoksa bölüm HİÇ çizilmez — uydurma bir döngü gösterilmez.
@@ -151,24 +213,26 @@ function ProcessSection({ steps }: { steps: PublicProcessStep[] }) {
     <section className="bg-card px-6 py-20 md:py-24">
       <div className="mx-auto max-w-[1440px]">
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-          <bdi>Üretim Döngüsü</bdi>
+          <bdi>{tr("quality.process.eyebrow", "Üretim Döngüsü")}</bdi>
         </p>
         <span aria-hidden="true" className="mt-3 block h-px w-16 bg-gold-accent" />
 
         <h2 className="mt-6 max-w-[22ch] text-[26px] leading-tight font-semibold text-text-main md:text-[34px]">
-          <bdi>Ürünün geçtiği aşamalar.</bdi>
+          <bdi>{tr("quality.process.heading", "Ürünün geçtiği aşamalar.")}</bdi>
         </h2>
 
         <p className="mt-6 max-w-[62ch] text-[15px] leading-7 text-text-muted">
           <bdi>
-            Aşamaların sırası ve adları üretim kaydımızdan gelir. Hepsi kendi
-            tarlamızda, kendi depomuzda ve kendi ekipmanımızla yürütülür.
+            {tr(
+              "quality.process.body",
+              "Aşamaların sırası ve adları üretim kaydımızdan gelir. Hepsi kendi tarlamızda, kendi depomuzda ve kendi ekipmanımızla yürütülür.",
+            )}
           </bdi>
         </p>
 
         <ol className="mt-12 divide-y divide-row-rule border-y border-row-rule">
           {sorted.map((step) => {
-            const note = STEP_NOTES[step.slug] ?? null;
+            const note = stepNote(step.slug, tr);
 
             return (
               <li
@@ -184,7 +248,7 @@ function ProcessSection({ steps }: { steps: PublicProcessStep[] }) {
                 </span>
 
                 <h3 className="text-[18px] font-semibold text-text-main">
-                  <bdi>{stepLabel(step.slug)}</bdi>
+                  <bdi>{stepLabel(step.slug, tr)}</bdi>
                 </h3>
 
                 {/* Tanınmayan bir slug için açıklama UYDURULMAZ; hücre boş kalır. */}
@@ -209,28 +273,32 @@ function ProcessSection({ steps }: { steps: PublicProcessStep[] }) {
 function CertificateSection({
   lang,
   certificates,
+  tr,
 }: {
   lang: LocaleCode;
   certificates: PublicCertificate[];
+  tr: Tr;
 }) {
   return (
     <section className="bg-canvas px-6 py-20 md:py-24">
       <div className="mx-auto max-w-[1440px]">
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-          <bdi>Belgeler</bdi>
+          <bdi>{tr("quality.certificates.eyebrow", "Belgeler")}</bdi>
         </p>
         <span aria-hidden="true" className="mt-3 block h-px w-16 bg-gold-accent" />
 
         <h2 className="mt-6 max-w-[24ch] text-[26px] leading-tight font-semibold text-text-main md:text-[34px]">
-          <bdi>Yalnızca taraması elimizde olan kayıtlar.</bdi>
+          <bdi>
+            {tr("quality.certificates.heading", "Yalnızca taraması elimizde olan kayıtlar.")}
+          </bdi>
         </h2>
 
         <p className="mt-6 max-w-[62ch] text-[15px] leading-7 text-text-muted">
           <bdi>
-            Bu bölümde sadece doğrulanmış ve taraması yüklenmiş belgeler
-            listelenir. Bir belge burada görünmüyorsa ya kaydı tamamlanmamıştır
-            ya da yayınlanabilir değildir; adı yazılmış ama arkasında belgesi
-            olmayan bir satır bu listede bulunmaz.
+            {tr(
+              "quality.certificates.body",
+              "Bu bölümde sadece doğrulanmış ve taraması yüklenmiş belgeler listelenir. Bir belge burada görünmüyorsa ya kaydı tamamlanmamıştır ya da yayınlanabilir değildir; adı yazılmış ama arkasında belgesi olmayan bir satır bu listede bulunmaz.",
+            )}
           </bdi>
         </p>
 
@@ -241,6 +309,7 @@ function CertificateSection({
                 key={`${certificate.name}-${certificate.certificateNumber ?? "yok"}`}
                 lang={lang}
                 certificate={certificate}
+                tr={tr}
               />
             ))}
           </div>
@@ -249,9 +318,10 @@ function CertificateSection({
           <div className="mt-12 rounded border border-dashed border-border-light bg-surface-subtle p-8">
             <p className="max-w-[62ch] text-[14px] leading-6 text-text-muted">
               <bdi>
-                Yayınlanabilir belge kaydı şu anda görüntülenemiyor. Belgelerin
-                güncel hâli talep üzerine, teklif yazışması sırasında
-                paylaşılır.
+                {tr(
+                  "quality.certificates.empty",
+                  "Yayınlanabilir belge kaydı şu anda görüntülenemiyor. Belgelerin güncel hâli talep üzerine, teklif yazışması sırasında paylaşılır.",
+                )}
               </bdi>
             </p>
           </div>
@@ -264,9 +334,11 @@ function CertificateSection({
 function CertificateCard({
   lang,
   certificate,
+  tr,
 }: {
   lang: LocaleCode;
   certificate: PublicCertificate;
+  tr: Tr;
 }) {
   const validUntil = formatDateOnly(certificate.validUntil, lang);
 
@@ -285,9 +357,21 @@ function CertificateCard({
       <span aria-hidden="true" className="mt-4 block h-px w-full bg-gold-accent/50" />
 
       <dl className="mt-4 space-y-2 text-[13px] leading-5">
-        <CertificateRow label="Belge No" value={certificate.certificateNumber} mono />
-        <CertificateRow label="Veren Kurum" value={certificate.issuingBody} />
-        <CertificateRow label="Geçerlilik" value={validUntil} mono />
+        {/* Değerler API'den gelir ve çevrilmez; yalnızca ETİKETLER çeviri anahtarına bağlıdır. */}
+        <CertificateRow
+          label={tr("quality.certificate.number.label", "Belge No")}
+          value={certificate.certificateNumber}
+          mono
+        />
+        <CertificateRow
+          label={tr("quality.certificate.issuer.label", "Veren Kurum")}
+          value={certificate.issuingBody}
+        />
+        <CertificateRow
+          label={tr("quality.certificate.validity.label", "Geçerlilik")}
+          value={validUntil}
+          mono
+        />
       </dl>
 
       {certificate.scanUrl ? (
@@ -297,7 +381,7 @@ function CertificateCard({
           rel="noreferrer noopener"
           className="mt-6 inline-flex w-fit items-center rounded border border-border-light px-4 py-2 text-[13px] font-medium text-text-main transition-colors duration-[120ms] ease-out hover:bg-surface-subtle"
         >
-          <bdi>Belgeyi görüntüleyin</bdi>
+          <bdi>{tr("quality.certificate.view", "Belgeyi görüntüleyin")}</bdi>
         </a>
       ) : null}
     </article>
@@ -331,34 +415,36 @@ function CertificateRow({
 
 /* ═══════════════════ 3 · İhracata hazırlık ═══════════════════ */
 
-function ExportSection({ lang }: { lang: LocaleCode }) {
+function ExportSection({ lang, tr }: { lang: LocaleCode; tr: Tr }) {
   return (
     <section className="bg-card px-6 py-20 md:py-24">
       <div className="mx-auto max-w-[1440px]">
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-          <bdi>İhracat</bdi>
+          <bdi>{tr("quality.export.eyebrow", "İhracat")}</bdi>
         </p>
         <span aria-hidden="true" className="mt-3 block h-px w-16 bg-gold-accent" />
 
         <h2 className="mt-6 max-w-[24ch] text-[26px] leading-tight font-semibold text-text-main md:text-[34px]">
-          <bdi>Sevkiyat, siparişin formatına göre kurulur.</bdi>
+          <bdi>
+            {tr("quality.export.heading", "Sevkiyat, siparişin formatına göre kurulur.")}
+          </bdi>
         </h2>
 
         <div className="mt-6 grid max-w-[124ch] gap-x-16 gap-y-4 text-[15px] leading-7 text-text-muted lg:grid-cols-2">
           <p>
             <bdi>
-              Ürün, siparişte belirlenen ambalaj formatına ve boy sınıfına göre
-              hazırlanır; fileleme ve paletleme sevkiyattan hemen önce yapılır ki
-              ürün depoda kendi koşullarında beklesin. Uzun deniz yolu için
-              belirleyici olan aşama, dikimde ve kurutmada verilen kararlardır.
+              {tr(
+                "quality.export.body1",
+                "Ürün, siparişte belirlenen ambalaj formatına ve boy sınıfına göre hazırlanır; fileleme ve paletleme sevkiyattan hemen önce yapılır ki ürün depoda kendi koşullarında beklesin. Uzun deniz yolu için belirleyici olan aşama, dikimde ve kurutmada verilen kararlardır.",
+              )}
             </bdi>
           </p>
           <p>
             <bdi>
-              Koli ölçüsü, paletteki koli sayısı, konteyner çevrimi, asgari
-              sipariş miktarı ve termin süresi ürüne göre değişir. Bu değerleri
-              burada genel bir sayı olarak yazmıyoruz; her ürünün kendi lojistik
-              tablosunda, kayıt tamamlandığı ölçüde yayınlanır.
+              {tr(
+                "quality.export.body2",
+                "Koli ölçüsü, paletteki koli sayısı, konteyner çevrimi, asgari sipariş miktarı ve termin süresi ürüne göre değişir. Bu değerleri burada genel bir sayı olarak yazmıyoruz; her ürünün kendi lojistik tablosunda, kayıt tamamlandığı ölçüde yayınlanır.",
+              )}
             </bdi>
           </p>
         </div>
@@ -367,7 +453,7 @@ function ExportSection({ lang }: { lang: LocaleCode }) {
           href={withLang("/products", lang)}
           className="mt-10 inline-flex h-input-public items-center rounded border border-border-light px-6 text-[14px] font-medium text-text-main transition-colors duration-[120ms] ease-out hover:bg-surface-subtle"
         >
-          <bdi>Ürün lojistik tablolarına gidin</bdi>
+          <bdi>{tr("quality.export.cta", "Ürün lojistik tablolarına gidin")}</bdi>
         </Link>
       </div>
     </section>
@@ -376,19 +462,21 @@ function ExportSection({ lang }: { lang: LocaleCode }) {
 
 /* ═══════════════════════════ Kapanış ═══════════════════════════ */
 
-function ClosingCta({ lang }: { lang: LocaleCode }) {
+function ClosingCta({ lang, tr }: { lang: LocaleCode; tr: Tr }) {
   return (
     <section className="bg-canvas px-6 pb-20 md:pb-24">
       <div className="mx-auto max-w-[1440px]">
         <div className="flex flex-col gap-6 rounded-lg border border-gold-accent bg-card p-8 md:flex-row md:items-end md:justify-between md:p-12">
           <div>
             <h2 className="max-w-[24ch] text-[24px] leading-tight font-semibold text-text-main md:text-[30px]">
-              <bdi>Sevkiyat koşullarını konuşalım.</bdi>
+              <bdi>{tr("quality.closing.heading", "Sevkiyat koşullarını konuşalım.")}</bdi>
             </h2>
             <p className="mt-3 max-w-[56ch] text-[15px] leading-7 text-text-muted">
               <bdi>
-                Miktarınızı, teslim şeklinizi ve hedef limanınızı yazın; talebiniz
-                ihracat ekibimize referans numarasıyla iletilsin.
+                {tr(
+                  "quality.closing.body",
+                  "Miktarınızı, teslim şeklinizi ve hedef limanınızı yazın; talebiniz ihracat ekibimize referans numarasıyla iletilsin.",
+                )}
               </bdi>
             </p>
           </div>
@@ -398,13 +486,13 @@ function ClosingCta({ lang }: { lang: LocaleCode }) {
               href={withLang("/quote", lang)}
               className="rounded bg-sage-deep px-6 py-3 text-[14px] font-semibold text-card transition-colors duration-[120ms] ease-out hover:bg-sage-secondary"
             >
-              <bdi>Teklif İsteyin</bdi>
+              <bdi>{tr("quality.closing.quote", "Teklif İsteyin")}</bdi>
             </Link>
             <Link
               href={withLang("/contact", lang)}
               className="rounded border border-border-light px-6 py-3 text-[14px] font-semibold text-text-main transition-colors duration-[120ms] ease-out hover:bg-surface-subtle"
             >
-              <bdi>İletişim</bdi>
+              <bdi>{tr("quality.closing.contact", "İletişim")}</bdi>
             </Link>
           </div>
         </div>

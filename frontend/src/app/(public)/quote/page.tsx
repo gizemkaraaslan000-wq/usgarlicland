@@ -4,6 +4,7 @@ import { PublicShell } from "@/components/public/PublicShell";
 import { QuoteForm } from "@/components/public/QuoteForm";
 import { chrome, resolveLocale, withLang } from "@/lib/locale";
 import { getQuoteFormOptions } from "@/lib/public-api";
+import { getTranslations, translator } from "@/lib/translations";
 import { API_BASE_URL } from "@/lib/auth";
 
 /**
@@ -13,6 +14,16 @@ import { API_BASE_URL } from "@/lib/auth";
  * çeker ve istemci formuna prop olarak indirir. Form kendi seçeneklerini
  * tarayıcıdan ÇEKMEZ — sayfa ilk boyamada dolu gelir, seçicilerde boş liste
  * flaşı olmaz.
+ *
+ * ── ÇEVİRİ: PAKETİ SAYFA ÇEKER, FORM ÇEKMEZ ──────────────────────────────
+ * Çeviri paketi burada, sunucuda alınır. `QuoteForm` bir İSTEMCİ bileşenidir
+ * ve `getTranslations` ÇAĞIRMAZ — paket ona prop olarak iner.
+ *
+ * `translator()` çıktısı (yani `tr` fonksiyonunun kendisi) forma verilemez:
+ * sınırı yalnızca serileşebilir veri geçer, bir fonksiyon prop'u ATARDI
+ * (next/dist/docs/01-app/02-guides/server-and-client-boundary.md → "Crossing
+ * the boundary"). Bu yüzden forma paketin KENDİSİ (düz JSON) veriliyor ve
+ * `tr` orada aynı `translator()` ile kuruluyor: düşüş kuralı tek yerde kalır.
  *
  * ⚠ Bu ağaçta `.admin-surface` sınıfı ASLA kullanılmaz: o sınıf h1–h4'ü
  * Inter'a çevirir, public sitenin başlıkları Fraunces olmalıdır.
@@ -51,7 +62,18 @@ export default async function QuotePage({
   const preselectedSlug =
     (Array.isArray(rawProduct) ? rawProduct[0] : rawProduct)?.trim() || null;
 
-  const options = await getQuoteFormOptions(lang);
+  // Form seçenekleri ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
+  const [options, bundle] = await Promise.all([
+    getQuoteFormOptions(lang),
+    getTranslations(lang),
+  ]);
+
+  /*
+   * Çeviri okuyucusu. İkinci argüman koddaki Türkçe metindir: paket
+   * alınamazsa (API kapalı) ekrana o basılır — form hiçbir koşulda etiketsiz
+   * kalmaz. Ayrıntı: lib/translations.ts
+   */
+  const tr = translator(bundle);
 
   return (
     <PublicShell lang={lang}>
@@ -63,13 +85,15 @@ export default async function QuotePage({
           </p>
 
           <h1 className="mt-5 max-w-[18ch] text-[38px] leading-[1.08] font-semibold text-text-main md:text-[52px]">
-            <bdi>Teklif talebi oluşturun.</bdi>
+            <bdi>{tr("quote.hero.heading", "Teklif talebi oluşturun.")}</bdi>
           </h1>
 
           <p className="mt-6 max-w-[62ch] text-[16px] leading-8 text-text-muted">
             <bdi>
-              Aşağıdaki üç bölümü doldurun; talebiniz ihracat ekibimize referans
-              numarasıyla birlikte iletilsin. Yıldızlı alanlar zorunludur.
+              {tr(
+                "quote.hero.body",
+                "Aşağıdaki üç bölümü doldurun; talebiniz ihracat ekibimize referans numarasıyla birlikte iletilsin. Yıldızlı alanlar zorunludur.",
+              )}
             </bdi>
           </p>
 
@@ -85,13 +109,14 @@ export default async function QuotePage({
           ) : null}
 
           {options === null ? (
-            <UnavailableBlock lang={lang} />
+            <UnavailableBlock lang={lang} tr={tr} />
           ) : (
             <QuoteForm
               options={options}
               apiOrigin={BROWSER_API_ORIGIN}
               lang={lang}
               preselectedSlug={preselectedSlug}
+              bundle={bundle}
             />
           )}
         </div>
@@ -108,25 +133,37 @@ export default async function QuotePage({
  * izlenim bırakır. "Veri gelmedi" durumu burada dürüstçe söylenir ve
  * katalog bağlantısı verilir.
  */
-function UnavailableBlock({ lang }: { lang: "tr" | "en" | "de" | "ar" }) {
+function UnavailableBlock({
+  lang,
+  tr,
+}: {
+  lang: "tr" | "en" | "de" | "ar";
+  tr: Tr;
+}) {
   return (
     <div className="mt-10 rounded-lg border border-border-light bg-card p-8">
       <h2 className="text-[22px] leading-7 font-semibold text-text-main">
-        <bdi>Teklif formu şu anda görüntülenemiyor</bdi>
+        <bdi>
+          {tr("quote.unavailable.heading", "Teklif formu şu anda görüntülenemiyor")}
+        </bdi>
       </h2>
       <p className="mt-4 max-w-[62ch] text-[15px] leading-7 text-text-muted">
         <bdi>
-          Form için gereken ülke ve ürün listeleri alınamadı. Lütfen birazdan
-          tekrar deneyin; sorun sürerse sayfa altındaki iletişim bilgilerinden
-          doğrudan bize ulaşabilirsiniz.
+          {tr(
+            "quote.unavailable.body",
+            "Form için gereken ülke ve ürün listeleri alınamadı. Lütfen birazdan tekrar deneyin; sorun sürerse sayfa altındaki iletişim bilgilerinden doğrudan bize ulaşabilirsiniz.",
+          )}
         </bdi>
       </p>
       <Link
         href={withLang("/products", lang)}
         className="mt-6 inline-flex h-input-public items-center rounded border border-border-light px-6 text-[14px] font-medium text-text-main transition-colors duration-[120ms] ease-out hover:bg-surface-subtle"
       >
-        <bdi>Ürün kataloğuna gidin</bdi>
+        <bdi>{tr("quote.unavailable.cta", "Ürün kataloğuna gidin")}</bdi>
       </Link>
     </div>
   );
 }
+
+/** `translator()` çıktısı: (anahtar, koddaki Türkçe) → gösterilecek metin. */
+type Tr = (key: string, kodIcindekiTurkce: string) => string;

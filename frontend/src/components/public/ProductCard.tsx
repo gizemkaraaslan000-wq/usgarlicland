@@ -40,33 +40,71 @@ export interface PublicProductListItem {
   coverImageUrl: string | null;
 }
 
-/* ── Enum → Türkçe etiket ─────────────────────────────────────────────────
- * Bunlar ÇEVİRİ DEĞİL, enum sözlüğüdür: sabit sayıda teknik terimin
- * müşterinin kendi katalog diliyle karşılığı. Ürüne özgü hiçbir iddia
- * içermez; yalnızca API'nin döndürdüğü enum değerini okunur hâle getirir.
- * Diğer diller i18n fazında bu sözlüğün karşılıklarını alacak.
+/* ── Çeviri okuyucusu ─────────────────────────────────────────────────────
+ * Bu dosya İSTEMCİ bileşenlerinden de içe aktarılıyor (QuoteForm "use client"
+ * → buildStructuralLabel, netWeightText). Bu yüzden burada getTranslations
+ * ÇAĞRILMAZ: paket sunucuda çekilir, okuyucu buraya PROP/ARGÜMAN olarak iner.
+ *
+ * `tr` argümanı İSTEĞE BAĞLIDIR ve verilmezse koddaki Türkçeye düşer. Bu,
+ * imzayı geriye dönük uyumlu tutar: mevcut çağıranlar (QuoteForm) tek
+ * argümanla çağırmaya devam eder ve derleme kırılmaz.
  * ---------------------------------------------------------------------- */
 
-const PACKAGING_FORMAT_LABEL: Record<PackagingFormat, string> = {
-  WithStalk: "Saplı Sarımsak",
-  Stemless: "Sapsız Fileli Sarımsak",
-  Peeled: "Soyulmuş Sarımsak",
-  Powder: "Sarımsak Tozu",
-};
+/** `translator()` çıktısı: (anahtar, koddaki Türkçe) → gösterilecek metin. */
+export type Tr = (key: string, kodIcindekiTurkce: string) => string;
 
-const SIZE_GRADE_LABEL: Record<SizeGrade, string> = {
-  Large: "Büyük",
-  Medium: "Orta",
-  Small: "Küçük",
-  NotApplicable: "",
-};
+/** Paket/okuyucu yoksa koddaki Türkçe basılır — ekrana asla boş dize düşmez. */
+const trFallback: Tr = (_key, kodIcindekiTurkce) => kodIcindekiTurkce;
 
-export function packagingFormatLabel(format: PackagingFormat): string {
-  return PACKAGING_FORMAT_LABEL[format] ?? format;
+/* ── Enum → etiket sözlüğü ────────────────────────────────────────────────
+ * Bunlar ürüne özgü iddia DEĞİL, sabit sayıda teknik terimdir: API'nin
+ * döndürdüğü enum değerini okunur hâle getirirler.
+ *
+ * Her girdi bir ÇEVİRİ ANAHTARI + koddaki Türkçe karşılığı taşır. Türkçe
+ * dizeyi burada tutmanın sebebi çeviri sunucusu düştüğünde etiketin yine de
+ * basılabilmesidir (lib/translations.ts → üç kademeli düşüş).
+ * Karşılıklar: backend TranslationSeedCatalog.cs → products.format.* / products.size.*
+ * ---------------------------------------------------------------------- */
+
+interface LabelEntry {
+  key: string;
+  tr: string;
 }
 
-export function sizeGradeLabel(grade: SizeGrade): string {
-  return SIZE_GRADE_LABEL[grade] ?? "";
+const PACKAGING_FORMAT_LABEL: Record<PackagingFormat, LabelEntry> = {
+  WithStalk: { key: "products.format.withStalk", tr: "Saplı Sarımsak" },
+  Stemless: { key: "products.format.stemless", tr: "Sapsız Fileli Sarımsak" },
+  Peeled: { key: "products.format.peeled", tr: "Soyulmuş Sarımsak" },
+  Powder: { key: "products.format.powder", tr: "Sarımsak Tozu" },
+};
+
+/**
+ * NotApplicable'ın anahtarı YOKTUR: o değerde etiket hiç basılmaz. Boş bir
+ * çeviri anahtarı açmak, çevirmene doldurulacak bir şey varmış gibi görünürdü.
+ */
+const SIZE_GRADE_LABEL: Record<SizeGrade, LabelEntry | null> = {
+  Large: { key: "products.size.large", tr: "Büyük" },
+  Medium: { key: "products.size.medium", tr: "Orta" },
+  Small: { key: "products.size.small", tr: "Küçük" },
+  NotApplicable: null,
+};
+
+export function packagingFormatLabel(
+  format: PackagingFormat,
+  tr: Tr = trFallback,
+): string {
+  const entry = PACKAGING_FORMAT_LABEL[format];
+  // Sözlükte olmayan bir enum değeri gelirse ham değer basılır: uydurma bir
+  // etiket üretmektense alıcıya API'nin söylediği şeyi göstermek dürüsttür.
+  return entry ? tr(entry.key, entry.tr) : format;
+}
+
+export function sizeGradeLabel(
+  grade: SizeGrade,
+  tr: Tr = trFallback,
+): string {
+  const entry = SIZE_GRADE_LABEL[grade];
+  return entry ? tr(entry.key, entry.tr) : "";
 }
 
 /**
@@ -76,28 +114,42 @@ export function sizeGradeLabel(grade: SizeGrade): string {
  * kurulmuş bir tanımdır. Ürünün çevirisi yayınlanmadığında kart başlıksız
  * kalmasın diye vardır; ürüne dair yeni bir bilgi iddia etmez.
  */
-export function buildStructuralLabel(product: {
-  packagingFormat: PackagingFormat;
-  sizeGrade: SizeGrade;
-}): string {
-  const base = packagingFormatLabel(product.packagingFormat);
-  const grade = sizeGradeLabel(product.sizeGrade);
+export function buildStructuralLabel(
+  product: {
+    packagingFormat: PackagingFormat;
+    sizeGrade: SizeGrade;
+  },
+  tr: Tr = trFallback,
+): string {
+  const base = packagingFormatLabel(product.packagingFormat, tr);
+  const grade = sizeGradeLabel(product.sizeGrade, tr);
   return grade ? `${base} — ${grade}` : base;
 }
 
 /** Kartta ve detayda gösterilecek başlık. */
-export function productTitle(product: {
-  name: string | null;
-  packagingFormat: PackagingFormat;
-  sizeGrade: SizeGrade;
-}): string {
+export function productTitle(
+  product: {
+    name: string | null;
+    packagingFormat: PackagingFormat;
+    sizeGrade: SizeGrade;
+  },
+  tr: Tr = trFallback,
+): string {
+  /*
+   * `name` SUNUCUDAN gelir ve zaten kendi çeviri yolundan geçmiştir
+   * (PublicCatalogController). Çeviri anahtarına ÇEVRİLMEZ; yalnızca ad
+   * yayınlanmamışsa yapısal etiket kurulur ve o etiket çevrilir.
+   */
   const name = product.name?.trim();
-  return name && name.length > 0 ? name : buildStructuralLabel(product);
+  return name && name.length > 0 ? name : buildStructuralLabel(product, tr);
 }
 
-/** "10 baş" — değer yoksa null. */
-export function bulbsPerPackText(value: number | null): string | null {
-  return formatValueTr(value, "baş");
+/** "10 baş" — değer yoksa null. Birim sözlükte: baş → bulb → رأس. */
+export function bulbsPerPackText(
+  value: number | null,
+  tr: Tr = trFallback,
+): string | null {
+  return formatValueTr(value, tr("products.unit.bulb", "baş"));
 }
 
 /** "400–500 g" — iki uç da yoksa null. */
@@ -113,22 +165,36 @@ export function netWeightText(
 export function ProductCard({
   product,
   lang,
+  tr = trFallback,
 }: {
   product: PublicProductListItem;
   lang: string;
+  /**
+   * Çeviri okuyucusu. Paketi ÇAĞIRAN sayfa çeker (sunucuda) ve buraya prop
+   * olarak indirir; bu bileşen kendi başına getTranslations çağırmaz.
+   */
+  tr?: Tr;
 }) {
-  const title = productTitle(product);
-  const bulbs = bulbsPerPackText(product.bulbsPerPack);
+  const title = productTitle(product, tr);
+  const bulbs = bulbsPerPackText(product.bulbsPerPack, tr);
   const weight = netWeightText(product.netWeightMinG, product.netWeightMaxG);
 
   // Müşteri "iki veri satırı" istedi. Baş adedi ve net ağırlık yoksa kart
   // veri satırsız kalmasın diye menşe metnine düşülür — bu alan API'de
   // her zaman dolu.
   const facts: { label: string; value: string }[] = [];
-  if (bulbs) facts.push({ label: "Baş adedi", value: bulbs });
-  if (weight) facts.push({ label: "Net ağırlık", value: weight });
+  if (bulbs) {
+    facts.push({ label: tr("products.field.bulbsPerPack", "Baş adedi"), value: bulbs });
+  }
+  if (weight) {
+    facts.push({ label: tr("products.field.netWeight", "Net ağırlık"), value: weight });
+  }
   if (facts.length === 0) {
-    facts.push({ label: "Menşe", value: product.originText });
+    // Menşe DEĞERİ sunucudan gelir ve çevrilmez; yalnızca etiketi çevrilir.
+    facts.push({
+      label: tr("products.field.origin", "Menşe"),
+      value: product.originText,
+    });
   }
 
   return (
@@ -148,7 +214,7 @@ export function ProductCard({
             className="h-full w-full object-cover"
           />
         ) : (
-          <ImagePlaceholder />
+          <ImagePlaceholder tr={tr} />
         )}
       </div>
 
@@ -159,7 +225,12 @@ export function ProductCard({
 
         {/* Fraunces — globals.css h1–h4 kuralı. Sınıfla ezilmiyor. */}
         <h3 className="mt-2 text-[21px] leading-7 font-semibold text-text-main">
-          {title}
+          {/*
+            <bdi>: başlık ya sunucudan gelen ürün adı ya da yapısal etikettir;
+            ikisi de dile göre yön değiştirebilir. İzolasyon, kap RTL iken
+            Latin başlığın (ve tersinin) kendi yönünü korumasını sağlar.
+          */}
+          <bdi>{title}</bdi>
         </h3>
 
         {product.name === null ? (
@@ -172,8 +243,10 @@ export function ProductCard({
               aynı sarmalayıcı onu kendiliğinden RTL çözer.
             */}
             <bdi>
-              Ürün adı bu dilde henüz yayınlanmadı; başlık ambalaj ve boy
-              bilgisinden kurulmuştur.
+              {tr(
+                "products.card.untranslatedName",
+                "Ürün adı bu dilde henüz yayınlanmadı; başlık ambalaj ve boy bilgisinden kurulmuştur.",
+              )}
             </bdi>
           </p>
         ) : null}
@@ -184,7 +257,11 @@ export function ProductCard({
               key={fact.label}
               className="flex items-baseline justify-between gap-4 text-[13px]"
             >
-              <dt className="text-start text-text-muted">{fact.label}</dt>
+              {/* Etiket çevrilebilir bir arayüz metnidir; <bdi> onu kendi yön
+                  hesabına kapatır (kap RTL, etiket Türkçe/Latin olabilir). */}
+              <dt className="text-start text-text-muted">
+                <bdi>{fact.label}</bdi>
+              </dt>
               {/*
                 <bdi dir="ltr">: değer Latin rakam + birim karışımı
                 ("400–500 g"). RTL kapta bidi algoritması bunu "g 500–400"
@@ -206,8 +283,8 @@ export function ProductCard({
             href={`/products/${product.slug}?lang=${lang}`}
             className="inline-flex items-center gap-2 text-[14px] font-medium text-sage-deep transition-colors duration-[120ms] ease-out hover:text-sage-secondary"
           >
-            Detayları görün
-            {/* Ok işareti dekoratif; ekran okuyucuya "Detayları görün" yeter. */}
+            <bdi>{tr("products.card.detailsLink", "Detayları görün")}</bdi>
+            {/* Ok işareti dekoratif; ekran okuyucuya bağlantı metni yeter. */}
             <span aria-hidden="true" className="rtl:-scale-x-100">
               →
             </span>
@@ -225,13 +302,22 @@ export function ProductCard({
  * çekilmiş stok fotoğraf YOK. Ürünün görseli yayınlanmadığında dürüst olan
  * şey, boş bir alan olduğunu söylemektir.
  */
-export function ImagePlaceholder({ label = "Görsel yüklenmedi" }: { label?: string }) {
+export function ImagePlaceholder({
+  label,
+  tr = trFallback,
+}: {
+  /** Çağıran özel bir etiket verirse o kullanılır; verilmezse çeviriden gelir. */
+  label?: string;
+  tr?: Tr;
+}) {
+  const text = label ?? tr("products.card.imageMissing", "Görsel yüklenmedi");
+
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-text-faint">
       <svg
         viewBox="0 0 48 48"
         role="img"
-        aria-label={label}
+        aria-label={text}
         className="h-12 w-12"
         fill="none"
         stroke="currentColor"
@@ -242,7 +328,9 @@ export function ImagePlaceholder({ label = "Görsel yüklenmedi" }: { label?: st
         <path d="M4.5 31.5 16 21l9 8.5 7-6 11.5 10" />
         <circle cx="32.5" cy="17.5" r="3" />
       </svg>
-      <span className="text-[11px] uppercase tracking-[0.08em]">{label}</span>
+      <span className="text-[11px] uppercase tracking-[0.08em]">
+        <bdi>{text}</bdi>
+      </span>
     </div>
   );
 }

@@ -39,7 +39,7 @@ export function SpecTable({
     <div>
       {caption ? (
         <p className="mb-3 text-start text-[11px] font-semibold uppercase tracking-[0.06em] text-text-muted">
-          {caption}
+          <bdi>{caption}</bdi>
         </p>
       ) : null}
 
@@ -49,8 +49,15 @@ export function SpecTable({
             key={row.label}
             className="grid gap-1 border-b border-row-rule py-3 md:grid-cols-[minmax(0,15rem)_1fr] md:gap-8"
           >
+            {/*
+              Etiket de <bdi> ile izole edilir. Değerin aksine dir
+              SABİTLENMEZ: etiket çevrilebilir bir arayüz metnidir ("Baş adedi"
+              / "Bulb count" / "عدد الرؤوس"), yönü dile göre değişmelidir.
+              <bdi> zaten dir="auto" demektir — Türkçe kalırsa LTR, Arapça
+              gelirse RTL çözülür ve sondaki noktalama satır başına kaçmaz.
+            */}
             <dt className="text-start text-[13px] leading-5 text-text-muted">
-              {row.label}
+              <bdi>{row.label}</bdi>
             </dt>
             {/*
               ⚠ BIDI İZOLASYONU — <bdi> burada zorunlu.
@@ -69,8 +76,10 @@ export function SpecTable({
             <dd className="text-start text-[14px] leading-6 text-text-main">
               <bdi dir="ltr">{row.value}</bdi>
               {row.note ? (
+                /* Açıklama satırı bir CÜMLEdir; dir sabitlenmez, <bdi> onu
+                   kendi yön hesabına kapatır (sınıf A — cümle noktalaması). */
                 <span className="mt-1 block text-[12px] leading-5 text-text-muted">
-                  {row.note}
+                  <bdi>{row.note}</bdi>
                 </span>
               ) : null}
             </dd>
