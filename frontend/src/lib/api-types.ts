@@ -205,3 +205,170 @@ export interface LanguageDto {
   isActive: boolean;
   sortOrder: number;
 }
+
+// ─────────────────────────── RFQ detayı (Faz 7) ───────────────────────────
+// Kaynak: USGarlicLand.Application/Rfq/Dtos/QuoteRequestDtos.cs
+
+export type RequestFrequency = "Spot" | "Monthly" | "Quarterly" | "Annual";
+
+export type ShipmentWindow =
+  | "Immediate"
+  | "Within15Days"
+  | "Within30Days"
+  | "NextHarvest";
+
+export type QuoteRequestSource = "WebForm" | "Manual" | "Email";
+
+/**
+ * Talep edilen ürün satırı.
+ * Ürün ADI YOKTUR — ad dört dilde TranslationKey üzerinden çözülür, bu yüzden
+ * ekranda SKU ve slug gösterilir.
+ */
+export interface QuoteRequestItem {
+  id: number;
+  productId: number;
+  productSku: string;
+  productSlug: string;
+  requestedVolume: number | null;
+  volumeUnit: VolumeUnit | null;
+  notes: string | null;
+}
+
+/** Durum geçişi. İlk kayıtta `fromStatus` null'dur ("yoktan New'e"). */
+export interface QuoteRequestStatusHistoryEntry {
+  id: number;
+  fromStatus: QuoteRequestStatus | null;
+  toStatus: QuoteRequestStatus;
+  changedByUserId: number | null;
+  changedByUserFullName: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface QuoteRequestDetail {
+  id: number;
+  referenceNo: string;
+  // 01 Firma
+  companyLegalName: string;
+  contactPerson: string;
+  corporateEmail: string;
+  phoneCountryCode: string | null;
+  phoneNumber: string | null;
+  countryId: number;
+  countryIsoAlpha2: string;
+  countryNameTr: string;
+  dischargePortText: string | null;
+  dischargePortId: number | null;
+  dischargePortName: string | null;
+  vatOrRegistrationNo: string | null;
+  website: string | null;
+  // 02 Talep
+  volumeAmount: number;
+  volumeUnit: VolumeUnit;
+  frequency: RequestFrequency;
+  incotermId: number | null;
+  incotermCode: string | null;
+  shipmentWindow: ShipmentWindow;
+  // 03 Özel istekler
+  specialRequirements: string | null;
+  requestsCatalogue: boolean;
+  requestsSamples: boolean;
+  // KVKK
+  consentGiven: boolean;
+  consentAt: string | null;
+  // CRM
+  status: QuoteRequestStatus;
+  source: QuoteRequestSource;
+  estimatedValueEur: number | null;
+  assignedUserId: number | null;
+  assignedUserFullName: string | null;
+  assignedUserInitials: string | null;
+  internalNotes: string | null;
+  submittedLanguageId: number | null;
+  submittedLanguageCode: string | null;
+  firstRespondedAt: string | null;
+  closedAt: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+  items: QuoteRequestItem[];
+  statusHistory: QuoteRequestStatusHistoryEntry[];
+  ageInDays: number;
+}
+
+/**
+ * PUT /api/quoterequests/{id} gövdesi.
+ *
+ * ⚠ Müşteri beyanı (form alanları) BİLİNÇLİ olarak güncellenmez — talebi alıcı
+ * doldurdu, operatörün sonradan değiştirmesi kaydın delil değerini bozar.
+ * Bu yüzden gövdede yalnızca dört CRM alanı vardır.
+ *
+ * ⚠ Uç 204 No Content döner; kaydettikten sonra kayıt YENİDEN ÇEKİLMELİDİR.
+ */
+export interface UpdateQuoteRequestBody {
+  status: QuoteRequestStatus;
+  assignedUserId?: number | null;
+  estimatedValueEur?: number | null;
+  internalNotes?: string | null;
+}
+
+// ─────────────────────── Panel metrikleri (Faz 7) ───────────────────────
+// Kaynak: USGarlicLand.Application/Dashboard/Dtos/DashboardDtos.cs
+// GET /api/dashboard/metrics — tek istek, iki SQL sorgusu.
+
+export interface DashboardStatusCount {
+  status: QuoteRequestStatus;
+  count: number;
+}
+
+export interface DashboardRfqMetrics {
+  totalCount: number;
+  newCount: number;
+  /** New + UnderReview — operatörden aksiyon bekleyenler. */
+  pendingCount: number;
+  oldestPendingCreatedAt: string | null;
+  /** Bekleyen YOKSA null döner, 0 DEĞİL: "bugün geldi" ile "hiç yok" ayrı şeyler. */
+  oldestPendingAgeInDays: number | null;
+  /** Sekiz durumun TAMAMI, adedi 0 olanlar dahil, yaşam döngüsü sırasında. */
+  statusBreakdown: DashboardStatusCount[];
+  wonCount: number;
+  lostCount: number;
+  irrelevantCount: number;
+}
+
+export interface DashboardPipelineMetrics {
+  /** New/UnderReview/OnHold/SampleSent/Quoted */
+  openCount: number;
+  estimatedValueEur: number;
+  /**
+   * Değeri GİRİLMİŞ açık talep adedi. SUM null'ları atladığı için bu sayı
+   * olmadan tutar "tüm açık taleplerin değeri" gibi yanlış okunur.
+   */
+  valuedOpenCount: number;
+}
+
+export interface DashboardVolumeMetrics {
+  /**
+   * YALNIZCA MetricTon cinsinden girilmiş açık talepler.
+   * ⚠ Birim çevrimi YAPILMAZ: Kg/FCL → ton çevrimi ProductLogistics'in dokuz
+   * zorunlu alanını gerektirir ve o profil şu an boş.
+   */
+  metricTonTotal: number;
+  metricTonRequestCount: number;
+  /** Ton dışı birimdeki açık talep adedi — gizlenmez, ayrıca gösterilir. */
+  otherUnitRequestCount: number;
+}
+
+export interface DashboardProductMetrics {
+  totalCount: number;
+  draftCount: number;
+  publishedCount: number;
+  archivedCount: number;
+}
+
+export interface DashboardMetrics {
+  rfq: DashboardRfqMetrics;
+  pipeline: DashboardPipelineMetrics;
+  pendingVolume: DashboardVolumeMetrics;
+  products: DashboardProductMetrics;
+  generatedAt: string;
+}

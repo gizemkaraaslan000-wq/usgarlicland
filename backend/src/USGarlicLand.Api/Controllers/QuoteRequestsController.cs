@@ -26,7 +26,7 @@ namespace USGarlicLand.Api.Controllers;
 [Route("api/[controller]")]
 // Public katalog uclari henuz yazilmadi: bu controller tamamen panel icidir.
 [Authorize(Policy = AuthorizationPolicies.AdminPanel)]
-public class QuoteRequestsController(AppDbContext db) : ControllerBase
+public class QuoteRequestsController(AppDbContext db, ICurrentUserProvider currentUser) : ControllerBase
 {
     /// <summary>Won/Lost/Irrelevant kapanış durumlarıdır: ClosedAt bunlara girişte damgalanır.</summary>
     private static readonly QuoteRequestStatus[] ClosedStatuses =
@@ -343,9 +343,16 @@ public class QuoteRequestsController(AppDbContext db) : ControllerBase
             entity.StatusHistory.Add(new QuoteRequestStatusHistory
             {
                 FromStatus = previousStatus,
-                ToStatus = request.Status
-                // ChangedByUserId: kimlik doğrulama (Faz 2.1) gelene kadar boş kalır;
-                // AppDbContext denetimi CreatedByUserId'yi zaten aynı kaynaktan dolduruyor.
+                ToStatus = request.Status,
+
+                // Durum geçişini YAPAN kişi kaydedilir.
+                //
+                // Buraya daha önce "kimlik doğrulama (Faz 2.1) gelene kadar boş
+                // kalır" notu düşülmüştü; Faz 2.1 tamamlandı ve not eskimişti.
+                // Sonuç olarak panelin durum geçmişi her satırda "sistem"
+                // gösteriyordu — iki kişilik bir operasyonda "bu talebi kim
+                // ilerletti" sorusunun cevabı kaybolur.
+                ChangedByUserId = currentUser.UserId,
             });
         }
 

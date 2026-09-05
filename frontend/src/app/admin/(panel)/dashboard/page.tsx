@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { apiGet } from "@/lib/api";
 import type {
   AuthenticatedUser,
+  DashboardMetrics,
   PagedResult,
   QuoteRequestListItem,
   TranslationCoverage,
@@ -14,12 +15,6 @@ export const metadata: Metadata = {
   title: "Panel · US Garlic Land",
 };
 
-/** Açık sayılan durumlar: henüz kapanmamış, üzerinde iş olan talepler. */
-const OPEN_STATUSES = new Set(["New", "UnderReview", "OnHold", "SampleSent", "Quoted"]);
-
-/** Operatörden aksiyon bekleyen durumlar — "Sizde bekleyen" metriği. */
-const AWAITING_US = new Set(["New", "UnderReview"]);
-
 const numberFormat = new Intl.NumberFormat("tr-TR");
 const currencyFormat = new Intl.NumberFormat("tr-TR", {
   style: "currency",
@@ -29,59 +24,41 @@ const currencyFormat = new Intl.NumberFormat("tr-TR", {
 
 export default async function DashboardPage() {
   /*
-   * Metrikler talep listesinden TÜRETİLİYOR, ayrı bir toplama ucundan değil.
+   * Metrikler SUNUCUDAN gelir (Faz 7: GET /api/dashboard/metrics).
    *
-   * Gerekçe ve sınırı: ROADMAP Faz 2.12'deki "Dashboard Metrics" ucu henüz
-   * yazılmadı. Tek sayfada 200 kayıt çekip toplamak, ayda 5-40 talep alan
-   * iki kişilik bir operasyon için yıllarca yeterli. Hacim büyürse toplamlar
-   * sunucuya taşınmalıdır — o zamana kadar bu, sahte veri üretmeden çalışan
-   * en dürüst yaklaşım.
+   * Önceden tek sayfada 200 kayıt çekilip toplamlar istemcide hesaplanıyordu;
+   * bu, ROADMAP 2.12'deki toplama ucu yazılana kadar geçici bir çözümdü ve
+   * kayıt sayısı büyüdükçe hem yanlışlaşır (200'den fazlası sayılmaz) hem
+   * ağırlaşırdı. Uç şimdi iki SQL sorgusuyla aynı sayıları döndürüyor.
+   *
+   * Tablo için ayrı bir liste çağrısı DURUYOR: metrik ucu sayı döndürür,
+   * satır döndürmez.
    */
-  const [rfqResult, coverageResult, meResult] = await Promise.all([
+  const [metricsResult, rfqResult, coverageResult, meResult] = await Promise.all([
+    apiGet<DashboardMetrics>("/api/dashboard/metrics"),
     apiGet<PagedResult<QuoteRequestListItem>>(
-      "/api/quoterequests?Page=1&PageSize=200&SortBy=CreatedAt&SortDescending=true",
+      "/api/quoterequests?Page=1&PageSize=25&SortBy=CreatedAt&SortDescending=true",
     ),
     apiGet<TranslationCoverage>("/api/translations/coverage"),
     apiGet<AuthenticatedUser>("/api/auth/me"),
   ]);
 
   const rfqs = rfqResult.ok ? rfqResult.data.items : [];
-  const totalCount = rfqResult.ok ? rfqResult.data.totalCount : 0;
+  const m = metricsResult.ok ? metricsResult.data : null;
 
-  const newCount = rfqs.filter((r) => r.status === "New").length;
-  const awaitingUs = rfqs.filter((r) => AWAITING_US.has(r.status));
-  const open = rfqs.filter((r) => OPEN_STATUSES.has(r.status));
-
-  const openValue = open.reduce((sum, r) => sum + (r.estimatedValueEur ?? 0), 0);
-
-  // Hacimler farklı birimlerde geliyor (kg / ton / konteyner). Birbirine
-  // ÇEVİRMİYORUZ: konteyner→ton çevrimi ürünün lojistik profiline bağlı ve o
-  // profil şu an tamamen boş. Yalnızca ton cinsinden verilenler toplanır,
-  // gerisi ipucu satırında ayrıca sayılır — uydurma bir toplam üretmektense.
-  const tonRows = open.filter((r) => r.volumeUnit === "MetricTon");
-  const tonTotal = tonRows.reduce((sum, r) => sum + r.volumeAmount, 0);
-  const otherUnitCount = open.length - tonRows.length;
+  // Toplam kayıt sayısı metrik ucundan gelir; liste çağrısı yalnızca ilk
+  // sayfayı taşıdığı için onun totalCount'u da aynıdır, ama tek kaynak metrik.
+  const totalCount = m?.rfq.totalCount ?? 0;
 
   /*
-   * React derleyicisi Date.now()'u "render sırasında saf olmayan çağrı" diye
-   * işaretliyor. Bu kural İSTEMCİ bileşenleri içindir: orada bileşen tekrar
-   * render olduğunda değer değişir ve arayüz kararsızlaşır.
+   * Bekleyenin yaşı SUNUCUDAN gelir (oldestPendingAgeInDays).
+   * Önceden burada Date.now() ile hesaplanıyordu ve React derleyicisinin
+   * "saf olmayan çağrı" kuralını susturmak için bir eslint-disable gerekiyordu;
+   * hesap sunucuya taşınınca o kaçamağa da gerek kalmadı.
    *
-   * Burası bir SUNUCU bileşeni — render, isteğin kendisidir ve bir kez çalışır;
-   * tekrar render diye bir şey yok. Zamanı istekten okumak da doğru davranış:
-   * "en eskisi kaç gün" sorusunun cevabı sayfanın açıldığı ana göredir.
-   *
-   * Değer tek bir yerde okunuyor ki döngüdeki her satır AYNI referans anı
-   * kullansın; satır başına Date.now() çağırmak, uzun listelerde satırlar
-   * arasında milisaniyelik tutarsızlık bırakırdı.
+   * null = bekleyen YOK. 0 = "bugün geldi". İkisi ayrı şeydir.
    */
-  // eslint-disable-next-line react-hooks/purity -- sunucu bileşeni: render = istek
-  const nowMs = Date.now();
-
-  const oldestAwaitingDays = awaitingUs.reduce((max, r) => {
-    const days = Math.floor((nowMs - new Date(r.createdAt).getTime()) / 86_400_000);
-    return Number.isFinite(days) && days > max ? days : max;
-  }, 0);
+  const oldestPendingDays = m?.rfq.oldestPendingAgeInDays ?? null;
 
   const languages = coverageResult.ok ? coverageResult.data.languages : [];
   const completeLanguages = languages.filter((l) => l.completionPercent === 100).length;
@@ -89,39 +66,75 @@ export default async function DashboardPage() {
   const metrics: Metric[] = [
     {
       label: "Yeni Talepler",
-      value: numberFormat.format(newCount),
-      hint: rfqResult.ok ? `${numberFormat.format(totalCount)} talep içinde` : "Veri alınamadı",
-      tone: rfqResult.ok ? "default" : "muted",
+      value: m ? numberFormat.format(m.rfq.newCount) : "—",
+      hint: m ? `${numberFormat.format(m.rfq.totalCount)} talep içinde` : "Veri alınamadı",
+      tone: m ? "default" : "muted",
+      unavailable: !m,
     },
     {
       label: "Sizde Bekleyen",
-      value: numberFormat.format(awaitingUs.length),
-      hint:
-        awaitingUs.length > 0
-          ? `en eskisi ${oldestAwaitingDays} gün`
-          : "bekleyen yok",
-      tone: oldestAwaitingDays > 3 ? "warning" : "default",
+      value: m ? numberFormat.format(m.rfq.pendingCount) : "—",
+      hint: !m
+        ? "Veri alınamadı"
+        : oldestPendingDays === null
+          ? "bekleyen yok"
+          : `en eskisi ${numberFormat.format(oldestPendingDays)} gün`,
+      // Üç günden eski bekleyen varsa uyarı tonu.
+      tone: !m ? "muted" : (oldestPendingDays ?? 0) > 3 ? "warning" : "default",
+      unavailable: !m,
     },
     {
       label: "Açık Teklif Değeri",
-      value: openValue > 0 ? currencyFormat.format(openValue) : "—",
-      hint:
-        openValue > 0
-          ? `${open.length} açık talep`
+      value:
+        m && m.pipeline.valuedOpenCount > 0
+          ? currencyFormat.format(m.pipeline.estimatedValueEur)
+          : "—",
+      /*
+       * valuedOpenCount olmadan bu tutar YANILTICI olur: SQL SUM null'ları
+       * atlar, yani 5 açık talebin 2'sine tutar girilmişse toplam "5 talebin
+       * değeri" gibi okunur. İpucu kaç talebin gerçekten fiyatlandığını söyler.
+       */
+      hint: !m
+        ? "Veri alınamadı"
+        : m.pipeline.valuedOpenCount > 0
+          ? `${numberFormat.format(m.pipeline.valuedOpenCount)} / ${numberFormat.format(m.pipeline.openCount)} açık talep fiyatlandı`
           : "henüz tutar girilmedi",
-      tone: openValue > 0 ? "default" : "muted",
+      tone: m && m.pipeline.valuedOpenCount > 0 ? "default" : "muted",
+      unavailable: !m,
     },
     {
       label: "Bekleyen Hacim",
-      value: tonTotal > 0 ? numberFormat.format(tonTotal) : "—",
-      unit: tonTotal > 0 ? "ton" : undefined,
-      hint:
-        otherUnitCount > 0
-          ? `+${otherUnitCount} talep farklı birimde`
-          : tonTotal > 0
-            ? `${tonRows.length} talep`
+      value: m && m.pendingVolume.metricTonTotal > 0
+        ? numberFormat.format(m.pendingVolume.metricTonTotal)
+        : "—",
+      unit: m && m.pendingVolume.metricTonTotal > 0 ? "ton" : undefined,
+      /*
+       * Yalnızca TON cinsinden girilmiş talepler toplanır. Kg ve FCL
+       * ÇEVRİLMEZ: konteyner→ton çevrimi ürünün lojistik profiline bağlı ve o
+       * profil şu an tamamen boş. Çevrilemeyenler gizlenmez, ipucunda ayrıca
+       * sayılır — eksik bir toplamı tam gibi göstermektense.
+       */
+      hint: !m
+        ? "Veri alınamadı"
+        : m.pendingVolume.otherUnitRequestCount > 0
+          ? `+${numberFormat.format(m.pendingVolume.otherUnitRequestCount)} talep farklı birimde`
+          : m.pendingVolume.metricTonTotal > 0
+            ? `${numberFormat.format(m.pendingVolume.metricTonRequestCount)} talep`
             : "ton cinsinden talep yok",
-      tone: "default",
+      tone: m ? "default" : "muted",
+      unavailable: !m,
+    },
+    {
+      label: "Toplam Ürün",
+      value: m ? numberFormat.format(m.products.totalCount) : "—",
+      hint: !m
+        ? "Veri alınamadı"
+        : `${numberFormat.format(m.products.publishedCount)} yayında · ${numberFormat.format(m.products.draftCount)} taslak` +
+          (m.products.archivedCount > 0
+            ? ` · ${numberFormat.format(m.products.archivedCount)} arşiv`
+            : ""),
+      tone: m ? "default" : "muted",
+      unavailable: !m,
     },
     {
       label: "Aktif Diller",
@@ -137,14 +150,19 @@ export default async function DashboardPage() {
     },
     {
       /*
-       * Site görüntülenme: ARKASINDA VERİ KAYNAĞI YOK.
-       * Analitik entegrasyonu ROADMAP Faz 6.4'te. Buraya bir sayı uydurmak,
-       * panelin gösterdiği her rakamın güvenilirliğini zedelerdi — bu yüzden
-       * açıkça boş bırakılıyor.
+       * Site görüntülenme: BACKEND'DE VERİ KAYNAĞI YOK.
+       *
+       * Faz 6.4'te GA4/GTM script'leri public siteye kuruldu, yani ölçüm
+       * TOPLANIYOR — ama veri Google'da duruyor. Panelde göstermek için
+       * Google Analytics Data API'sine sunucu tarafı bir entegrasyon ve
+       * servis hesabı kimlik bilgisi gerekir; ikisi de yok.
+       *
+       * Buraya bir sayı uydurmak, panelin gösterdiği DİĞER her rakamın
+       * güvenilirliğini de zedelerdi.
        */
       label: "Site Görüntülenme",
       value: "—",
-      hint: "Analitik entegrasyonu bekliyor (Faz 6.4)",
+      hint: "GA4 kurulu; panel entegrasyonu için Data API gerekiyor",
       tone: "muted",
       unavailable: true,
     },

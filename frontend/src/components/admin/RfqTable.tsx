@@ -1,5 +1,12 @@
-import type { QuoteRequestListItem, VolumeUnit } from "@/lib/api-types";
+import Link from "next/link";
+import type { QuoteRequestListItem } from "@/lib/api-types";
 import { StatusPill } from "./StatusPill";
+import {
+  formatDate,
+  formatEur,
+  formatNumber,
+  VOLUME_UNIT_LABEL,
+} from "./rfq/format";
 
 /**
  * Teklif talepleri tablosu.
@@ -14,30 +21,17 @@ import { StatusPill } from "./StatusPill";
  *    varlıkları eklendiğinde bu chip onunla değişir.
  */
 
-const VOLUME_UNIT_LABEL: Record<VolumeUnit, string> = {
-  Kg: "kg",
-  MetricTon: "ton",
-  Fcl20Reefer: "× 20ft",
-  Fcl40Reefer: "× 40ft",
-};
-
-const numberFormat = new Intl.NumberFormat("tr-TR");
-const currencyFormat = new Intl.NumberFormat("tr-TR", {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 0,
-});
-
-function formatDate(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("tr-TR", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      }).format(date);
-}
+/*
+ * Birim etiketleri, sayı/para/tarih biçimleyicileri TEK KAYNAKTAN gelir:
+ * ./rfq/format.ts
+ *
+ * Bu dosyada daha önce aynı tanımların bir kopyası duruyordu ve ikisi çoktan
+ * AYRIŞMIŞTI ("× 20ft" burada, "× 20 ft" orada). Aynı veri iki ekranda iki
+ * farklı biçimde görünüyordu; tek kaynak bunu imkânsız kılar.
+ *
+ * format.ts değer yoksa null döndürür ("—" basmak çağıranın işidir), bu
+ * yüzden aşağıda ?? "—" ile karşılanıyor.
+ */
 
 /** Talebin kaç gündür beklediği. Yaşlanma göstergesi operatörün ana sinyali. */
 function ageInDays(iso: string): number | null {
@@ -101,7 +95,20 @@ function Td({
   );
 }
 
-export function RfqTable({ items }: { items: QuoteRequestListItem[] }) {
+interface RfqTableProps {
+  items: QuoteRequestListItem[];
+  /**
+   * Verilirse satırlar `${rowHrefBase}/${id}` adresine tıklanabilir olur.
+   *
+   * NEDEN OPSİYONEL: panel özeti (dashboard) tabloyu SALT OKUNUR gösteriyor —
+   * orada satır bir yere gitmiyor. Liste ekranında ise satırın tamamı detaya
+   * açılıyor. Fonksiyon değil düz metin taban: bileşen ileride istemciye
+   * geçerse fonksiyon prop'u serileşmez, dize geçer.
+   */
+  rowHrefBase?: string;
+}
+
+export function RfqTable({ items, rowHrefBase }: RfqTableProps) {
   if (items.length === 0) return <RfqEmptyState />;
 
   return (
@@ -132,11 +139,15 @@ export function RfqTable({ items }: { items: QuoteRequestListItem[] }) {
             return (
               <tr
                 key={item.id}
-                className="border-b border-row-rule transition-colors last:border-b-0 hover:bg-surface-subtle"
+                className={[
+                  "border-b border-row-rule transition-colors last:border-b-0 hover:bg-surface-subtle",
+                  // Genişletilmiş bağlantının hizalandığı kapsayıcı.
+                  rowHrefBase ? "relative" : "",
+                ].join(" ")}
               >
                 <Td>
                   <span className="block text-text-main">
-                    {formatDate(item.createdAt)}
+                    {formatDate(item.createdAt) ?? "—"}
                   </span>
                   <span className={`block text-[11px] ${ageTone(days)}`}>
                     {days === null ? "—" : `${days} gün`}
@@ -144,9 +155,20 @@ export function RfqTable({ items }: { items: QuoteRequestListItem[] }) {
                 </Td>
 
                 <Td>
-                  <span className="block truncate font-medium text-text-main">
-                    {item.companyLegalName}
-                  </span>
+                  {rowHrefBase ? (
+                    /* Görünür hedef firma adı, tıklama alanı satırın tamamı:
+                       bağlantı ::after ile satıra yayılır. */
+                    <Link
+                      href={`${rowHrefBase}/${item.id}`}
+                      className="block truncate rounded font-medium text-text-main after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-sage-deep focus-visible:outline-offset-2"
+                    >
+                      {item.companyLegalName}
+                    </Link>
+                  ) : (
+                    <span className="block truncate font-medium text-text-main">
+                      {item.companyLegalName}
+                    </span>
+                  )}
                   <span className="block truncate text-[11px] text-text-muted">
                     {item.contactPerson} ·{" "}
                     <span className="font-mono">{item.referenceNo}</span>
@@ -174,7 +196,7 @@ export function RfqTable({ items }: { items: QuoteRequestListItem[] }) {
 
                 <Td align="right">
                   <span className="tabular-nums text-text-main">
-                    {numberFormat.format(item.volumeAmount)}{" "}
+                    {formatNumber(item.volumeAmount)}{" "}
                     <span className="text-text-muted">
                       {VOLUME_UNIT_LABEL[item.volumeUnit] ?? item.volumeUnit}
                     </span>
@@ -193,7 +215,7 @@ export function RfqTable({ items }: { items: QuoteRequestListItem[] }) {
                   <span className="tabular-nums text-text-main">
                     {item.estimatedValueEur === null
                       ? "—"
-                      : currencyFormat.format(item.estimatedValueEur)}
+                      : (formatEur(item.estimatedValueEur) ?? "—")}
                   </span>
                 </Td>
 

@@ -25,7 +25,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/admin/dashboard", label: "Panel" },
-  { href: "/admin/quote-requests", label: "Teklif Talepleri", disabled: true },
+  { href: "/admin/quote-requests", label: "Teklif Talepleri" },
   { href: "/admin/products", label: "Ürünler" },
   { href: "/admin/content", label: "İçerik ve Sayfalar", disabled: true },
   { href: "/admin/translations", label: "Çeviriler" },

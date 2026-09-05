@@ -31,6 +31,8 @@
 | `Storage__RootPath` | ✅ | Kalıcı diskte **mutlak yol**. Varsayılan göreli `wwwroot/uploads` yayın dizinine çözülür → her dağıtımda yüklenen tüm görsel ve belgeler silinir |
 | `Seed__AdminPassword` | seed'de | Yalnızca `--seed` çalışırken. **Boşsa kullanıcılar ŞİFRESİZ oluşturulur** ve komut yine başarılı görünür |
 | `RateLimit__PublicFormPerHour` | — | Varsayılan 5/saat/IP (üretimde istenen budur) |
+| `ForwardedHeaders__TrustedProxies__0` | ✅ vekil arkasında | **Dizidir, indeksli.** Boşsa `X-Forwarded-For` hiç işlenmez (güvenli varsayılan) — bkz. tuzak 2 |
+| `ForwardedHeaders__ForwardLimit` | — | Varsayılan 1. Tek nginx için doğrudur; CDN+nginx gibi iki hop varsa 2 yapın **ve** aradaki vekili de listeye ekleyin |
 | `Jwt__Issuer` · `Jwt__Audience` · `Jwt__AccessTokenMinutes` (15) · `Jwt__RefreshTokenDays` (14) · `Jwt__MaxFailedLoginAttempts` (5) · `Jwt__LockoutMinutes` (15) · `Storage__PublicUrlPrefix` | — | Kod varsayılanları parantez içinde |
 
 ### Frontend
@@ -99,8 +101,16 @@ Mevcut migration'lar: `20260904122703_InitialCreate`, `20260904131408_AddAuthent
 
 1. **`ASPNETCORE_ENVIRONMENT` yanlışlıkla `Development` kalırsa üç koruma birden düşer:** depoda açık duran geliştirme imzalama anahtarı devreye girer (herkes geçerli jeton üretir), hız sınırı 5/saat yerine 200/saat olur, OpenAPI şeması anonim yayınlanır.
 
-2. **Ters vekil arkasında hız sınırı ve KVKK IP kaydı bozulur.** `login` (10/dk) ve `public-form` (5/saat) politikaları `RemoteIpAddress` ile bölümlenir ve projede `UseForwardedHeaders` **yapılandırması yoktur**. Vekil arkasında tüm dünya vekilin IP'siyle tek kovayı paylaşır — teklif formu kısa sürede herkese kapanır — ve teklif kayıtlarına damgalanan IP her satırda aynı olur, rıza kaydının delil değeri kalmaz.
-   Çözüm `Program.cs`'te `UseForwardedHeaders`, **ama `KnownProxies`/`KnownNetworks` mutlaka doldurulmalı**: boş bırakılırsa istemci `X-Forwarded-For` başlığını uydurup hız sınırını tamamen atlar. Doğru değer dağıtım topolojinize bağlı olduğu için bilinçli olarak yazılmadı.
+2. **Ters vekil arkasındaysanız `ForwardedHeaders:TrustedProxies` DOLDURULMALIDIR.** Hız sınırları ve KVKK rıza kaydındaki IP damgası `RemoteIpAddress`e dayanır; vekil arkasında bu vekilin adresidir.
+   `UseForwardedHeaders` **kuruldu**, ama bilinçli olarak **koşulludur**: liste boşsa ara katman hiç eklenmez ve açılışta uyarı yazılır.
+   ⚠ Sebebi ölçülmüş bir davranıştır (.NET 10.0.5): `KnownProxies` ve `KnownIPNetworks` **ikisi de boşken çerçeve güven denetimini hiç yapmaz** — boş listeyle eklenen ara katman "etkisiz" değil **tam açıktır**; istemci kendi `X-Forwarded-For`'unu uydurup hız sınırını atlar.
+   Üretimde vekilin adresini yazın (dizidir, indeksli):
+   ```
+   ForwardedHeaders__TrustedProxies__0=172.18.0.2     # nginx ayrı konteyner
+   ForwardedHeaders__TrustedProxies__0=127.0.0.0/8    # nginx aynı host…
+   ForwardedHeaders__TrustedProxies__1=::1            # …::1 AYRI yazılmalı
+   ```
+   `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` **tanımlamayın** — güven listelerini temizler; uygulama bu değişkeni görürse açılışta hata verip durur.
 
 3. **`SystemSettings.RfqRateLimitPerHour` veritabanında duruyor ama okunmuyor.** Hız sınırı DI kurulurken, veritabanına erişilmeden yapılandırılıyor. Panelden değiştirmek gerçek limiti değiştirmez; `RateLimit__PublicFormPerHour` kullanın.
 
@@ -126,7 +136,7 @@ Mevcut migration'lar: `20260904122703_InitialCreate`, `20260904131408_AddAuthent
 - [ ] Seed logunda "ŞİFRESİZ oluşturuldu" uyarısı **yok**
 - [ ] Seed sonrası admin şifresi değiştirildi
 - [ ] `GET /health` 200 dönüyor
-- [ ] Ters vekil varsa: `x-forwarded-proto` iletiliyor, `UseForwardedHeaders` kararı verildi (tuzak 2)
+- [ ] Ters vekil varsa: `x-forwarded-proto` iletiliyor ve `ForwardedHeaders__TrustedProxies__0` tanımlı (tuzak 2). Açılış logunda **"Ters vekil güveni AÇIK"** görünmeli; **"BOŞ"** uyarısı görünüyorsa liste tutmamıştır
 - [ ] Panele giriş yapılıp bir ürün açılıyor; public sitede `/quote` gönderimi bir kez sınandı
 
 ---
@@ -141,3 +151,5 @@ Mevcut migration'lar: `20260904122703_InitialCreate`, `20260904131408_AddAuthent
 | Yayın çıktısında `appsettings.Development.json` | **Yok** — `.csproj`'ta `CopyToPublishDirectory="Never"` ile dışlandı (önce çıktıya kopyalanıyordu; içinde geliştirme imzalama anahtarı ve seed şifresi vardı) |
 | Ölçümleme: değişken tanımsızken | Hiçbir script basılmıyor |
 | Ölçümleme: `/admin` altında | Basılmıyor (yalnızca public rotalar) |
+| Vekil güveni: liste **boşken** sahte `X-Forwarded-For` | Yok sayıldı (kayda `::1` yazıldı) |
+| Vekil güveni: liste **doluyken** `X-Forwarded-For` | İşlendi (kayda `203.0.113.9` yazıldı) |

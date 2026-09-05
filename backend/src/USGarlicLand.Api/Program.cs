@@ -1,8 +1,10 @@
+using System.Net;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -17,6 +19,104 @@ using USGarlicLand.Infrastructure.Data.Seeding;
 using USGarlicLand.Infrastructure.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ─────────────────────── Ters vekil (reverse proxy) başlıkları ───────────────────────
+/*
+ * Hız sınırı bölümleme anahtarı ve KVKK rıza kanıtı (QuoteRequest.IpAddress)
+ * Connection.RemoteIpAddress'e dayanır. nginx/Vercel arkasında bu VEKİLİN
+ * adresidir: tüm dünya tek hız sınırı kovasını paylaşır ve her rıza kaydına
+ * aynı IP yazılır.
+ *
+ * ⚠ ÖLÇÜLDÜ (.NET 10.0.5): KnownProxies VE KnownIPNetworks'ün İKİSİ DE boşken
+ * çerçeve güven denetimini HİÇ YAPMAZ. Yani boş listeyle eklenen ara katman
+ * "etkisiz" değil, TAM AÇIKTIR — istemci kendi X-Forwarded-For'unu uydurup
+ * hız sınırını atlar. Bu yüzden liste boşsa ara katman HİÇ EKLENMEZ.
+ */
+
+// Çerçevenin "her şeye güven" kısayolunu reddet: bu değişken true iken .NET
+// ara katmanı kendisi ekler ve İKİ GÜVEN LİSTESİNİ DE temizler.
+foreach (var anahtar in new[] { "FORWARDEDHEADERS_ENABLED", "ForwardedHeaders_Enabled" })
+{
+    if (string.Equals(builder.Configuration[anahtar], "true", StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException(
+            "ASPNETCORE_FORWARDEDHEADERS_ENABLED=true tanımlı. Bu kısayol X-Forwarded-* işlemeyi "
+            + "açar ama KnownProxies/KnownIPNetworks listelerini TEMİZLER; boş listede güven "
+            + "denetimi hiç yapılmaz ve her istemci kendi IP'sini uydurabilir. Değişkeni kaldırın; "
+            + "güvenilir vekiller ForwardedHeaders:TrustedProxies ile verilir.");
+    }
+}
+
+/*
+ * Güvenilir vekil listesi. Tek adres ("10.0.0.5", "::1") veya CIDR bloğu
+ * ("10.0.0.0/8") kabul eder.
+ *
+ * DİZİDİR — Cors:AllowedOrigins ile aynı tuzak: ortam değişkeniyle verilirken
+ * indeks yazılmalıdır (ForwardedHeaders__TrustedProxies__0).
+ */
+var trustedProxyEntries = builder.Configuration
+    .GetSection("ForwardedHeaders:TrustedProxies").Get<string[]>() ?? [];
+
+// Sağdan kaç X-Forwarded-For girdisi tüketilecek. Tek nginx için 1 doğrudur:
+// gerçek istemci en sağa eklenir, istemcinin uydurduğu sol taraf yok sayılır.
+var forwardLimit = builder.Configuration.GetValue<int?>("ForwardedHeaders:ForwardLimit") ?? 1;
+
+var knownProxies = new List<IPAddress>();
+var knownNetworks = new List<System.Net.IPNetwork>();
+
+foreach (var raw in trustedProxyEntries)
+{
+    var entry = raw?.Trim();
+    if (string.IsNullOrEmpty(entry)) continue;
+
+    if (entry.Contains('/'))
+    {
+        if (!System.Net.IPNetwork.TryParse(entry, out var network))
+        {
+            throw new InvalidOperationException(
+                $"ForwardedHeaders:TrustedProxies içindeki '{entry}' geçerli bir CIDR bloğu değil. "
+                + "Beklenen biçim: 10.0.0.0/8");
+        }
+        knownNetworks.Add(network);
+    }
+    else
+    {
+        if (!IPAddress.TryParse(entry, out var address))
+        {
+            throw new InvalidOperationException(
+                $"ForwardedHeaders:TrustedProxies içindeki '{entry}' geçerli bir IP adresi değil. "
+                + "Tek adres için 10.0.0.5, blok için 10.0.0.0/8 yazın.");
+        }
+        knownProxies.Add(address);
+    }
+}
+
+var trustProxyHeaders = knownProxies.Count > 0 || knownNetworks.Count > 0;
+
+if (trustProxyHeaders)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        // XForwardedHost BİLİNÇLİ olarak açılmıyor: açılacaksa AllowedHosts da
+        // doldurulmalıdır, yoksa host sahteciliğine kapı açılır.
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardedForHeaderName = ForwardedHeadersDefaults.XForwardedForHeaderName;
+        options.ForwardLimit = forwardLimit;
+
+        // true YAPMAYIN: nginx X-Forwarded-For'u zincirlerken X-Forwarded-Proto'yu
+        // tek değer yazar; asimetride ara katman HİÇBİR ŞEY uygulamaz (ölçüldü).
+        options.RequireHeaderSymmetry = false;
+
+        // Varsayılan güven (KnownProxies=[::1], KnownIPNetworks=[127.0.0.0/8])
+        // temizlenir; güvenilecek adresler tek kaynaktan gelir.
+        // ⚠ ::1 ile 127.0.0.0/8 AYRI şeylerdir: nginx aynı makinedeyse İKİSİ de yazılmalı.
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+
+        foreach (var proxy in knownProxies) options.KnownProxies.Add(proxy);
+        foreach (var network in knownNetworks) options.KnownIPNetworks.Add(network);
+    });
+}
 
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
@@ -187,6 +287,27 @@ if (args.Contains("--seed"))
     var seeder = scope.ServiceProvider.GetRequiredService<DbSeeder>();
     await seeder.SeedAsync(app.Configuration["Seed:AdminPassword"]);
     return;
+}
+
+// ─────────────── Ters vekil: boru hattının İLK adımı ───────────────
+// Buradan sonra çalışan HER ŞEY (hız sınırı, HTTPS yönlendirme, kimlik
+// doğrulama, denetleyiciler) düzeltilmiş IP ve şemayı görür.
+if (trustProxyHeaders)
+{
+    app.UseForwardedHeaders();
+
+    // Etkin güveni açılışta yaz: konteynerde vekil loopback'ten DEĞİL köprü
+    // ağından bağlanır; liste tutmazsa başlıklar SESSİZCE yok sayılır.
+    app.Logger.LogInformation(
+        "Ters vekil güveni AÇIK. Adresler: [{Proxies}] Ağlar: [{Networks}] ForwardLimit={Limit}",
+        string.Join(", ", knownProxies), string.Join(", ", knownNetworks), forwardLimit);
+}
+else
+{
+    app.Logger.LogWarning(
+        "ForwardedHeaders:TrustedProxies BOŞ — X-Forwarded-For işlenmiyor. Hız sınırı ve KVKK "
+        + "IP damgası TCP bağlantısının kaynak adresini kullanacak. Ters vekil arkasındaysanız "
+        + "ForwardedHeaders__TrustedProxies__0 tanımlayın (dizidir, indeksli yazılır).");
 }
 
 if (app.Environment.IsDevelopment())
