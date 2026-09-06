@@ -81,9 +81,36 @@ interface Filters {
   search: string;
   status: QuoteRequestStatus | "";
   countryId: number | null;
+  /**
+   * Tarih aralığı — "yyyy-aa-gg" ya da boş.
+   *
+   * Backend CreatedFrom/CreatedTo alanlarını zaten kabul ediyordu ama ekranda
+   * karşılığı yoktu: "geçen ayın talepleri" sorusunun cevabı yalnızca sayfa
+   * sayfa gezerek bulunabiliyordu. Sınır DAHİLDİR; CreatedTo verilen günün
+   * sonuna kadar sayar (QuoteRequestListQuery).
+   */
+  createdFrom: string;
+  createdTo: string;
   /** "Alan:yön" ya da boş (backend varsayılanı). */
   sort: string;
   page: number;
+}
+
+/**
+ * `<input type="date">` her zaman "yyyy-aa-gg" üretir, ama adres çubuğuna elle
+ * bir şey yazılabilir. Biçimi tutmayan değer sessizce DÜŞER: geçersiz bir tarih
+ * backend'e gidip 400 döndürmesin, ekran filtresiz açılsın.
+ *
+ * Takvimsel geçerlilik de kontrol edilir — "2026-02-31" desene uyar ama böyle
+ * bir gün yoktur ve Date onu 3 Mart'a kaydırırdı.
+ */
+function readDate(raw: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return "";
+
+  const parsed = new Date(`${raw}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return "";
+
+  return parsed.toISOString().slice(0, 10) === raw ? raw : "";
 }
 
 /** Aynı anahtar iki kez gelirse ilki kazanır; dizi hâli sessizce çökmemeli. */
@@ -100,10 +127,21 @@ function readFilters(
   const pageRaw = Number.parseInt(firstValue(params.page), 10);
   const sortRaw = firstValue(params.sort);
 
+  /*
+   * Ters aralık ("başlangıç > bitiş") HATA DEĞİL, boş sonuçtur — ama kullanıcı
+   * çoğunlukla iki kutuyu karıştırmıştır. Değerleri yer değiştirmek yerine
+   * OLDUĞU GİBİ bırakıyoruz: sessizce düzeltilen bir filtre, ekranın neden o
+   * sonucu gösterdiğini anlaşılmaz kılar. Ekranda uyarı satırı gösterilir.
+   */
+  const createdFrom = readDate(firstValue(params.from));
+  const createdTo = readDate(firstValue(params.to));
+
   return {
     // 200 karakter backend'in Search alanı için fazlasıyla yeterli; adres
     // çubuğundan gelen uzun çöp dizeyi sorguya taşımanın anlamı yok.
     search: firstValue(params.q).trim().slice(0, 200),
+    createdFrom,
+    createdTo,
     // Tanınmayan durum sessizce düşer: uydurma bir enum backend'e gitmez.
     status: (STATUS_ORDER as string[]).includes(statusRaw)
       ? (statusRaw as QuoteRequestStatus)
@@ -124,6 +162,8 @@ function screenHref(filters: Filters, page: number): string {
   if (filters.countryId !== null) {
     query.set("country", String(filters.countryId));
   }
+  if (filters.createdFrom) query.set("from", filters.createdFrom);
+  if (filters.createdTo) query.set("to", filters.createdTo);
   if (filters.sort) query.set("sort", filters.sort);
   if (page > 1) query.set("page", String(page));
 
@@ -143,6 +183,10 @@ function backendQuery(filters: Filters): string {
   if (filters.countryId !== null) {
     query.set("CountryId", String(filters.countryId));
   }
+  // Sadece GÜN gönderilir, saat yok: backend CreatedTo'yu günün sonuna kadar
+  // sayıyor. Buradan "T00:00:00" eklemek son günü tamamen dışarıda bırakırdı.
+  if (filters.createdFrom) query.set("CreatedFrom", filters.createdFrom);
+  if (filters.createdTo) query.set("CreatedTo", filters.createdTo);
 
   if (filters.sort) {
     const [field, direction] = filters.sort.split(":");
@@ -211,8 +255,18 @@ export default async function QuoteRequestsPage({
     countries.some((country) => country.id === filters.countryId);
 
   const hasRowFilters =
-    filters.search !== "" || filters.status !== "" || filters.countryId !== null;
+    filters.search !== "" ||
+    filters.status !== "" ||
+    filters.countryId !== null ||
+    filters.createdFrom !== "" ||
+    filters.createdTo !== "";
   const hasAnyParam = hasRowFilters || filters.sort !== "" || filters.page > 1;
+
+  // Ters aralık: sonuç boş gelir ve sebebi ekranda söylenir.
+  const invertedRange =
+    filters.createdFrom !== "" &&
+    filters.createdTo !== "" &&
+    filters.createdFrom > filters.createdTo;
 
   /*
    * Aralık metni İSTEDİĞİMİZ değil, SUNUCUNUN döndürdüğü sayfa ve sayfa
@@ -349,6 +403,35 @@ export default async function QuoteRequestsPage({
               </select>
             </Field>
 
+            {/*
+              Tarih aralığı iki ayrı alan. Tek bir "son 30 gün" açılır listesi
+              yerine gerçek aralık: operatörün sorusu çoğunlukla "geçen ay" ya
+              da "fuardan bu yana" gibi sabit bir pencere, göreli bir süre değil.
+              max/min birbirine bağlanır — tarayıcı ters aralığı seçtirmez, ama
+              adresten gelen değer yine de sunucuda kontrol edilir.
+            */}
+            <Field label="Başlangıç" htmlFor="rfq-from" className="w-[160px]">
+              <input
+                id="rfq-from"
+                name="from"
+                type="date"
+                defaultValue={filters.createdFrom}
+                max={filters.createdTo || undefined}
+                className={FILTER_CONTROL}
+              />
+            </Field>
+
+            <Field label="Bitiş" htmlFor="rfq-to" className="w-[160px]">
+              <input
+                id="rfq-to"
+                name="to"
+                type="date"
+                defaultValue={filters.createdTo}
+                min={filters.createdFrom || undefined}
+                className={FILTER_CONTROL}
+              />
+            </Field>
+
             <Field label="Sıralama" htmlFor="rfq-sort" className="w-[240px]">
               <select
                 id="rfq-sort"
@@ -385,6 +468,16 @@ export default async function QuoteRequestsPage({
               )}
             </div>
           </form>
+
+          {invertedRange && (
+            <p
+              role="status"
+              className="border-b border-border-light bg-status-warning-bg px-6 py-2.5 text-[12px] text-status-warning-fg"
+            >
+              Başlangıç tarihi bitiş tarihinden sonra: bu aralık hiçbir kaydı
+              kapsamaz. İki alanı yer değiştirmeyi deneyin.
+            </p>
+          )}
 
           {/*
             Boşluk hâlleri birbirine KARIŞTIRILMAZ:

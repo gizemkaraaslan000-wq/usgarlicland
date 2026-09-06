@@ -41,6 +41,14 @@ interface Props {
    * kaydettikten sonra söylüyoruz — uyarı değil, olan bitenin raporu.
    */
   targetIsSourceLanguage: boolean;
+
+  /**
+   * Toplu seçim. Metni BOŞ olan dize seçilemez: onay ucu onu atlar ve
+   * seçilebilir görünmesi "12 seçtim, 9 oldu" sürprizini üretirdi.
+   */
+  selectable?: boolean;
+  selected?: boolean;
+  onToggleSelected?: () => void;
 }
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -51,6 +59,9 @@ export function StringCard({
   targetNativeName,
   sourceIsRtl,
   targetIsSourceLanguage,
+  selectable = false,
+  selected = false,
+  onToggleSelected,
 }: Props) {
   const [value, setValue] = useState(row.targetValue ?? "");
   const [status, setStatus] = useState<TranslationStatus>(row.targetStatus);
@@ -141,10 +152,34 @@ export function StringCard({
   }
 
   return (
-    <article className="rounded border border-border-light bg-card">
+    <article
+      className={[
+        "rounded border bg-card transition-colors",
+        // Seçili kart kenarlıktan belli olur; zemin rengi DEĞİŞMEZ — kartın
+        // içindeki kaynak/hedef kontrastı bu ekranın asıl okuma aracı.
+        selected ? "border-sage-deep" : "border-border-light",
+      ].join(" ")}
+    >
       {/* ── Kart başlığı ── */}
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border-light px-5 py-4">
-        <div className="min-w-0">
+        <div className="flex min-w-0 gap-3">
+          {onToggleSelected && (
+            <input
+              type="checkbox"
+              checked={selected}
+              disabled={!selectable}
+              onChange={onToggleSelected}
+              title={
+                selectable
+                  ? "Toplu işlem için seç"
+                  : "Metni boş olan dize onaylanamaz"
+              }
+              aria-label={`${row.keyName} dizesini seç`}
+              className="mt-0.5 size-4 shrink-0 rounded-[3px] border-border-light accent-[#5B6749] disabled:opacity-40"
+            />
+          )}
+
+          <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <code className="rounded-badge bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-main">
               {row.keyName}
@@ -157,6 +192,7 @@ export function StringCard({
           <p className="mt-1.5 max-w-[70ch] text-[12px] text-text-muted">
             {row.contextNote ?? "Bağlam notu girilmemiş"}
           </p>
+          </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">

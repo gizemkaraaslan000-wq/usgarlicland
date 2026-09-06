@@ -8,9 +8,11 @@ import type {
 import { Topbar } from "@/components/admin/Topbar";
 import { StatusPill } from "@/components/admin/StatusPill";
 import {
-  DefinitionRow,
-  SectionCard,
-} from "@/components/admin/products/FormField";
+  TabbedPanel,
+  resolveSection,
+  type TabSection,
+} from "@/components/admin/SectionTabs";
+import { DefinitionRow } from "@/components/admin/products/FormField";
 import {
   BooleanBadge,
   EmptyText,
@@ -50,24 +52,68 @@ export const metadata: Metadata = {
  *  • SAĞ — OPERATÖRÜN İŞİ. Durum, tahmini değer ve iç not. Tek yazılabilir
  *    bölüm burasıdır ve kendi istemci bileşenindedir.
  *
+ * SOL YARI SEKMELİDİR (`?bolum=`). Altı bölüm alt alta dizildiğinde ekran üç
+ * ekran boyu uzuyor ve operatör "özel istekler"i görmek için firma bilgilerini
+ * her seferinde geçmek zorunda kalıyordu. SAĞ yarı sekmeye GİRMEZ: durum kartı
+ * hangi bölüme bakılırsa bakılsın erişilebilir kalmalı — ekranın tek eylemi o.
+ *
  * Veri her istekte tazedir (apiGet cache: no-store) ve kaydetmeden sonra
  * router.refresh() bu sunucu bileşenini yeniden çalıştırır.
  */
 
+/** Sekme sırası okuma sırasıdır: kim → ne istiyor → hangi ürünler → notlar → kayıt. */
+const RFQ_SECTION_META = [
+  {
+    id: "firma",
+    label: "Firma",
+    description: "Talebi gönderen tüzel kişi ve iletişim bilgileri.",
+  },
+  {
+    id: "talep",
+    label: "Talep",
+    description: "Hacim, sıklık ve teslim koşulları.",
+  },
+  {
+    id: "urunler",
+    label: "Ürünler",
+    description: "Alıcının seçtiği ürün satırları.",
+  },
+  {
+    id: "ozel-istekler",
+    label: "Özel istekler",
+    description: "Serbest metin ve alıcının işaretlediği talepler.",
+  },
+  {
+    id: "kvkk",
+    label: "KVKK",
+    description: "Kişisel verilerin işlenmesine verilen onayın kaydı.",
+  },
+  {
+    id: "zaman-cizelgesi",
+    label: "Zaman çizelgesi",
+    description: "Durum geçişleri: nereden nereye, kim, ne zaman.",
+  },
+] as const;
+
 export default async function QuoteRequestDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
   const quoteRequestId = Number(id);
 
   if (!Number.isInteger(quoteRequestId) || quoteRequestId <= 0) notFound();
 
-  const [detailResult, meResult] = await Promise.all([
+  const [detailResult, meResult, params_] = await Promise.all([
     apiGet<QuoteRequestDetail>(`/api/quoterequests/${quoteRequestId}`),
     apiGet<AuthenticatedUser>("/api/auth/me"),
+    searchParams,
   ]);
+
+  const activeSection = resolveSection(params_.bolum, RFQ_SECTION_META);
 
   const userInitials = meResult.ok ? meResult.data.initials : "?";
 
@@ -128,6 +174,29 @@ export default async function QuoteRequestDetailPage({
       : rfq.dischargePortText
         ? "Alıcının serbest metni — referans tabloda eşleşmedi"
         : undefined;
+
+  /*
+   * Sekme rozetleri: adet TAŞIYAN bölümlerde sayı sekmenin üstünde durur.
+   * Böylece operatör "ürünler" sekmesine tıklamadan kaç satır olduğunu görür —
+   * kapalı bir sekmenin içeriği hakkında verilebilecek en ucuz bilgi.
+   */
+  const sections: TabSection[] = RFQ_SECTION_META.map((meta) => ({
+    id: meta.id,
+    label: meta.label,
+    badge:
+      meta.id === "urunler"
+        ? rfq.items.length
+        : meta.id === "zaman-cizelgesi"
+          ? rfq.statusHistory.length
+          : undefined,
+  }));
+
+  const activeMeta =
+    RFQ_SECTION_META.find((meta) => meta.id === activeSection) ??
+    RFQ_SECTION_META[0];
+
+  const sectionHref = (sectionId: string) =>
+    `/admin/quote-requests/${quoteRequestId}?bolum=${sectionId}`;
 
   return (
     <>
@@ -217,14 +286,17 @@ export default async function QuoteRequestDetailPage({
         </p>
 
         <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-          {/* ── SOL: müşteri beyanı ── */}
-          <div className="min-w-0 space-y-6">
-            {/* 01 ── FİRMA ── */}
-            <SectionCard
-              id="firma"
-              title="01 · Firma"
-              description="Talebi gönderen tüzel kişi ve iletişim bilgileri."
+          {/* ── SOL: müşteri beyanı, sekmeli ── */}
+          <div className="min-w-0">
+            <TabbedPanel
+              sections={sections}
+              activeId={activeSection}
+              buildHref={sectionHref}
+              label="Talep bölümleri"
+              description={activeMeta.description}
             >
+            {/* ── FİRMA ── */}
+            {activeSection === "firma" && (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <ReadOnlyField label="Ticari unvan">
                   {rfq.companyLegalName}
@@ -294,14 +366,10 @@ export default async function QuoteRequestDetailPage({
                   )}
                 </ReadOnlyField>
               </div>
-            </SectionCard>
+            )}
 
-            {/* 02 ── TALEP ── */}
-            <SectionCard
-              id="talep"
-              title="02 · Talep"
-              description="Hacim, sıklık ve teslim koşulları."
-            >
+            {/* ── TALEP ── */}
+            {activeSection === "talep" && (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <ReadOnlyField label="Hacim">
                   {`${formatNumber(rfq.volumeAmount)} ${volumeUnitLong(rfq.volumeUnit)}`}
@@ -330,28 +398,13 @@ export default async function QuoteRequestDetailPage({
                   {port ?? <EmptyText hint="Boşaltma limanı girilmemiş" />}
                 </ReadOnlyField>
               </div>
-            </SectionCard>
+            )}
 
-            {/* 03 ── TALEP EDİLEN ÜRÜNLER ── */}
-            <SectionCard
-              id="urunler"
-              title="03 · Talep edilen ürünler"
-              description="Alıcının seçtiği ürün satırları."
-              aside={
-                <span className="inline-flex h-[22px] items-center gap-1.5 rounded-badge bg-surface-subtle px-2 text-[11px] font-semibold text-text-muted">
-                  {formatNumber(rfq.items.length)} satır
-                </span>
-              }
-            >
-              <RequestedItems items={rfq.items} />
-            </SectionCard>
+            {/* ── TALEP EDİLEN ÜRÜNLER ── */}
+            {activeSection === "urunler" && <RequestedItems items={rfq.items} />}
 
-            {/* 04 ── ÖZEL İSTEKLER ── */}
-            <SectionCard
-              id="ozel-istekler"
-              title="04 · Özel istekler"
-              description="Serbest metin ve alıcının işaretlediği talepler."
-            >
+            {/* ── ÖZEL İSTEKLER ── */}
+            {activeSection === "ozel-istekler" && (
               <div className="space-y-5">
                 <div>
                   <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-text-muted">
@@ -393,33 +446,21 @@ export default async function QuoteRequestDetailPage({
                   </ReadOnlyField>
                 </div>
               </div>
-            </SectionCard>
+            )}
 
             {/* ── KVKK ── */}
-            <SectionCard
-              id="kvkk"
-              title="KVKK açık rıza"
-              description="Kişisel verilerin işlenmesine verilen onayın kaydı."
-            >
+            {activeSection === "kvkk" && (
               <ConsentBlock
                 consentGiven={rfq.consentGiven}
                 consentAt={rfq.consentAt}
               />
-            </SectionCard>
+            )}
 
             {/* ── ZAMAN ÇİZELGESİ ── */}
-            <SectionCard
-              id="zaman-cizelgesi"
-              title="Zaman çizelgesi"
-              description="Durum geçişleri: nereden nereye, kim, ne zaman."
-              aside={
-                <span className="inline-flex h-[22px] items-center gap-1.5 rounded-badge bg-surface-subtle px-2 text-[11px] font-semibold text-text-muted">
-                  {formatNumber(rfq.statusHistory.length)} geçiş
-                </span>
-              }
-            >
+            {activeSection === "zaman-cizelgesi" && (
               <StatusTimeline entries={rfq.statusHistory} />
-            </SectionCard>
+            )}
+            </TabbedPanel>
           </div>
 
           {/* ── SAĞ: operatörün işi ── */}

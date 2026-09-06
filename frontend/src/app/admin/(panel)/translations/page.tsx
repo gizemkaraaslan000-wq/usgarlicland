@@ -16,11 +16,10 @@ import {
   TranslationFilters,
   type TranslationFilterState,
 } from "@/components/admin/translations/TranslationFilters";
-import { StringCard } from "@/components/admin/translations/StringCard";
+import { TranslationList } from "@/components/admin/translations/TranslationList";
 import {
   TRANSLATION_MODULE_ORDER,
   TRANSLATION_STATUS_ORDER,
-  languageLabelTr,
 } from "@/components/admin/translations/TranslationStatusPill";
 
 export const metadata: Metadata = {
@@ -110,14 +109,32 @@ export default async function TranslationsPage({
     onlyNeedsWork,
   };
 
-  const nativeName = (code: string) =>
-    languages.find((language) => language.code === code)?.nativeName ??
-    languageLabelTr(code, code.toUpperCase());
-
   // Hedef, sistemin kaynak dili mi: kaydettikten sonra "diğer diller güncel
   // değil oldu" bilgisini yalnızca bu durumda göstermek anlamlı.
   const targetIsSourceLanguage =
     coverage !== null && coverage.sourceLanguageCode === targetLanguage;
+
+  /*
+   * Hızlı görünümler: dört filtre kutusunu tek tek çevirmek yerine, çevirmenin
+   * gerçekte kullandığı üç görünüm doğrudan verilir. Kutular yerine
+   * geçmezler — altlarında duruyorlar — ama ekranın ilk gününde yapılacak iş
+   * neredeyse her zaman bu üçünden biri.
+   */
+  const activePreset = onlyNeedsWork
+    ? "eksik"
+    : statusFilter === "NeedsReview"
+      ? "onay"
+      : statusFilter === null && !search && moduleFilter === null
+        ? "tumu"
+        : null;
+
+  const presetBase = `/admin/translations?targetLanguage=${targetLanguage}&sourceLanguage=${sourceLanguage}`;
+
+  const presets = [
+    { id: "onay", label: "Onay bekleyenler", href: `${presetBase}&status=NeedsReview` },
+    { id: "eksik", label: "Eksik ve taslaklar", href: `${presetBase}&onlyNeedsWork=1` },
+    { id: "tumu", label: "Tümü", href: presetBase },
+  ];
 
   const userInitials = meResult.ok ? meResult.data.initials : "?";
   const resetHref = `/admin/translations?targetLanguage=${targetLanguage}&sourceLanguage=${sourceLanguage}`;
@@ -136,7 +153,27 @@ export default async function TranslationsPage({
       <main className="mx-auto max-w-[1440px] p-6">
         <CoverageCard coverage={coverage} error={coverageResult.ok ? undefined : coverageResult.error} />
 
-        <div className="mt-6">
+        {/* ── Hızlı görünümler ── */}
+        <nav aria-label="Hızlı görünümler" className="mt-6 flex flex-wrap gap-2">
+          {presets.map((preset) => (
+            <Link
+              key={preset.id}
+              href={preset.href}
+              aria-current={activePreset === preset.id ? "page" : undefined}
+              className={[
+                "inline-flex h-9 items-center rounded border px-3 text-[13px] font-medium transition-colors",
+                "focus-visible:outline-2 focus-visible:outline-sage-deep focus-visible:outline-offset-2",
+                activePreset === preset.id
+                  ? "border-sage-deep bg-sage-deep text-card"
+                  : "border-border-light bg-card text-text-main hover:bg-surface-subtle",
+              ].join(" ")}
+            >
+              {preset.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="mt-3">
           {languages.length > 0 ? (
             <TranslationFilters
               languages={languages}
@@ -165,21 +202,12 @@ export default async function TranslationsPage({
             <EmptyState resetHref={resetHref} />
           ) : (
             <>
-              <div className="space-y-3">
-                {rows.map((row) => (
-                  <StringCard
-                    key={row.translationKeyId}
-                    row={row}
-                    sourceNativeName={nativeName(row.sourceLanguageCode)}
-                    sourceIsRtl={
-                      languages.find((l) => l.code === row.sourceLanguageCode)
-                        ?.isRtl ?? false
-                    }
-                    targetNativeName={nativeName(row.targetLanguageCode)}
-                    targetIsSourceLanguage={targetIsSourceLanguage}
-                  />
-                ))}
-              </div>
+              <TranslationList
+                rows={rows}
+                languages={languages}
+                targetLanguage={targetLanguage}
+                targetIsSourceLanguage={targetIsSourceLanguage}
+              />
 
               <Pager
                 page={listResult.data.page}

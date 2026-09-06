@@ -128,11 +128,35 @@ async function forward(request: NextRequest, pathSegments: string[]) {
       cache: "no-store",
     });
 
-    const responseBody = await response.arrayBuffer();
+    /*
+     * GÖVDESİ OLMAYAN DURUM KODLARI.
+     *
+     * Fetch standardı bu kodlarla gövde taşınmasını yasaklar; sıfır uzunlukta
+     * bir ArrayBuffer bile "gövde" sayılır ve Response kurucusu atar:
+     *   "Response constructor: Invalid response status code 204"
+     *
+     * Hata catch bloğuna düşüyor ve istemciye 503 "API'ye ulaşılamadı" olarak
+     * dönüyordu — yani BAŞARILI bir silme, ulaşılamayan sunucu gibi görünüyordu
+     * (medya silme ve alt metin yazma uçlarının ikisi de 204 döner; ölçüldü).
+     *
+     * 304 de listede: ETag ile koşullu istek yapan çeviri paketi ucu bunu
+     * döndürebilir.
+     */
+    const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304]);
+    const isNullBody = NULL_BODY_STATUSES.has(response.status);
 
-    const responseHeaders = new Headers({
-      "Content-Type": response.headers.get("content-type") ?? "application/json",
-    });
+    const responseBody = isNullBody ? null : await response.arrayBuffer();
+
+    const responseHeaders = new Headers();
+
+    // Gövde yoksa Content-Type da yazılmaz: boş bir yanıtı "application/json"
+    // diye etiketlemek, istemciyi olmayan bir gövdeyi ayrıştırmaya davet eder.
+    if (!isNullBody) {
+      responseHeaders.set(
+        "Content-Type",
+        response.headers.get("content-type") ?? "application/json",
+      );
+    }
 
     /*
      * Backend'in anlam taşıyan başlıkları istemciye TAŞINIR.

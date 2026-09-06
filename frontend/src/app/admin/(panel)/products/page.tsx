@@ -103,11 +103,33 @@ function Td({
   );
 }
 
-export default async function ProductsPage() {
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  /*
+   * Arama terimi ÜST ÇUBUKTAN gelir (`?q=`). Bu ekranda kendi filtre çubuğu
+   * yok: katalog yedi ürünlük ve tek sayfaya sığıyor, dolayısıyla ayrı bir
+   * filtre satırı ekranı doldurmaktan başka iş yapmazdı. Arama yine de
+   * bağlıdır — üst çubuk her ekranda duruyor ve burada işlevsiz kalmamalı.
+   *
+   * Backend Search alanı SKU ve slug içinde arar; görünen ad çeviri tablosunda
+   * olduğu için aramaya dahil DEĞİLDİR (ProductListQuery). Ekranda bu yazılı.
+   */
+  const rawSearch = (await searchParams).q;
+  const search = (Array.isArray(rawSearch) ? rawSearch[0] : rawSearch ?? "")
+    .trim()
+    .slice(0, 200);
+
+  const query = new URLSearchParams({
+    Page: "1",
+    PageSize: String(PAGE_SIZE),
+  });
+  if (search) query.set("Search", search);
+
   const [productsResult, meResult] = await Promise.all([
-    apiGet<PagedResult<ProductListItem>>(
-      `/api/products?Page=1&PageSize=${PAGE_SIZE}`,
-    ),
+    apiGet<PagedResult<ProductListItem>>(`/api/products?${query.toString()}`),
     apiGet<AuthenticatedUser>("/api/auth/me"),
   ]);
 
@@ -136,9 +158,11 @@ export default async function ProductsPage() {
                 Ürün Kataloğu
               </h2>
               <p className="mt-0.5 text-[12px] text-text-muted">
-                {productsResult.ok
-                  ? `${numberFormat.format(totalCount)} kayıt · sıralama ölçütü ürün sırası`
-                  : "Liste yüklenemedi"}
+                {!productsResult.ok
+                  ? "Liste yüklenemedi"
+                  : search
+                    ? `"${search}" için ${numberFormat.format(totalCount)} kayıt · SKU ve slug içinde arandı`
+                    : `${numberFormat.format(totalCount)} kayıt · sıralama ölçütü ürün sırası`}
               </p>
             </div>
 
@@ -156,7 +180,7 @@ export default async function ProductsPage() {
           {!productsResult.ok ? (
             <LoadFailure message={productsResult.error} />
           ) : items.length === 0 ? (
-            <ProductEmptyState />
+            <ProductEmptyState search={search} />
           ) : (
             <div className="scroll-x">
               <table className="w-full min-w-[1080px] border-collapse text-left">
@@ -303,7 +327,11 @@ function LoadFailure({ message }: { message: string }) {
 }
 
 /** Boş durum: illüstrasyon yok, ince çizgili bir işaret ve tek cümle. */
-function ProductEmptyState() {
+/**
+ * Boş durum. "Hiç ürün yok" ile "arama eşleşmedi" AYRI hâllerdir: birinde
+ * yapılacak iş ürün eklemek, diğerinde terimi değiştirmek.
+ */
+function ProductEmptyState({ search }: { search: string }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
       <svg
@@ -318,12 +346,33 @@ function ProductEmptyState() {
         <path d="M9 22h30M18 14v-4h12v4" />
       </svg>
 
-      <p className="mt-4 text-[15px] font-medium text-text-main">
-        Henüz ürün kaydı yok
-      </p>
-      <p className="mt-1 max-w-md text-[13px] text-text-muted">
-        Katalogdaki SKU&apos;lar eklendiğinde burada listelenecek.
-      </p>
+      {search ? (
+        <>
+          <p className="mt-4 text-[15px] font-medium text-text-main">
+            &ldquo;{search}&rdquo; ile eşleşen ürün yok
+          </p>
+          <p className="mt-1 max-w-md text-[13px] leading-6 text-text-muted">
+            Arama SKU ve slug içinde yapılır; ürünün görünen adı çeviri
+            tablosunda tutulduğu için aramaya dahil değildir.
+          </p>
+
+          <Link
+            href="/admin/products"
+            className="mt-4 inline-flex h-9 items-center rounded border border-border-light px-3 text-[13px] font-medium text-text-main transition-colors hover:bg-surface-subtle"
+          >
+            Aramayı temizle
+          </Link>
+        </>
+      ) : (
+        <>
+          <p className="mt-4 text-[15px] font-medium text-text-main">
+            Henüz ürün kaydı yok
+          </p>
+          <p className="mt-1 max-w-md text-[13px] text-text-muted">
+            Katalogdaki SKU&apos;lar eklendiğinde burada listelenecek.
+          </p>
+        </>
+      )}
     </div>
   );
 }

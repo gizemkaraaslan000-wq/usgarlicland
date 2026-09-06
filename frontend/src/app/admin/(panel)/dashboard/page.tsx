@@ -171,24 +171,19 @@ export default async function DashboardPage() {
       // Onay bekleyen varsa bu bir İŞ'tir, nötr bilgi değil: kart uyarı tonuna geçer.
       tone: !coverageResult.ok ? "muted" : awaitingApproval > 0 ? "warning" : "default",
     },
-    {
-      /*
-       * Site görüntülenme: BACKEND'DE VERİ KAYNAĞI YOK.
-       *
-       * Faz 6.4'te GA4/GTM script'leri public siteye kuruldu, yani ölçüm
-       * TOPLANIYOR — ama veri Google'da duruyor. Panelde göstermek için
-       * Google Analytics Data API'sine sunucu tarafı bir entegrasyon ve
-       * servis hesabı kimlik bilgisi gerekir; ikisi de yok.
-       *
-       * Buraya bir sayı uydurmak, panelin gösterdiği DİĞER her rakamın
-       * güvenilirliğini de zedelerdi.
-       */
-      label: "Site Görüntülenme",
-      value: "—",
-      hint: "GA4 kurulu; panel entegrasyonu için Data API gerekiyor",
-      tone: "muted",
-      unavailable: true,
-    },
+    /*
+     * SİTE GÖRÜNTÜLENME HÜCRESİ KALDIRILDI.
+     *
+     * Kalıcı olarak "—" gösteren bir hücreydi: GA4/GTM public siteye kurulu
+     * ve ölçüm TOPLANIYOR, ama veri Google'da duruyor ve panele akıtmak için
+     * Google Analytics Data API entegrasyonu + servis hesabı gerekiyor —
+     * ikisi de yok. Kaldırma gerekçesi "veri yok"tan çok, şeridin altı
+     * hücresinden birinin hiçbir koşulda dolmayacak olmasıydı; kalan beş
+     * hücre daha geniş yer bulup ekran sadeleşti.
+     *
+     * Entegrasyon yazıldığında hücre buraya geri eklenir; o zamana kadar
+     * ölçüm verisi Google Analytics arayüzünden okunur.
+     */
   ];
 
   const userInitials = meResult.ok ? meResult.data.initials : "?";

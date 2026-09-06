@@ -23,11 +23,19 @@ interface NavItem {
   badge?: number;
 }
 
+/**
+ * Sıra iş akışına göre: gelen talep → ürün → içerik → çeviri → dosya → ayar.
+ *
+ * "İçerik ve Sayfalar" ARTIK DEVRE DIŞI DEĞİL. Daha önce `disabled: true` idi
+ * ve /admin/content diye bir rota yoktu; tıklayan operatör hiçbir yere
+ * gidemiyordu. Ekran artık public sayfaların dizinini gösterip her sayfanın
+ * içeriğinin düzenlendiği yere yönlendiriyor.
+ */
 const NAV_ITEMS: NavItem[] = [
   { href: "/admin/dashboard", label: "Panel" },
   { href: "/admin/quote-requests", label: "Teklif Talepleri" },
   { href: "/admin/products", label: "Ürünler" },
-  { href: "/admin/content", label: "İçerik ve Sayfalar", disabled: true },
+  { href: "/admin/content", label: "İçerik ve Sayfalar" },
   { href: "/admin/translations", label: "Çeviriler" },
   { href: "/admin/media", label: "Medya" },
   { href: "/admin/settings", label: "Ayarlar" },

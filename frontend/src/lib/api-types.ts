@@ -375,3 +375,140 @@ export interface DashboardMetrics {
   products: DashboardProductMetrics;
   generatedAt: string;
 }
+
+// ─────────────────────────── Medya kütüphanesi ───────────────────────────
+// Kaynak: USGarlicLand.Application/Media/Dtos/MediaDtos.cs
+
+export type MediaType = "Image" | "Pdf" | "Document";
+
+export interface MediaAssetListItem {
+  id: number;
+  /** Depodaki ad — GUID'dir, operatöre gösterilmez. */
+  fileName: string;
+  /** Yüklendiği andaki gerçek ad. Ekranda gösterilen budur. */
+  originalFileName: string;
+  mimeType: string;
+  mediaType: MediaType;
+  fileSizeBytes: number;
+  width: number | null;
+  height: number | null;
+  pageCount: number | null;
+  /** Herhangi bir kayda bağlı mı. false ise güvenle silinebilir. */
+  isUsed: boolean;
+  /**
+   * Yalnızca Public görünürlükteki dosyalarda dolu; GÖRELİ yoldur.
+   * <img src> içine konmadan önce assetUrl() ile mutlaklaştırılmalıdır.
+   */
+  publicUrl: string | null;
+  uploadedByUserId: number | null;
+  uploadedByUserFullName: string | null;
+  createdAt: string;
+  tags: string[];
+}
+
+export interface MediaAltText {
+  languageCode: string;
+  languageName: string;
+  isRtl: boolean;
+  altText: string | null;
+}
+
+export interface MediaAssetDetail extends MediaAssetListItem {
+  hash: string | null;
+  title: string | null;
+  caption: string | null;
+  isPublic: boolean;
+  /** Yetkili indirme adresi — private dosyanın TEK erişim yolu. */
+  contentUrl: string;
+  updatedAt: string | null;
+  /** HER ZAMAN aktif dil sayısı kadar satır; karşılığı yoksa altText null. */
+  altTexts: MediaAltText[];
+}
+
+// ─────────────────────────── Sistem durumu ───────────────────────────
+// Kaynak: USGarlicLand.Application/SystemStatus/Dtos/SystemStatusDtos.cs
+// GET /api/system/status — Ayarlar ekranının tek okuması.
+
+export interface ApplicationInfo {
+  name: string;
+  version: string;
+  environment: string;
+  frameworkDescription: string;
+  /** Okunamazsa null — çalışma süresi uydurulmaz. */
+  startedAtUtc: string | null;
+  serverTimeUtc: string;
+  serverTimeZoneId: string;
+}
+
+export interface TableCount {
+  name: string;
+  rowCount: number;
+}
+
+export interface DatabaseInfo {
+  provider: string;
+  serverName: string | null;
+  databaseName: string | null;
+  canConnect: boolean;
+  appliedMigrations: string[];
+  /** Dolu ise şema koddan geride: `dotnet ef database update` gerekiyor. */
+  pendingMigrations: string[];
+  tables: TableCount[];
+}
+
+export interface LanguageState {
+  code: string;
+  nativeName: string;
+  isDefault: boolean;
+  isActive: boolean;
+  isRtl: boolean;
+  /** Girilmiş satır sayısı. */
+  valueCount: number;
+  /** Public sitede GERÇEKTEN yayınlanan satır sayısı. */
+  approvedCount: number;
+}
+
+export interface ConfigurationInfo {
+  hasSystemSettingsRow: boolean;
+  timeZoneId: string | null;
+  currencyCode: string | null;
+  dateFormat: string | null;
+  defaultLanguageCode: string | null;
+  maintenanceMode: boolean | null;
+  googleAnalyticsId: string | null;
+  rfqRateLimitPerHour: number | null;
+  languages: LanguageState[];
+  corsAllowedOrigins: string[];
+  forwardedHeadersEnabled: boolean;
+  trustedProxyCount: number;
+  storageRootPath: string | null;
+  storagePublicUrlPrefix: string | null;
+}
+
+export interface CompanyInfo {
+  legalTitle: string;
+  displayName: string;
+  taxOffice: string | null;
+  taxNumber: string | null;
+  tradeRegistryNo: string | null;
+  mersisNo: string | null;
+  exporterRegistrationCode: string | null;
+  addressLine: string | null;
+  district: string | null;
+  city: string | null;
+  postalCode: string | null;
+  countryCode: string;
+  email: string | null;
+  phone1: string | null;
+  phone2: string | null;
+  whatsAppNumber: string | null;
+  instagramHandle: string | null;
+}
+
+export interface SystemStatus {
+  application: ApplicationInfo;
+  database: DatabaseInfo;
+  configuration: ConfigurationInfo;
+  company: CompanyInfo | null;
+  generatedAt: string;
+}

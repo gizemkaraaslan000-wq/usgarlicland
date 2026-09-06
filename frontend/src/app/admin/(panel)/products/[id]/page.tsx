@@ -23,17 +23,17 @@ import {
   NumberInput,
   ProductStatusPill,
   RangeField,
-  SectionCard,
   SegmentField,
   TextInput,
   ToggleField,
   type SelectOption,
 } from "@/components/admin/products/FormField";
 import {
-  SectionNav,
-  type NavSection,
+  TabbedPanel,
+  resolveSection,
   type SectionFill,
-} from "@/components/admin/products/SectionNav";
+  type TabSection,
+} from "@/components/admin/SectionTabs";
 import {
   InheritedSpecBlock,
   type VarietalSpecification,
@@ -168,15 +168,72 @@ function countFilled(values: unknown[]): number {
 
 /* ── Sayfa ────────────────────────────────────────────────────────────── */
 
+/**
+ * Yedi bölüm, yedi sekme (`?bolum=`).
+ *
+ * Önce hepsi alt alta duruyordu ve solda kaydırmayı izleyen bir bölüm menüsü
+ * vardı; ekran yaklaşık beş ekran boyuydu. Lojistiği düzeltmek isteyen operatör
+ * her açılışta temel bilgileri ve çeşit özelliklerini geçmek zorundaydı.
+ * Sekmeye çevrilince yalnızca AÇIK bölüm render ediliyor — hem ekran hem de
+ * sunucunun ürettiği HTML küçülüyor.
+ *
+ * Etiketler ve sıra korundu: menüde ezber olmuş bir sıra vardı, sekmeye
+ * geçerken onu değiştirmek gereksiz bir yeniden öğrenme maliyeti olurdu.
+ */
+const PRODUCT_SECTION_META = [
+  {
+    id: "temel-bilgiler",
+    label: "Temel Bilgiler",
+    description: "Ürünün kimliği ve fiziksel tanımı.",
+  },
+  {
+    id: "ambalaj",
+    label: "Ambalaj",
+    description: "Perakende ve toptan sunum biçimi.",
+  },
+  {
+    id: "cesit-ozellikleri",
+    label: "Çeşit Özellikleri",
+    description: "Çeşide ait, ürüne değil. Salt okunur.",
+  },
+  {
+    id: "lojistik",
+    label: "Lojistik ve İhracat",
+    description: "Konteyner ve navlun hesabının dayanağı.",
+  },
+  {
+    id: "cografi-isaret",
+    label: "Coğrafi İşaret",
+    description: "Tescil kaydı — salt okunur referans veri.",
+  },
+  {
+    id: "belgeler",
+    label: "Belgeler",
+    description: "Spesifikasyon föyü, sertifikalar ve analiz raporları.",
+  },
+  {
+    id: "ceviri",
+    label: "Çeviri Durumu",
+    description: "Bu ürüne bağlı çeviri anahtarlarının dil bazında durumu.",
+  },
+] as const;
+
 export default async function ProductDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
   const productId = Number(id);
 
   if (!Number.isInteger(productId) || productId <= 0) notFound();
+
+  const activeSection = resolveSection(
+    (await searchParams).bolum,
+    PRODUCT_SECTION_META,
+  );
 
   const [detailResult, documentsResult, checklistResult, meResult, languagesResult] =
     await Promise.all([
@@ -313,53 +370,58 @@ export default async function ProductDetailPage({
     (entry) => entry.isUploaded,
   ).length;
 
-  const sections: NavSection[] = [
-    {
-      id: "temel-bilgiler",
-      label: "Temel Bilgiler",
+  /*
+   * Doluluk noktaları sekmelere TAŞINDI. Menü kaybolduğu için bu bilgi de
+   * kaybolsaydı, operatör hangi bölümün eksik olduğunu ancak tek tek açarak
+   * görebilirdi — sekmeli düzenin tek gerçek maliyeti bu olurdu ve nokta onu
+   * kapatıyor.
+   */
+  const sectionFills: Record<string, { fill: SectionFill; fillTitle: string }> = {
+    "temel-bilgiler": {
       fill: fillOf(basicFilled, basicValues.length),
       fillTitle: fillTitle(basicFilled, basicValues.length),
     },
-    {
-      id: "ambalaj",
-      label: "Ambalaj",
+    ambalaj: {
       fill: fillOf(packagingFilled, 4),
       fillTitle: `${packagingFilled} / 4 alan dolu · üç alanın API karşılığı henüz yok`,
     },
-    {
-      id: "cesit-ozellikleri",
-      label: "Çeşit Özellikleri",
+    "cesit-ozellikleri": {
       fill: fillOf(specFilled, specValues.length),
       fillTitle: fillTitle(specFilled, specValues.length),
     },
-    {
-      id: "lojistik",
-      label: "Lojistik ve İhracat",
+    lojistik: {
       fill: fillOf(logisticsFilled, REQUIRED_LOGISTICS_FIELD_COUNT),
       fillTitle: fillTitle(logisticsFilled, REQUIRED_LOGISTICS_FIELD_COUNT),
     },
-    {
-      id: "cografi-isaret",
-      label: "Coğrafi İşaret",
+    "cografi-isaret": {
       fill: "empty",
       fillTitle: "Coğrafi işaret kaydı için henüz bir API ucu yok",
     },
-    {
-      id: "belgeler",
-      label: "Belgeler",
+    belgeler: {
       fill: fillOf(uploadedRequired, requiredDocuments.length),
       fillTitle: `${uploadedRequired} / ${requiredDocuments.length} zorunlu belge yüklü`,
     },
-    {
-      id: "ceviri",
-      label: "Çeviri Durumu",
+    ceviri: {
       fill: fillOf(translationApprovedTotal, translationKeyTotal),
       fillTitle:
         translationKeyTotal === 0
           ? "Bu ürün için çeviri anahtarı tanımlı değil"
           : `${translationApprovedTotal} / ${translationKeyTotal} anahtar onaylı`,
     },
-  ];
+  };
+
+  const sections: TabSection[] = PRODUCT_SECTION_META.map((meta) => ({
+    id: meta.id,
+    label: meta.label,
+    ...sectionFills[meta.id],
+  }));
+
+  const activeMeta =
+    PRODUCT_SECTION_META.find((meta) => meta.id === activeSection) ??
+    PRODUCT_SECTION_META[0];
+
+  const sectionHref = (sectionId: string) =>
+    `/admin/products/${productId}?bolum=${sectionId}`;
 
   const userInitials = meResult.ok ? meResult.data.initials : "?";
 
@@ -459,16 +521,16 @@ export default async function ProductDetailPage({
           sayfadan ayrılınca kaybolur.
         </p>
 
-        <div className="mt-6 flex gap-6">
-          <SectionNav sections={sections} />
-
-          <div className="min-w-0 flex-1 space-y-6">
-            {/* ── 1. TEMEL BİLGİLER ── */}
-            <SectionCard
-              id="temel-bilgiler"
-              title="Temel Bilgiler"
-              description="Ürünün kimliği ve fiziksel tanımı."
-            >
+        <div className="mt-6">
+          <TabbedPanel
+            sections={sections}
+            activeId={activeSection}
+            buildHref={sectionHref}
+            label="Ürün bölümleri"
+            description={activeMeta.description}
+          >
+            {/* ── TEMEL BİLGİLER ── */}
+            {activeSection === "temel-bilgiler" && (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <Field label="Ürün adı (slug)" htmlFor="basic-slug">
                   <TextInput id="basic-slug" value={product.slug} />
@@ -551,14 +613,10 @@ export default async function ProductDetailPage({
                   className="md:col-span-2"
                 />
               </div>
-            </SectionCard>
+            )}
 
-            {/* ── 2. AMBALAJ ── */}
-            <SectionCard
-              id="ambalaj"
-              title="Ambalaj"
-              description="Perakende ve toptan sunum biçimi."
-            >
+            {/* ── AMBALAJ ── */}
+            {activeSection === "ambalaj" && (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <Field
                   label="Ambalaj tipi"
@@ -604,52 +662,42 @@ export default async function ProductDetailPage({
                   description="Veri kaynağı yok — anahtar kapalı başlar, bu bir kayıt değeri değildir."
                 />
               </div>
-            </SectionCard>
+            )}
 
-            {/* ── 3. ÇEŞİT ÖZELLİKLERİ ── */}
-            <SectionCard
-              id="cesit-ozellikleri"
-              title="Çeşit Özellikleri"
-              description="Çeşide ait, ürüne değil. Salt okunur."
-            >
+            {/* ── ÇEŞİT ÖZELLİKLERİ ── */}
+            {activeSection === "cesit-ozellikleri" && (
               <InheritedSpecBlock spec={spec} />
-            </SectionCard>
+            )}
 
-            {/* ── 4. LOJİSTİK ── */}
-            <SectionCard
-              id="lojistik"
-              title="Lojistik ve İhracat"
-              description="Konteyner ve navlun hesabının dayanağı."
-              aside={<MissingCountBadge count={missingLogistics} />}
-            >
-              <LogisticsSection
-                logistics={product.logistics}
-                hsCodes={product.hsCodes}
-              />
-            </SectionCard>
+            {/* ── LOJİSTİK ── */}
+            {activeSection === "lojistik" && (
+              <div className="space-y-4">
+                {/* Eksik alan rozeti bölüm başlığından buraya taşındı: sekme
+                    çubuğunda başlık şeridi yok, rozetin yeri içeriğin üstü. */}
+                <div className="flex justify-end">
+                  <MissingCountBadge count={missingLogistics} />
+                </div>
 
-            {/* ── 5. COĞRAFİ İŞARET ── */}
-            <SectionCard
-              id="cografi-isaret"
-              title="Coğrafi İşaret"
-              description="Tescil kaydı — salt okunur referans veri."
-            >
-              <GeographicalIndicationCard />
-            </SectionCard>
+                <LogisticsSection
+                  logistics={product.logistics}
+                  hsCodes={product.hsCodes}
+                />
+              </div>
+            )}
 
-            {/* ── 6. BELGELER ── */}
-            <SectionCard
-              id="belgeler"
-              title="Belgeler"
-              description="Spesifikasyon föyü, sertifikalar ve analiz raporları."
-              aside={
-                <span className="inline-flex h-[22px] items-center gap-1.5 rounded-badge bg-surface-subtle px-2 text-[11px] font-semibold text-text-muted">
-                  {numberFormat.format(uploadedRequired)} /{" "}
-                  {numberFormat.format(requiredDocuments.length)} zorunlu belge
-                </span>
-              }
-            >
+            {/* ── COĞRAFİ İŞARET ── */}
+            {activeSection === "cografi-isaret" && <GeographicalIndicationCard />}
+
+            {/* ── BELGELER ── */}
+            {activeSection === "belgeler" && (
               <div className="space-y-6">
+                <p className="flex justify-end">
+                  <span className="inline-flex h-[22px] items-center gap-1.5 rounded-badge bg-surface-subtle px-2 text-[11px] font-semibold text-text-muted">
+                    {numberFormat.format(uploadedRequired)} /{" "}
+                    {numberFormat.format(requiredDocuments.length)} zorunlu belge
+                  </span>
+                </p>
+
                 <DocumentDropzone
                   productId={product.id}
                   documentTypes={checklist.map((entry) => ({
@@ -673,15 +721,11 @@ export default async function ProductDetailPage({
                   failed={!checklistResult.ok}
                 />
               </div>
-            </SectionCard>
+            )}
 
-            {/* ── 7. ÇEVİRİ DURUMU ── */}
-            <SectionCard
-              id="ceviri"
-              title="Çeviri Durumu"
-              description="Bu ürüne bağlı çeviri anahtarlarının dil bazında durumu."
-            >
-              {languages.length === 0 ? (
+            {/* ── ÇEVİRİ DURUMU ── */}
+            {activeSection === "ceviri" &&
+              (languages.length === 0 ? (
                 <p className="text-[13px] text-text-muted">
                   Dil listesi alınamadı; çeviri durumu gösterilemiyor.
                 </p>
@@ -703,9 +747,8 @@ export default async function ProductDetailPage({
                     </p>
                   )}
                 </div>
-              )}
-            </SectionCard>
-          </div>
+              ))}
+          </TabbedPanel>
         </div>
       </main>
 
