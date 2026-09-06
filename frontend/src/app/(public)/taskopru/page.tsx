@@ -9,6 +9,7 @@ import {
   withLang,
   type ChromeStrings,
   type LocaleCode,
+  giTypeLabel,
 } from "@/lib/locale";
 import { getPublicCompany, type PublicGeographicalIndication } from "@/lib/public-api";
 import {
@@ -227,7 +228,7 @@ function RegistrationSection({
             <dl className="mt-6 divide-y divide-row-rule">
               <SpecRow
                 label={tr("taskopru.registration.label.type", "Tür")}
-                value={gi.indicationType}
+                value={giTypeLabel(gi.indicationType, lang)}
               />
               <SpecRow
                 label={tr("taskopru.registration.label.productGroup", "Ürün Grubu")}

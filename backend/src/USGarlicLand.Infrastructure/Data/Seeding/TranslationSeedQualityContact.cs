@@ -38,6 +38,34 @@ internal static class TranslationSeedQualityContact
 {
     internal static readonly TranslationSeedEntry[] Strings =
     [
+        // ═══════════════ Sekme başlıkları (metadata) ═══════════════
+        // Bu iki sayfa sabit Türkçe `metadata` ile kalmıştı; site İngilizce
+        // gezilirken sekmede Türkçe başlık duruyordu.
+
+        new("quality.meta.title", TranslationModule.Marketing,
+            "Tarayıcı sekmesi başlığı. Marka adı çevrilmez; ayraç '·' korunur. İlk yarı menüdeki 'Kalite ve İhracat' etiketiyle AYNI çevrilmelidir.",
+            Tr: "Kalite ve İhracat · US Garlic Land",
+            En: "Quality & Export · US Garlic Land",
+            Ar: "الجودة والتصدير · US Garlic Land"),
+
+        new("quality.meta.description", TranslationModule.Marketing,
+            "Arama sonucu açıklaması (~155 karakter). Sertifika adları (GlobalG.A.P., ISO 22000) çevrilmez.",
+            Tr: "Kalite kontrol süreci, sertifikalar ve ihracat kabiliyeti: hasattan konteyner yüklemesine kadar her aşamanın kaydı tutulur.",
+            En: "Quality control process, certifications and export capability: every stage from harvest to container loading is recorded.",
+            Ar: "عملية مراقبة الجودة والشهادات والقدرة التصديرية: كل مرحلة من الحصاد حتى تحميل الحاوية موثَّقة."),
+
+        new("contact.meta.title", TranslationModule.Marketing,
+            "Tarayıcı sekmesi başlığı. Marka adı çevrilmez; ayraç '·' korunur. İlk yarı menüdeki 'İletişim' etiketiyle AYNI çevrilmelidir.",
+            Tr: "İletişim · US Garlic Land",
+            En: "Contact · US Garlic Land",
+            Ar: "اتصل بنا · US Garlic Land"),
+
+        new("contact.meta.description", TranslationModule.Marketing,
+            "Arama sonucu açıklaması (~155 karakter). Yer adları (Taşköprü, Kastamonu) çevrilmez.",
+            Tr: "Taşköprü, Kastamonu'daki merkezimize ulaşın: adres, telefon, e-posta ve çalışma saatleri.",
+            En: "Reach our base in Taşköprü, Kastamonu: address, phone, e-mail and business hours.",
+            Ar: "تواصل مع مقرنا في طاشكوپرو، كستامونو: العنوان والهاتف والبريد الإلكتروني وساعات العمل."),
+
         // ═══════════════════ /quality · Giriş ═══════════════════
 
         new("quality.intro.eyebrow", TranslationModule.Marketing,

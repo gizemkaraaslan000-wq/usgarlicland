@@ -35,6 +35,24 @@ internal static class TranslationDataSeeder
 {
     internal static readonly TranslationSeedEntry[] HomeStrings =
     [
+        /*
+         * Sekme başlığı ve arama sonucu açıklaması da ziyaretçinin GÖRDÜĞÜ
+         * metindir. /about, /taskopru ve /products'ta bu anahtarlar vardı ama
+         * anasayfa, /contact, /quality ve /quote sabit Türkçe `metadata` ile
+         * kalmıştı: site İngilizce gezilirken sekmede Türkçe başlık duruyordu.
+         */
+        new("home.meta.title", TranslationModule.Marketing,
+            "Tarayıcı sekmesi ve arama sonucu başlığı. Marka adı çevrilmez; ürün adı çevrilir. Ayraç '—' korunur.",
+            Tr: "US Garlic Land — Taşköprü Sarımsağı",
+            En: "US Garlic Land — Taşköprü Garlic",
+            Ar: "US Garlic Land — ثوم طاشكوپرو"),
+
+        new("home.meta.description", TranslationModule.Marketing,
+            "Arama sonucu açıklaması (~155 karakter). 'Coğrafi işaret tescilli' ifadesi tescil belgesine dayanır, pazarlama iddiası değildir.",
+            Tr: "Üç kuşaktır Taşköprü'de kendi tarlamızda yetiştirdiğimiz coğrafi işaret tescilli Taşköprü sarımsağı. B2B ihracat.",
+            En: "Taşköprü garlic with protected designation of origin, grown on our own fields in Taşköprü for three generations. B2B export.",
+            Ar: "ثوم طاشكوپرو المسجَّل كمؤشر جغرافي، نزرعه في أرضنا في طاشكوپرو منذ ثلاثة أجيال. تصدير بين الشركات."),
+
         new("home.hero.headline", TranslationModule.Marketing,
             "Anasayfa açılış başlığı. Yer adı (Taşköprü) çevrilmez; sözlükte korunan terimdir.",
             Tr: "Taşköprü toprağında üç kuşak.",

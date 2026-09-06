@@ -42,6 +42,22 @@ internal static class TranslationSeedQuoteForm
 {
     internal static readonly TranslationSeedEntry[] Strings =
     [
+        /* ── Sekme başlığı ──────────────────────────────────────────── */
+        // Sayfa sabit Türkçe `metadata` ile kalmıştı; form İngilizce
+        // gelirken sekmede Türkçe başlık duruyordu.
+
+        new("quote.meta.title", TranslationModule.Marketing,
+            "Tarayıcı sekmesi başlığı. Marka adı çevrilmez; ayraç '·' korunur. İlk yarı menüdeki 'Teklif İsteyin' etiketiyle uyumlu olmalıdır.",
+            Tr: "Teklif Talebi · US Garlic Land",
+            En: "Request a Quote · US Garlic Land",
+            Ar: "طلب عرض سعر · US Garlic Land"),
+
+        new("quote.meta.description", TranslationModule.Marketing,
+            "Arama sonucu açıklaması (~155 karakter). 'Coğrafi işaret' tescil belgesine dayanır.",
+            Tr: "Taşköprü coğrafi işaretli sarımsak için teklif talebi: firma bilgileri, ürün seçimi ve hedef liman.",
+            En: "Quote request for Taşköprü garlic with geographical indication: company details, product selection and discharge port.",
+            Ar: "طلب عرض سعر لثوم طاشكوپرو ذي المؤشر الجغرافي: بيانات الشركة واختيار المنتج وميناء التفريغ."),
+
         /* ── Sayfa girişi ───────────────────────────────────────────── */
 
         new("quote.hero.heading", TranslationModule.Marketing,

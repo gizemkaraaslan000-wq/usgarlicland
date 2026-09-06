@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicShell } from "@/components/public/PublicShell";
@@ -41,11 +42,34 @@ import { getTranslations, hasUntranslated, translator } from "@/lib/translations
  * çevirir, public sitenin başlıkları Fraunces olmalıdır.
  */
 
-export const metadata: Metadata = {
-  title: "Kalite ve İhracat · US Garlic Land",
-  description:
-    "Tarladan sevkiyata üretim döngüsü, yayınlanabilir sertifika kayıtları ve ihracata hazırlık süreci.",
-};
+/**
+ * react cache(): `generateMetadata` ve sayfa gövdesi aynı istekte aynı paketi
+ * ister. cache() olmadan çeviri ucu iki kez çağrılırdı (paket `no-store`, yani
+ * fetch belleklemesine güvenilemez).
+ */
+const loadBundle = cache((lang: LocaleCode) => getTranslations(lang));
+
+/**
+ * Sekme başlığı ve arama sonucu açıklaması da ziyaretçinin GÖRDÜĞÜ metindir.
+ * Sabit `metadata` yerine `generateMetadata`: site İngilizce gezilirken
+ * sekmede Türkçe başlık duruyordu.
+ */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const lang = resolveLocale((await searchParams).lang).code;
+  const tr = translator(await loadBundle(lang));
+
+  return {
+    title: tr("quality.meta.title", "Kalite ve İhracat · US Garlic Land"),
+    description: tr(
+      "quality.meta.description",
+      "Tarladan sevkiyata üretim döngüsü, yayınlanabilir sertifika kayıtları ve ihracata hazırlık süreci.",
+    ),
+  };
+}
 
 /** `translator()` çıktısı: (anahtar, koddaki Türkçe) → gösterilecek metin. */
 type Tr = (key: string, kodIcindekiTurkce: string) => string;
@@ -62,7 +86,7 @@ export default async function QualityPage({
   // Firma verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
   const [company, bundle] = await Promise.all([
     getPublicCompany(),
-    getTranslations(lang),
+    loadBundle(lang),
   ]);
 
   const steps = company?.processSteps ?? [];

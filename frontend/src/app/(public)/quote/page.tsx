@@ -1,10 +1,20 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicShell } from "@/components/public/PublicShell";
 import { QuoteForm } from "@/components/public/QuoteForm";
-import { chrome, resolveLocale, withLang } from "@/lib/locale";
+import {
+  chrome,
+  resolveLocale,
+  withLang,
+  type LocaleCode,
+} from "@/lib/locale";
 import { getQuoteFormOptions } from "@/lib/public-api";
-import { getTranslations, translator } from "@/lib/translations";
+import {
+  getTranslations,
+  hasUntranslatedPrefix,
+  translator,
+} from "@/lib/translations";
 import { API_BASE_URL } from "@/lib/auth";
 
 /**
@@ -29,11 +39,34 @@ import { API_BASE_URL } from "@/lib/auth";
  * Inter'a çevirir, public sitenin başlıkları Fraunces olmalıdır.
  */
 
-export const metadata: Metadata = {
-  title: "Teklif Talebi · US Garlic Land",
-  description:
-    "Taşköprü coğrafi işaretli sarımsak için teklif talebi: firma bilgileri, ürün seçimi ve hedef liman.",
-};
+/**
+ * react cache(): `generateMetadata` ve sayfa gövdesi aynı istekte aynı paketi
+ * ister. cache() olmadan çeviri ucu iki kez çağrılırdı (paket `no-store`, yani
+ * fetch belleklemesine güvenilemez).
+ */
+const loadBundle = cache((lang: LocaleCode) => getTranslations(lang));
+
+/**
+ * Sekme başlığı ve arama sonucu açıklaması da ziyaretçinin GÖRDÜĞÜ metindir.
+ * Sabit `metadata` yerine `generateMetadata`: site İngilizce gezilirken
+ * sekmede Türkçe başlık duruyordu.
+ */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const lang = resolveLocale((await searchParams).lang).code;
+  const tr = translator(await loadBundle(lang));
+
+  return {
+    title: tr("quote.meta.title", "Teklif Talebi · US Garlic Land"),
+    description: tr(
+      "quote.meta.description",
+      "Taşköprü coğrafi işaretli sarımsak için teklif talebi: firma bilgileri, ürün seçimi ve hedef liman.",
+    ),
+  };
+}
 
 /**
  * TARAYICININ backend'e ulaşacağı adres.
@@ -65,7 +98,7 @@ export default async function QuotePage({
   // Form seçenekleri ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
   const [options, bundle] = await Promise.all([
     getQuoteFormOptions(lang),
-    getTranslations(lang),
+    loadBundle(lang),
   ]);
 
   /*
@@ -98,15 +131,21 @@ export default async function QuotePage({
           </p>
 
           {/*
-            TR dışı dillerde arayüz etiketleri Türkçe gösteriliyor. Bunu
-            SÖYLEMEK gerekir — sessizce Türkçe form sunmak, alıcının yanlış
-            alana yazmasına yol açar. Aynı uyarı diğer public sayfalarda da var.
+            Eksik çeviri uyarısı KOŞULLU.
+
+            Buradaki koşul "dil Türkçe değilse" idi ve bu, çeviriler
+            onaylandıktan sonra YANLIŞ bilgi vermeye başlıyordu: form İngilizce
+            geldiği hâlde ekranın başında "içerik Türkçe gösteriliyor" yazıyordu.
+            Diğer altı public sayfa çoktan `fallbackKeys`e bakıyordu; bu sayfa
+            geride kalmıştı. Artık o da backend'in bildirdiği listeye bakıyor:
+            gerçekten çevrilmemiş bir anahtar varsa uyarı çıkar, hepsi
+            çevrildiyse kendiliğinden kaybolur.
           */}
-          {lang !== "tr" ? (
+          {hasUntranslatedPrefix(bundle, "quote.") && (
             <p className="mt-6 rounded border border-status-info-fg/30 bg-status-info-bg p-4 text-[13px] leading-6 text-status-info-fg">
               <bdi>{t.fallbackNotice}</bdi>
             </p>
-          ) : null}
+          )}
 
           {options === null ? (
             <UnavailableBlock lang={lang} tr={tr} />

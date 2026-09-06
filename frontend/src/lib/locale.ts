@@ -98,6 +98,15 @@ export interface ChromeStrings {
     /** Firma verisi API'den gelmediğinde gösterilen dürüst satır. */
     contactUnavailable: string;
     rights: string;
+    /**
+     * Altbilgideki coğrafi işaret şeridinin tek etiketi ("Tescil No 135").
+     *
+     * NEDEN BURADA, ÇEVİRİ TABLOSUNDA DEĞİL: SiteFooter çeviri paketini
+     * ÇEKMİYOR, yalnızca bu sözlüğü kullanıyor. Etiket JSX içine sabit
+     * yazılmıştı ve dört dilde de Türkçe basılıyordu — aynı sayfada tescil
+     * kartı "Registration No. 135" derken altbilgi "Tescil No 135" diyordu.
+     */
+    registrationNo: string;
   };
   /** TR dışı dillerde anlatı metninin Türkçe gösterildiğini söyleyen satır. */
   fallbackNotice: string;
@@ -129,6 +138,7 @@ const TR: ChromeStrings = {
     instagram: "Instagram",
     contactUnavailable: "İletişim bilgileri şu anda görüntülenemiyor.",
     rights: "Tüm hakları saklıdır.",
+    registrationNo: "Tescil No",
   },
   fallbackNotice:
     "Bu sayfanın anlatı metninin onaylı çevirisi henüz yayınlanmadı. İçerik Türkçe gösteriliyor.",
@@ -160,6 +170,7 @@ const EN: ChromeStrings = {
     instagram: "Instagram",
     contactUnavailable: "Contact details are not available right now.",
     rights: "All rights reserved.",
+    registrationNo: "Registration No.",
   },
   fallbackNotice:
     "An approved translation of this page's narrative text has not been published yet. The content is shown in Turkish.",
@@ -191,6 +202,7 @@ const DE: ChromeStrings = {
     instagram: "Instagram",
     contactUnavailable: "Kontaktdaten sind derzeit nicht verfügbar.",
     rights: "Alle Rechte vorbehalten.",
+    registrationNo: "Registriernummer",
   },
   fallbackNotice:
     "Eine freigegebene Übersetzung des Fließtextes dieser Seite ist noch nicht veröffentlicht. Der Inhalt wird auf Türkisch angezeigt.",
@@ -222,6 +234,7 @@ const AR: ChromeStrings = {
     instagram: "إنستغرام",
     contactUnavailable: "بيانات الاتصال غير متاحة حاليًا.",
     rights: "جميع الحقوق محفوظة.",
+    registrationNo: "رقم التسجيل",
   },
   fallbackNotice:
     "لم تُنشر بعد ترجمة معتمدة للنص السردي في هذه الصفحة. يُعرض المحتوى باللغة التركية.",
@@ -232,6 +245,57 @@ const CHROME: Record<LocaleCode, ChromeStrings> = { tr: TR, en: EN, de: DE, ar: 
 
 export function chrome(code: LocaleCode): ChromeStrings {
   return CHROME[code] ?? TR;
+}
+
+// ──────────────────── Coğrafi işaret türü ────────────────────
+
+/**
+ * Tescil TÜRÜNÜ okuyucunun diline çevirir.
+ *
+ * ── NEDEN BU DEĞER ÇEVRİLİYOR, DİĞER TESCİL ALANLARI ÇEVRİLMİYOR ─────────
+ * Kartın kuralı şudur ve değişmedi: tescil NUMARASI, TARİHİ, İLİ ve BAŞVURU
+ * SAHİBİ olduğu gibi basılır — bunlar kaydın kendisidir, çevrilirse resmî bir
+ * belge elle yeniden yazılmış olur.
+ *
+ * `IndicationType` bu alanlardan AYRILIR: bir kayıt değeri değil, Türk coğrafi
+ * işaret mevzuatının iki değerli DENETİMLİ SÖZLÜĞÜNDEN bir kategori terimidir
+ * (Menşe Adı / Mahreç İşareti). Bunu çevirmek kaydı çarpıtmaz; tam tersine
+ * resmî bir belge çevirisinin yapacağı şeydir. Üç dayanak:
+ *   • Alanın kendi tanımı İngilizce karşılığını zaten yazıyor:
+ *     Domain/Entities/Catalog.cs → `IndicationType ... // "Menşe Adı" / Designation of Origin`
+ *   • Anasayfanın İngilizce gövde metni kavramı zaten "a designation of
+ *     origin" diye çeviriyor (home.gi.body1) — site terimi çevrilemez bir
+ *     özel ad SAYMIYOR.
+ *   • Değerin dört kullanım yerinden ikisi tescil kartının İÇİNDE bile değil:
+ *     hero künye panelinin versal üst etiketi ve altbilgi rozet şeridi. Orada
+ *     kardeşi olan bütün etiketler çevriliyor.
+ *
+ * ── TANINMAYAN DEĞER OLDUĞU GİBİ GEÇER ──────────────────────────────────
+ * Eşleşme bulunamazsa ham değer döner. Mevzuat bir gün üçüncü bir tür
+ * tanımlarsa ekranda Türkçesi görünür — yanlış bir çeviri değil, çevrilmemiş
+ * bir terim. Sessizce boş bırakmak ya da tahmin yürütmek kabul edilemez.
+ */
+const GI_TYPE_LABELS: Record<string, Partial<Record<LocaleCode, string>>> = {
+  "Menşe Adı": {
+    en: "Designation of Origin",
+    de: "Ursprungsbezeichnung",
+    ar: "تسمية المنشأ",
+  },
+  "Mahreç İşareti": {
+    en: "Geographical Indication",
+    de: "Geografische Angabe",
+    ar: "مؤشر جغرافي",
+  },
+};
+
+export function giTypeLabel(
+  rawValue: string | null | undefined,
+  code: LocaleCode,
+): string {
+  if (!rawValue) return "";
+  if (code === DEFAULT_LOCALE) return rawValue;
+
+  return GI_TYPE_LABELS[rawValue.trim()]?.[code] ?? rawValue;
 }
 
 // ─────────────────────────── Biçimlendiriciler ───────────────────────────

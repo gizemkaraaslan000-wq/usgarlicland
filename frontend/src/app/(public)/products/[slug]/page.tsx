@@ -1,6 +1,11 @@
 import { cache } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
-import { resolveLocale, withLang, type LocaleCode } from "@/lib/locale";
+import {
+  giTypeLabel,
+  resolveLocale,
+  withLang,
+  type LocaleCode,
+} from "@/lib/locale";
 import { API_BASE_URL } from "@/lib/auth";
 import { assetUrl } from "@/lib/public-api";
 import { getTranslations, translator } from "@/lib/translations";
@@ -390,6 +395,7 @@ export default async function ProductDetailPage({
                 <GeographicalIndicationSeal
                   indication={product.geographicalIndication}
                   tr={tr}
+                  lang={lang}
                 />
               ) : null}
 
@@ -477,9 +483,12 @@ export default async function ProductDetailPage({
 function GeographicalIndicationSeal({
   indication,
   tr,
+  lang,
 }: {
   indication: PublicGeographicalIndication;
   tr: Tr;
+  /** Tescil TÜRÜ okuyucunun diline çevrilir; gerekçe locale.ts → giTypeLabel. */
+  lang: LocaleCode;
 }) {
   return (
     <div className="mt-8 flex gap-4 rounded border border-gold-accent p-5">
@@ -504,7 +513,7 @@ function GeographicalIndicationSeal({
         */}
         <p className="text-start text-[11px] font-semibold uppercase tracking-[0.06em] text-text-muted">
           <bdi>{tr("products.detail.gi.eyebrow", "Coğrafi İşaret")}</bdi> ·{" "}
-          <bdi>{indication.indicationType}</bdi>
+          <bdi>{giTypeLabel(indication.indicationType, lang)}</bdi>
         </p>
 
         <p className="mt-2 text-start text-[15px] font-medium text-text-main">

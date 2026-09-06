@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicShell } from "@/components/public/PublicShell";
@@ -6,7 +7,9 @@ import {
   formatDateOnly,
   resolveLocale,
   withLang,
+  type ChromeStrings,
   type LocaleCode,
+  giTypeLabel,
 } from "@/lib/locale";
 import { getPublicCompany, type PublicGeographicalIndication } from "@/lib/public-api";
 import {
@@ -15,11 +18,34 @@ import {
   translator,
 } from "@/lib/translations";
 
-export const metadata: Metadata = {
-  title: "US Garlic Land — Taşköprü Sarımsağı",
-  description:
-    "Üç kuşaktır Taşköprü'de kendi tarlamızda yetiştirdiğimiz coğrafi işaret tescilli Taşköprü sarımsağı. B2B ihracat.",
-};
+/**
+ * react cache(): `generateMetadata` ve sayfa gövdesi aynı istekte aynı paketi
+ * ister. cache() olmadan çeviri ucu iki kez çağrılırdı (paket `no-store`, yani
+ * fetch belleklemesine güvenilemez).
+ */
+const loadBundle = cache((lang: LocaleCode) => getTranslations(lang));
+
+/**
+ * Sekme başlığı ve arama sonucu açıklaması da ziyaretçinin GÖRDÜĞÜ metindir.
+ * Sabit `metadata` yerine `generateMetadata`: site İngilizce gezilirken
+ * sekmede Türkçe başlık duruyordu.
+ */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const lang = resolveLocale((await searchParams).lang).code;
+  const tr = translator(await loadBundle(lang));
+
+  return {
+    title: tr("home.meta.title", "US Garlic Land — Taşköprü Sarımsağı"),
+    description: tr(
+      "home.meta.description",
+      "Üç kuşaktır Taşköprü'de kendi tarlamızda yetiştirdiğimiz coğrafi işaret tescilli Taşköprü sarımsağı. B2B ihracat.",
+    ),
+  };
+}
 
 /**
  * Anasayfa — sunucu bileşeni.
@@ -47,7 +73,7 @@ export default async function HomePage({
   // Firma verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
   const [company, bundle] = await Promise.all([
     getPublicCompany(),
-    getTranslations(lang),
+    loadBundle(lang),
   ]);
 
   const gi = company?.geographicalIndication ?? null;
@@ -77,7 +103,7 @@ export default async function HomePage({
       )}
 
       <>
-        <HeroSection lang={lang} gi={gi} tr={tr} />
+        <HeroSection lang={lang} gi={gi} tr={tr} t={t} />
         <GeographicalIndicationSection lang={lang} gi={gi} tr={tr} />
         <WhyUsSection steps={steps} tr={tr} />
       </>
@@ -102,10 +128,19 @@ function HeroSection({
   lang,
   gi,
   tr,
+  t,
 }: {
   lang: LocaleCode;
   gi: PublicGeographicalIndication | null;
   tr: Tr;
+  /**
+   * Arayüz kabuğu sözlüğü. Hero'daki iki buton buradan gelir, çeviri
+   * tablosundan DEĞİL — gerekçe locale.ts'te: menü etiketi ve buton, kabuğun
+   * kendi metnidir ve dört dilde de koda yazılıdır. Tablodan okunsaydı
+   * Almanca'da (o dilde hiç çeviri yok) Türkçeye düşerdi; başlıktaki "Teklif
+   * İsteyin" bağlantısı zaten kabuktan geliyor ve ikisi ayrışmamalı.
+   */
+  t: ChromeStrings;
 }) {
   return (
     <section className="bg-canvas px-6 py-16 md:py-20">
@@ -156,13 +191,13 @@ function HeroSection({
                   href={withLang("/quote", lang)}
                   className="rounded bg-sage-deep px-6 py-3 text-[14px] font-semibold text-card transition-colors duration-[120ms] ease-out hover:bg-sage-secondary"
                 >
-                  Teklif İsteyin
+                  <bdi>{t.requestQuote}</bdi>
                 </Link>
                 <Link
                   href={withLang("/products", lang)}
                   className="rounded border border-gold-accent px-6 py-3 text-[14px] font-semibold text-gold-champagne transition-colors duration-[120ms] ease-out hover:bg-gold-accent/15"
                 >
-                  Ürünleri İnceleyin
+                  <bdi>{t.viewProducts}</bdi>
                 </Link>
               </div>
             </div>
@@ -171,14 +206,32 @@ function HeroSection({
             {gi && (
               <aside className="border border-canvas/25 p-6">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-champagne">
-                  {gi.indicationType}
+                  {giTypeLabel(gi.indicationType, lang)}
                 </p>
                 <p className="mt-3 font-display text-[22px] leading-tight">{gi.productName}</p>
                 <span aria-hidden="true" className="mt-4 block h-px w-full bg-gold-accent/60" />
+                {/*
+                  ÇEVRİLEN ŞEY YALNIZCA ALAN ETİKETİDİR. Karşısındaki DEĞER
+                  (tescil numarası, tarih, il) API'den geldiği gibi basılır —
+                  tescil kaydı resmî bir belgedir, çevrilmez. Aynı ayrım
+                  /taskopru ve ürün detay sayfasında da uygulanıyor ve
+                  etiketler ORADAKİ anahtarlarla paylaşılıyor: aynı kartın iki
+                  sayfada iki farklı kelimeyle yazılması, tescil verisine olan
+                  güveni zedeler.
+                */}
                 <dl className="mt-4 space-y-2 text-[12px] leading-5">
-                  <MiniRow label="Tescil No" value={gi.registrationNumber} />
-                  <MiniRow label="Tescil Tarihi" value={formatDateOnly(gi.registrationDate, lang)} />
-                  <MiniRow label="İl" value={gi.province} />
+                  <MiniRow
+                    label={tr("taskopru.registration.label.registrationNumber", "Tescil No")}
+                    value={gi.registrationNumber}
+                  />
+                  <MiniRow
+                    label={tr("taskopru.registration.label.registrationDate", "Tescil Tarihi")}
+                    value={formatDateOnly(gi.registrationDate, lang)}
+                  />
+                  <MiniRow
+                    label={tr("taskopru.registration.label.province", "İl")}
+                    value={gi.province}
+                  />
                 </dl>
               </aside>
             )}
@@ -189,9 +242,12 @@ function HeroSection({
         {gi && (
           <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] tracking-[0.04em] text-text-muted">
             <SealMark />
-            <span className="font-semibold text-text-main">{gi.indicationType}</span>
+            <span className="font-semibold text-text-main">{giTypeLabel(gi.indicationType, lang)}</span>
             <span aria-hidden="true" className="text-gold-accent">·</span>
-            <span className="font-mono">Tescil No {gi.registrationNumber}</span>
+            <span className="font-mono">
+              {tr("taskopru.registration.label.registrationNumber", "Tescil No")}{" "}
+              {gi.registrationNumber}
+            </span>
             <span aria-hidden="true" className="text-gold-accent">·</span>
             <span className="font-mono">{formatDateOnly(gi.registrationDate, lang)}</span>
           </p>
@@ -274,20 +330,49 @@ function GeographicalIndicationSection({
             </span>
 
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-accent">
-              Tescil Kaydı
+              <bdi>{tr("taskopru.registration.cardTitle", "Tescil Kaydı")}</bdi>
             </p>
             <h3 className="mt-2 text-[22px] font-semibold text-text-main">{gi.productName}</h3>
 
             <span aria-hidden="true" className="mt-6 block h-px w-full bg-gold-accent/50" />
 
+            {/*
+              Etiketler /taskopru sayfasındaki tescil kartıyla AYNI anahtarları
+              kullanır; değerler çevrilmez (bkz. yukarıdaki künye paneli notu).
+            */}
             <dl className="mt-6 divide-y divide-row-rule">
-              <SpecRow label="Tür" value={gi.indicationType} />
-              <SpecRow label="Dosya No" value={gi.fileNumber} mono />
-              <SpecRow label="Başvuru Tarihi" value={formatDateOnly(gi.applicationDate, lang)} mono />
-              <SpecRow label="Tescil No" value={gi.registrationNumber} mono />
-              <SpecRow label="Tescil Tarihi" value={formatDateOnly(gi.registrationDate, lang)} mono />
-              <SpecRow label="İl" value={gi.province} />
-              <SpecRow label="Başvuru Sahibi" value={gi.applicant} />
+              <SpecRow
+                label={tr("taskopru.registration.label.type", "Tür")}
+                value={giTypeLabel(gi.indicationType, lang)}
+              />
+              <SpecRow
+                label={tr("taskopru.registration.label.fileNumber", "Dosya No")}
+                value={gi.fileNumber}
+                mono
+              />
+              <SpecRow
+                label={tr("taskopru.registration.label.applicationDate", "Başvuru Tarihi")}
+                value={formatDateOnly(gi.applicationDate, lang)}
+                mono
+              />
+              <SpecRow
+                label={tr("taskopru.registration.label.registrationNumber", "Tescil No")}
+                value={gi.registrationNumber}
+                mono
+              />
+              <SpecRow
+                label={tr("taskopru.registration.label.registrationDate", "Tescil Tarihi")}
+                value={formatDateOnly(gi.registrationDate, lang)}
+                mono
+              />
+              <SpecRow
+                label={tr("taskopru.registration.label.province", "İl")}
+                value={gi.province}
+              />
+              <SpecRow
+                label={tr("taskopru.registration.label.applicant", "Başvuru Sahibi")}
+                value={gi.applicant}
+              />
             </dl>
           </div>
         ) : (

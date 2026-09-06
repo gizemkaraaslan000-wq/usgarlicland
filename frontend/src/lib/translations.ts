@@ -101,3 +101,23 @@ export function hasUntranslated(
   if (bundle.languageCode === bundle.fallbackLanguageCode) return false;
   return keys.some((key) => bundle.fallbackKeys.includes(key));
 }
+
+/**
+ * Aynı soru, ama anahtarları TEK TEK saymak yerine bir ad alanı öneki ile.
+ *
+ * NE ZAMAN BU, NE ZAMAN `hasUntranslated`:
+ * Açık liste, sayfanın anahtarları birden çok ad alanına dağılmışsa gerekir
+ * (anasayfa hem `home.*` hem başka anahtar kullanıyor). Teklif formunda ise
+ * ad alanı sayfayla birebir örtüşüyor — 63 anahtarın tamamı `quote.` ile
+ * başlıyor. Bunları elle listelemek, her yeni alan eklendiğinde güncellenmesi
+ * unutulacak ikinci bir liste yaratırdı; unutulduğunda uyarı sessizce yanlış
+ * çalışır (eksik çeviri olduğu hâlde görünmez).
+ */
+export function hasUntranslatedPrefix(
+  bundle: TranslationBundle | null,
+  prefix: string,
+): boolean {
+  if (bundle === null) return true;
+  if (bundle.languageCode === bundle.fallbackLanguageCode) return false;
+  return bundle.fallbackKeys.some((key) => key.startsWith(prefix));
+}

@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { chrome, formatDateOnly, withLang, type LocaleCode } from "@/lib/locale";
+import {
+  chrome,
+  formatDateOnly,
+  giTypeLabel,
+  withLang,
+  type LocaleCode,
+} from "@/lib/locale";
 import type { PublicCompany } from "@/lib/public-api";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
@@ -174,9 +180,11 @@ export function SiteFooter({
               <GoldSeal />
               <span>{gi.productName}</span>
               <Divider />
-              <span>{gi.indicationType}</span>
+              <span>{giTypeLabel(gi.indicationType, lang)}</span>
               <Divider />
-              <span className="font-mono">Tescil No {gi.registrationNumber}</span>
+              <span className="font-mono">
+                {t.footer.registrationNo} {gi.registrationNumber}
+              </span>
               <Divider />
               <span className="font-mono">{formatDateOnly(gi.registrationDate, lang)}</span>
             </p>
