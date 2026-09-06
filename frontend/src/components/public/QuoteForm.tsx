@@ -521,13 +521,25 @@ export function QuoteForm({
               <div className="grid gap-3 md:grid-cols-2">
                 {options.products.map((product) => {
                   const checked = form.productIds.includes(product.id);
-                  // Adı yayınlanmamış ürün için yapısal etiket kurulur; ad UYDURULMAZ.
+                  /*
+                   * Adı yayınlanmamış ürün için yapısal etiket kurulur; ad UYDURULMAZ.
+                   *
+                   * `tr` İKİNCİ ARGÜMAN OLARAK VERİLMELİDİR. Verilmediğinde
+                   * buildStructuralLabel kendi Türkçe yedeğine düşüyordu ve bu
+                   * formdaki ürün listesi ÜÇ DİLDE DE Türkçe basılıyordu
+                   * ("Saplı Sarımsak — Büyük"), sayfanın geri kalanı çeviriliyken.
+                   * Katalog kartı aynı yardımcıyı zaten tr ile çağırıyordu; fark
+                   * yalnızca buradaydı.
+                   */
                   const title =
                     product.name?.trim() ||
-                    buildStructuralLabel({
-                      packagingFormat: product.packagingFormat as PackagingFormat,
-                      sizeGrade: product.sizeGrade as SizeGrade,
-                    });
+                    buildStructuralLabel(
+                      {
+                        packagingFormat: product.packagingFormat as PackagingFormat,
+                        sizeGrade: product.sizeGrade as SizeGrade,
+                      },
+                      tr,
+                    );
                   const weight = netWeightText(
                     product.netWeightMinG,
                     product.netWeightMaxG,

@@ -432,8 +432,25 @@ const STEP_LABELS: Record<string, string> = {
   ihracat: "İhracat",
 };
 
-function stepLabel(slug: string): string {
-  return STEP_LABELS[slug] ?? slug.replace(/-/g, " ");
+/**
+ * Üretim döngüsü adımının görünen adı.
+ *
+ * Adım kaydı API'den SLUG olarak gelir ("yer-alti-sulama"); görünen ad çeviri
+ * anahtarından okunur. Anahtarlar `/quality` sayfası için zaten seed edilmiş ve
+ * dört dilde onaylı (`quality.step.<slug>.label`) — ANASAYFA onları
+ * KULLANMIYORDU ve aşağıdaki Türkçe sözlüğü doğrudan basıyordu. Sonuç: sayfanın
+ * tamamı İngilizce/Almanca/Arapça iken bu şerit Türkçe kalıyordu (ölçüldü).
+ *
+ * Buradaki Türkçe sözlük SİLİNMEDİ: `tr()`nin ikinci argümanı, yani çeviri
+ * paketi alınamadığında basılacak son çare. Aynı desen /quality'de de var;
+ * iki sayfa artık AYNI anahtarları okuyor, dolayısıyla adım adı iki yerde
+ * ayrışamaz.
+ */
+function stepLabel(slug: string, tr: Tr): string {
+  const kodIcindekiTurkce = STEP_LABELS[slug];
+  return kodIcindekiTurkce
+    ? tr(`quality.step.${slug}.label`, kodIcindekiTurkce)
+    : slug.replace(/-/g, " ");
 }
 
 /**
@@ -540,7 +557,8 @@ function WhyUsSection({
         {sorted.length > 0 && (
           <div className="mt-12 rounded border border-border-light bg-card p-6 md:p-8">
             <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-              Üretim Döngüsü
+              {/* Aynı şeridin /quality sayfasındaki başlığıyla AYNI anahtar. */}
+              <bdi>{tr("quality.process.eyebrow", "Üretim Döngüsü")}</bdi>
             </h3>
 
             <ol className="scroll-x mt-6 flex gap-0">
@@ -556,7 +574,7 @@ function WhyUsSection({
                     {String(step.stepNumber).padStart(2, "0")}
                   </span>
                   <p className="mt-1 text-[14px] leading-5 font-medium text-text-main">
-                    {stepLabel(step.slug)}
+                    <bdi>{stepLabel(step.slug, tr)}</bdi>
                   </p>
                 </li>
               ))}
