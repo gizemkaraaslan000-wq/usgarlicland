@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { chrome, withLang, type LocaleCode } from "@/lib/locale";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -8,8 +9,9 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
 /**
  * Public site başlığı.
  *
- * İstemci bileşeni OLMASININ TEK SEBEBİ mobil menünün açılır durumudur; sayfa
- * verisi buraya hiç gelmez, yalnızca dil kodu prop olarak geçer.
+ * İstemci bileşeni; iki sebebi var: mobil menünün açılır durumu ve aktif
+ * bağlantı vurgusu (`usePathname`). Sayfa verisi buraya hiç gelmez, yalnızca
+ * dil kodu prop olarak geçer.
  *
  * ⚠ `.admin-surface` sınıfı burada ASLA kullanılmaz — o sınıf h1-h4'ü Inter'a
  * çevirir; public sitenin başlıkları Fraunces olmalıdır (globals.css base katmanı).
@@ -20,6 +22,30 @@ interface NavItem {
   label: string;
   /** Henüz yazılmamış sayfa: görünür ama tıklanamaz. */
   href: string | null;
+  /**
+   * Karşılaştırma için ÇIPLAK yol — `href` ile aynı şey DEĞİLDİR.
+   *
+   * `href` dil parametresini taşır (`/products?lang=de`), `usePathname()` ise
+   * yalnızca yolu döndürür (`/products`); ikisini doğrudan karşılaştırmak
+   * Türkçe dışındaki her dilde vurguyu sessizce kapatırdı.
+   */
+  path: string | null;
+}
+
+/**
+ * Bağlantı bulunulan sayfayı mı gösteriyor?
+ *
+ * Ana sayfa TAM eşleşme ister: `/` öneki her yolu yakalar ve menünün tamamı
+ * aynı anda vurgulanırdı. Diğerlerinde ÖNEK eşleşmesi doğrudur — ürün detayına
+ * inildiğinde (`/products/sapli-sarimsak`) "Ürünler" vurgulu kalmalı, aksi
+ * halde alıcı menüde nerede olduğunu kaybeder.
+ *
+ * `/productsXYZ` gibi bir yolun `/products`'ı yakalamaması için sınır kontrolü
+ * ayraçla yapılır (`startsWith(path + "/")`), salt önekle değil.
+ */
+function isCurrentPath(pathname: string, path: string): boolean {
+  if (path === "/") return pathname === "/";
+  return pathname === path || pathname.startsWith(`${path}/`);
 }
 
 /**
@@ -35,13 +61,20 @@ export function SiteHeader({ lang }: { lang: LocaleCode }) {
   const [isOpen, setIsOpen] = useState(false);
   const t = chrome(lang);
 
+  /*
+   * Aktif rota. App Router gezinmede istemci bileşenlerini yeniden render
+   * ettiği ve `usePathname` rota değişimine abone olduğu için vurgu sayfa
+   * geçişinde KENDİLİĞİNDEN güncellenir; ayrıca bir efekt ya da state gerekmez.
+   */
+  const pathname = usePathname() ?? "/";
+
   const nav: NavItem[] = [
-    { key: "home", label: t.nav.home, href: withLang("/", lang) },
-    { key: "products", label: t.nav.products, href: withLang("/products", lang) },
-    { key: "difference", label: t.nav.difference, href: withLang("/taskopru", lang) },
-    { key: "story", label: t.nav.story, href: withLang("/about", lang) },
-    { key: "quality", label: t.nav.quality, href: withLang("/quality", lang) },
-    { key: "contact", label: t.nav.contact, href: withLang("/contact", lang) },
+    { key: "home", label: t.nav.home, href: withLang("/", lang), path: "/" },
+    { key: "products", label: t.nav.products, href: withLang("/products", lang), path: "/products" },
+    { key: "difference", label: t.nav.difference, href: withLang("/taskopru", lang), path: "/taskopru" },
+    { key: "story", label: t.nav.story, href: withLang("/about", lang), path: "/about" },
+    { key: "quality", label: t.nav.quality, href: withLang("/quality", lang), path: "/quality" },
+    { key: "contact", label: t.nav.contact, href: withLang("/contact", lang), path: "/contact" },
   ];
 
   return (
@@ -66,26 +99,58 @@ export function SiteHeader({ lang }: { lang: LocaleCode }) {
 
         {/* ── Masaüstü navigasyon ── */}
         <nav className="ms-auto hidden items-center gap-1 md:flex">
-          {nav.map((item) =>
-            item.href ? (
+          {nav.map((item) => {
+            const isActive =
+              item.path !== null && isCurrentPath(pathname, item.path);
+
+            return item.href ? (
               <Link
                 key={item.key}
                 href={item.href}
-                className="rounded px-3 py-2 text-[13px] text-text-main transition-colors duration-[120ms] ease-out hover:bg-surface-subtle"
+                /*
+                 * aria-current GÖRSELDEN ÖNCE gelir: ekran okuyucu vurguyu
+                 * kalınlıktan ya da çizgiden anlayamaz, bu öznitelikten anlar.
+                 * Panelin sidebar'ı ve detay sekmeleri de aynı işareti kullanıyor.
+                 */
+                aria-current={isActive ? "page" : undefined}
+                className={[
+                  "relative rounded px-3 py-2 text-[13px] transition-colors duration-[120ms] ease-out",
+                  "hover:bg-surface-subtle",
+                  // Vurguyu RENK TEK BAŞINA taşımaz (DESIGN_SYSTEM.md §3):
+                  // kalınlık + altı çizgi birlikte çalışır.
+                  isActive
+                    ? "font-semibold text-text-main"
+                    : "text-text-muted hover:text-text-main",
+                ].join(" ")}
               >
                 {item.label}
+
+                {/*
+                  2px sage ray — panelin "seçili" jestinin aynısı (sidebar'da
+                  sol, detay sekmelerinde alt). Bağlantının İÇİNDE mutlak
+                  konumlu: kenarlık olarak verilseydi öğe 2px uzar ve pasif
+                  komşularıyla arasında dikey kayma olurdu.
+                  inset-x-3 = px-3, yani ray metnin altına hizalanır, hover
+                  zemininin tamamına değil.
+                */}
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-sage-deep"
+                  />
+                )}
               </Link>
             ) : (
               <span
                 key={item.key}
                 aria-disabled="true"
                 title={t.soonLabel}
-                className="cursor-default rounded px-3 py-2 text-[13px] text-text-muted"
+                className="cursor-default rounded px-3 py-2 text-[13px] text-text-faint"
               >
                 {item.label}
               </span>
-            ),
-          )}
+            );
+          })}
         </nav>
 
         {/* ── Sağ blok ── */}
@@ -121,13 +186,28 @@ export function SiteHeader({ lang }: { lang: LocaleCode }) {
           className="border-t border-border-light bg-card px-6 py-4 md:hidden"
         >
           <nav className="flex flex-col">
-            {nav.map((item) =>
-              item.href ? (
+            {nav.map((item) => {
+              const isActive =
+                item.path !== null && isCurrentPath(pathname, item.path);
+
+              return item.href ? (
                 <Link
                   key={item.key}
                   href={item.href}
                   onClick={() => setIsOpen(false)}
-                  className="border-b border-row-rule py-3 text-[14px] text-text-main"
+                  aria-current={isActive ? "page" : undefined}
+                  /*
+                   * Mobilde öğeler ALT ALTA ve her birinin zaten alt ayracı
+                   * var; ikinci bir alt çizgi ayraçla karışırdı. Bu yüzden ray
+                   * BAŞLANGIÇ kenarına alınıyor (border-s → RTL'de kendiliğinden
+                   * sağa geçer) ve metin ray kadar içeri kaydırılıyor.
+                   */
+                  className={[
+                    "border-b border-row-rule py-3 text-[14px] transition-colors duration-[120ms]",
+                    isActive
+                      ? "border-s-2 border-s-sage-deep ps-3 font-semibold text-text-main"
+                      : "text-text-muted",
+                  ].join(" ")}
                 >
                   {item.label}
                 </Link>
@@ -135,12 +215,12 @@ export function SiteHeader({ lang }: { lang: LocaleCode }) {
                 <span
                   key={item.key}
                   aria-disabled="true"
-                  className="cursor-default border-b border-row-rule py-3 text-[14px] text-text-muted"
+                  className="cursor-default border-b border-row-rule py-3 text-[14px] text-text-faint"
                 >
                   {item.label}
                 </span>
-              ),
-            )}
+              );
+            })}
           </nav>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
