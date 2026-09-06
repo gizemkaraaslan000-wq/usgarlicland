@@ -61,7 +61,25 @@ export default async function DashboardPage() {
   const oldestPendingDays = m?.rfq.oldestPendingAgeInDays ?? null;
 
   const languages = coverageResult.ok ? coverageResult.data.languages : [];
-  const completeLanguages = languages.filter((l) => l.completionPercent === 100).length;
+
+  /*
+   * "Aktif Diller" kartı YAYINDAKİ oranı gösterir, çevirmen ilerlemesini değil.
+   *
+   * Public paket yalnızca Approved değerleri yayınlar
+   * (TranslationRules.IsPublishable); onaylanmamış anahtar sitede kaynak dile
+   * düşer. Bu kart daha önce completionPercent'i gösteriyordu ve o oran
+   * NeedsReview'ü de sayar: panelde "EN %100" yazarken /api/public/translations/en
+   * 314 anahtarın 311'ini Türkçe döndürüyordu (ölçüldü). Panelin yalan
+   * söylememesi için ölçüt publishedPercent.
+   *
+   * Onay bekleyen sayısı ayrıca ipucunda söylenir: "%1" tek başına "çeviri yok"
+   * gibi okunur, oysa metin GİRİLMİŞ, yalnızca onay eksik — yapılacak iş bambaşka.
+   */
+  const publishedLanguages = languages.filter((l) => l.publishedPercent === 100).length;
+  const awaitingApproval = languages.reduce(
+    (sum, l) => sum + l.needsReviewCount + l.outdatedCount,
+    0,
+  );
 
   const metrics: Metric[] = [
     {
@@ -137,16 +155,21 @@ export default async function DashboardPage() {
       unavailable: !m,
     },
     {
-      label: "Aktif Diller",
+      label: "Yayındaki Diller",
       value: coverageResult.ok
-        ? `${completeLanguages} / ${languages.length}`
+        ? `${publishedLanguages} / ${languages.length}`
         : "—",
-      hint: coverageResult.ok
-        ? languages
-            .map((l) => `${l.languageCode.toUpperCase()} %${l.completionPercent}`)
-            .join(" · ")
-        : "Çeviri verisi alınamadı",
-      tone: coverageResult.ok ? "default" : "muted",
+      hint: !coverageResult.ok
+        ? "Çeviri verisi alınamadı"
+        : awaitingApproval > 0
+          ? `${languages
+              .map((l) => `${l.languageCode.toUpperCase()} %${l.publishedPercent}`)
+              .join(" · ")} — ${numberFormat.format(awaitingApproval)} çeviri onay bekliyor`
+          : languages
+              .map((l) => `${l.languageCode.toUpperCase()} %${l.publishedPercent}`)
+              .join(" · "),
+      // Onay bekleyen varsa bu bir İŞ'tir, nötr bilgi değil: kart uyarı tonuna geçer.
+      tone: !coverageResult.ok ? "muted" : awaitingApproval > 0 ? "warning" : "default",
     },
     {
       /*

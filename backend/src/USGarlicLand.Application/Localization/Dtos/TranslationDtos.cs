@@ -22,6 +22,15 @@ public record LanguageDto(
 /// Çeviri editörünün üst kartı: dil başına ilerleme.
 /// Panel bu değerleri metre olarak gösterir, bu yüzden yüzde SUNUCUDA hesaplanır —
 /// iki ekranın farklı yuvarlama yapması engellenir.
+///
+/// İKİ AYRI YÜZDE VAR, KARIŞTIRILMAMALI:
+///  • CompletionPercent — çevirmenin ilerlemesi. Draft ve NeedsReview de sayılır
+///    (TranslationRules.CountsAsTranslated), çünkü editörün önündeki iş bitmiştir.
+///  • PublishedPercent  — ziyaretçinin GERÇEKTEN gördüğü oran. Yalnızca Approved
+///    sayılır (TranslationRules.IsPublishable), çünkü public paket başka hiçbir
+///    durumu yayınlamaz; onaylanmamış anahtar sitede kaynak dile düşer.
+/// İkisi ayrı ayrı dönmezse panel "%100" derken site Türkçe gösterir; bu tam da
+/// TranslationRules'un başındaki uyarının anlattığı durumdur.
 /// </summary>
 public record LanguageCoverageDto(
     string LanguageCode,
@@ -34,7 +43,8 @@ public record LanguageCoverageDto(
     int NeedsReviewCount,
     int OutdatedCount,
     int ApprovedCount,
-    int CompletionPercent);
+    int CompletionPercent,
+    int PublishedPercent);
 
 public record TranslationCoverageDto(
     string SourceLanguageCode,

@@ -117,6 +117,19 @@ function CoverageCell({
           <span className="text-status-warning-fg">
             {numberFormat.format(language.outdatedCount)} dize güncel değil
           </span>
+        ) : language.needsReviewCount > 0 ? (
+          /*
+           * Onay bekleyen KARŞILANMIŞ SAYILMAZ.
+           *
+           * Public paket yalnızca Approved yayınlar; NeedsReview'de kalan bir
+           * dize sitede kaynak dile düşer. Bu satır önce yalnızca eksik ve
+           * eskimişe bakıyordu, dolayısıyla 311 dizesi onay bekleyen İngilizce
+           * için "Tüm dizeler karşılandı" yazıyordu — çevirmene yapacak iş
+           * kalmadığını söylüyordu, oysa asıl iş buydu.
+           */
+          <span className="text-status-warning-fg">
+            {numberFormat.format(language.needsReviewCount)} dize onay bekliyor
+          </span>
         ) : (
           <span className="text-text-muted">Tüm dizeler karşılandı</span>
         )}

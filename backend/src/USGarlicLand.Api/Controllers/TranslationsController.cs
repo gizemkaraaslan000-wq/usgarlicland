@@ -78,7 +78,11 @@ public class TranslationsController(AppDbContext db, TranslationBundleBuilder bu
                 CountOf(TranslationStatus.NeedsReview),
                 CountOf(TranslationStatus.Outdated),
                 CountOf(TranslationStatus.Approved),
-                TranslationRules.CompletionPercent(translated, totalKeys));
+                TranslationRules.CompletionPercent(translated, totalKeys),
+                // Yayındaki oran: yalnızca Approved. Aynı yuvarlama yardımcısı
+                // kullanılır ki iki yüzde farklı kurallarla yuvarlanmasın.
+                TranslationRules.CompletionPercent(
+                    CountOf(TranslationStatus.Approved), totalKeys));
         }).ToList();
 
         return Ok(new TranslationCoverageDto(source.Code, totalKeys, rows));

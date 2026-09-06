@@ -60,7 +60,10 @@ export interface LanguageCoverage {
   needsReviewCount: number;
   outdatedCount: number;
   approvedCount: number;
+  /** Çevirmen ilerlemesi — Draft ve NeedsReview de sayılır. */
   completionPercent: number;
+  /** Ziyaretçinin gerçekten gördüğü oran — yalnızca Approved sayılır. */
+  publishedPercent: number;
 }
 
 export interface TranslationCoverage {
