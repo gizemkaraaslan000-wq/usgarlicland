@@ -441,6 +441,24 @@ export function QuoteForm({
             errors={errors.phoneNumber}
           >
             {/* Alan kodu ve numara AYRI kolonlar; birleşik yazım sunucuda ayrıştırılamaz. */}
+            {/*
+              GENİŞLİK `basis-*` İLE VERİLİR, `w-*` İLE DEĞİL.
+
+              `inputClass()` içinde `w-full` var. Buraya `w-20` eklemek işe
+              YARAMIYORDU: iki sınıf da aynı Tailwind genişlik grubunda ve
+              kazananı sınıf özniteliğindeki sıra değil, üretilen CSS'teki sıra
+              belirliyor — `w-full` kazanıyordu. Sonuç ölçüldü: ülke kodu kutusu
+              327px'e (kapsayıcının tamamı) yayılıyor, numara kutusuna 26px
+              kalıyor ve satır ekranı 10px taşırıp yatay kaydırma açıyordu.
+
+              Esnek öğede `flex-basis`, `width`'i EZER (basis auto değilse taban
+              boyut odur). Bu yüzden genişlik basis ile, esneme ise grow/shrink
+              ile veriliyor; çakışma kalmıyor.
+
+              `min-w-0`: esnek öğenin varsayılan `min-width:auto` değeri
+              min-content'e çözülür ve girdi kutusunun kendi taban genişliği
+              küçülmeyi bloklar; sıfırlanmazsa numara kutusu yine taşırır.
+            */}
             <div className="flex gap-2">
               <input
                 id="phoneCountryCode"
@@ -449,7 +467,7 @@ export function QuoteForm({
                 placeholder="+49"
                 dir="ltr"
                 aria-label={tr("quote.field.phone.codearia", "Telefon ülke kodu")}
-                className={`${inputClass(errors.phoneCountryCode)} w-20 shrink-0`}
+                className={`${inputClass(errors.phoneCountryCode)} basis-20 shrink-0 grow-0`}
               />
               <input
                 id="phoneNumber"
@@ -458,7 +476,7 @@ export function QuoteForm({
                 dir="ltr"
                 autoComplete="tel-national"
                 aria-label={tr("quote.field.phone.numberaria", "Telefon numarası")}
-                className={inputClass(errors.phoneNumber)}
+                className={`${inputClass(errors.phoneNumber)} min-w-0 grow`}
               />
             </div>
           </Field>
@@ -598,6 +616,7 @@ export function QuoteForm({
             name="volumeAmount"
             errors={errors.volumeAmount}
           >
+            {/* Genişlik basis ile — gerekçe telefon alanındaki notta. */}
             <div className="flex gap-2">
               <input
                 id="volumeAmount"
@@ -605,14 +624,14 @@ export function QuoteForm({
                 value={form.volumeAmount}
                 onChange={(e) => set("volumeAmount", e.target.value)}
                 dir="ltr"
-                className={`${inputClass(errors.volumeAmount)} tabular-nums`}
+                className={`${inputClass(errors.volumeAmount)} tabular-nums min-w-0 grow`}
               />
               <select
                 value={form.volumeUnit}
                 onChange={(e) => set("volumeUnit", e.target.value as VolumeUnit)}
                 aria-label={tr("quote.field.volume.unitaria", "Miktar birimi")}
                 dir="ltr"
-                className={`${inputClass(undefined)} w-[52%] shrink-0`}
+                className={`${inputClass(undefined)} basis-[52%] shrink-0 grow-0`}
               >
                 {VOLUME_UNITS.map((unit) => (
                   <option key={unit.value} value={unit.value}>
