@@ -163,6 +163,176 @@ public class DashboardController(AppDbContext db) : ControllerBase
     }
 
     /// <summary>
+    /// Analitik bölümü: eğilim, ürün talebi, ülke ve dil dağılımı.
+    ///
+    /// SORGU BÜTÇESİ: dört sorgu, hepsi son 12 ayla sınırlı.
+    ///   1. Penceredeki taleplerin (CreatedAt, CountryId, SubmittedLanguageId)
+    ///      üçlüsü — eğilim, ülke ve dil dağılımı bu TEK listeden bellekte
+    ///      türetilir. Talep tablosu küçüktür (yılda birkaç yüz kayıt), üç ayrı
+    ///      GROUP BY sorgusu yerine bir taramanın üzerinde dolaşmak daha ucuz
+    ///      ve üç metrik aynı ANIN görüntüsü olur.
+    ///   2. Ürün kalemleri gruplu (ürün başına talep adedi, ilk 5).
+    ///   3–4. Ülke ve dil adları — yalnızca dağılımda geçen kimlikler için.
+    ///
+    /// NEDEN 12 AY: panelin sorusu "son dönemde ne oluyor"; tüm zamanların
+    /// toplamı zaten /metrics'te. Pencere sabit, çünkü tarih aralığını
+    /// parametre yapmak filtre arayüzü ister ve o arayüz henüz yok.
+    /// </summary>
+    [HttpGet("analytics")]
+    [ProducesResponseType(typeof(DashboardAnalyticsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<DashboardAnalyticsDto>> GetAnalytics(CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(now);
+
+        // Aylık eksen: bu ay dahil geriye 12 ay. Haftalık: bu hafta dahil 12 hafta.
+        // Pencere başı, iki eksenin daha erken olanıdır ki tek sorgu ikisini de beslesin.
+        var monthStart = new DateOnly(today.Year, today.Month, 1).AddMonths(-11);
+        var weekStart = StartOfIsoWeek(today).AddDays(-7 * 11);
+        var windowStart = monthStart < weekStart ? monthStart : weekStart;
+        var windowStartUtc = windowStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+        // ── SORGU 1/4: penceredeki talepler ──
+        var requests = await db.QuoteRequests.AsNoTracking()
+            .Where(q => q.CreatedAt >= windowStartUtc)
+            .Select(q => new RequestStamp(q.CreatedAt, q.CountryId, q.SubmittedLanguageId))
+            .ToListAsync(ct);
+
+        // ── Eğilim: her dönem, sıfırlar dahil ──
+        var weekly = Enumerable.Range(0, 12)
+            .Select(i => weekStart.AddDays(7 * i))
+            .Select(start =>
+            {
+                var end = start.AddDays(7);
+                var count = requests.Count(r =>
+                    DateOnly.FromDateTime(r.CreatedAt) >= start &&
+                    DateOnly.FromDateTime(r.CreatedAt) < end);
+                return new DashboardTrendPointDto(start, count);
+            })
+            .ToList();
+
+        var monthly = Enumerable.Range(0, 12)
+            .Select(i => monthStart.AddMonths(i))
+            .Select(start =>
+            {
+                var end = start.AddMonths(1);
+                var count = requests.Count(r =>
+                    DateOnly.FromDateTime(r.CreatedAt) >= start &&
+                    DateOnly.FromDateTime(r.CreatedAt) < end);
+                return new DashboardTrendPointDto(start, count);
+            })
+            .ToList();
+
+        // Ülke/dil dağılımı ile ürün sıralaması AYLIK pencereye göre: haftalık
+        // pencere daha dar ve "son 12 ayda en çok isteyen ülke" sorusunun
+        // doğal kapsamı 12 aydır.
+        var inMonthlyWindow = requests
+            .Where(r => DateOnly.FromDateTime(r.CreatedAt) >= monthStart)
+            .ToList();
+
+        // ── SORGU 2/4: ürün talebi ──
+        // Bir talepte aynı ürün iki kez seçilemez (form onay kutusu), dolayısıyla
+        // kalem adedi = o ürünü isteyen talep adedi.
+        var monthStartUtc = monthStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        // Gruplu projeksiyon ANONİM tipe: EF Core, GroupBy sonucunu konumsal
+        // record kurucusuna çeviremiyor (ölçüldü: "could not be translated").
+        // DTO bellekte kurulur; SQL'e giden şey yalnızca gruplama ve sayım.
+        var topProductRows = await db.QuoteRequestItems.AsNoTracking()
+            .Where(i => i.QuoteRequest.CreatedAt >= monthStartUtc)
+            .GroupBy(i => new { i.ProductId, i.Product.Sku, i.Product.Slug })
+            .Select(g => new
+            {
+                g.Key.ProductId,
+                g.Key.Sku,
+                g.Key.Slug,
+                RequestCount = g.Count(),
+            })
+            .OrderByDescending(p => p.RequestCount)
+            .ThenBy(p => p.Sku)
+            .Take(5)
+            .ToListAsync(ct);
+
+        var topProducts = topProductRows
+            .Select(p => new DashboardProductDemandDto(p.ProductId, p.Sku, p.Slug, p.RequestCount))
+            .ToList();
+
+        // ── Ülke dağılımı ──
+        var countryCounts = inMonthlyWindow
+            .GroupBy(r => r.CountryId)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        // ── SORGU 3/4: ülke adları (yalnızca geçenler) ──
+        var countryIds = countryCounts.Keys.ToArray();
+        var countryNames = countryIds.Length == 0
+            ? []
+            : await db.Countries.AsNoTracking()
+                .Where(c => countryIds.Contains(c.Id))
+                .Select(c => new { c.Id, c.IsoAlpha2, c.NameTr })
+                .ToListAsync(ct);
+
+        var countries = countryNames
+            .Select(c => new DashboardCountryDemandDto(c.Id, c.IsoAlpha2, c.NameTr, countryCounts[c.Id]))
+            .OrderByDescending(c => c.RequestCount)
+            .ThenBy(c => c.NameTr)
+            .ToList();
+
+        // ── Dil dağılımı ──
+        // SubmittedLanguageId null olabilir (eski/elle girilmiş kayıt). O satır
+        // "?" koduyla taşınır ve panelde "bilinmiyor" diye görünür — düşürülürse
+        // dağılım toplamı talep toplamıyla tutmaz ve okuyucu farkı açıklayamaz.
+        // Sözlük yalnızca DOLU kimliklerle kurulur: Dictionary<int?,…> null
+        // anahtarı ne eklemede ne aramada kabul eder (TryGetValue(null) bile
+        // ArgumentNullException atıyor — ölçüldü). Bilinmeyen dil ayrı sayılır.
+        var languageCounts = inMonthlyWindow
+            .Where(r => r.SubmittedLanguageId.HasValue)
+            .GroupBy(r => r.SubmittedLanguageId!.Value)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        var unknownLanguageCount = inMonthlyWindow.Count(r => !r.SubmittedLanguageId.HasValue);
+
+        // ── SORGU 4/4: dil adları ──
+        var languageIds = languageCounts.Keys.ToArray();
+        var languageNames = languageIds.Length == 0
+            ? []
+            : await db.Languages.AsNoTracking()
+                .Where(l => languageIds.Contains(l.Id))
+                .Select(l => new { l.Id, l.Code, l.NativeName })
+                .ToListAsync(ct);
+
+        var languages = languageNames
+            .Select(l => new DashboardLanguageDemandDto(l.Code, l.NativeName, languageCounts[l.Id]))
+            .ToList();
+
+        if (unknownLanguageCount > 0)
+            languages.Add(new DashboardLanguageDemandDto("?", "Bilinmiyor", unknownLanguageCount));
+
+        languages = languages
+            .OrderByDescending(l => l.RequestCount)
+            .ThenBy(l => l.Code)
+            .ToList();
+
+        return Ok(new DashboardAnalyticsDto(
+            new DashboardTrendDto(weekly, monthly),
+            topProducts,
+            countries,
+            languages,
+            windowStartUtc,
+            inMonthlyWindow.Count,
+            now));
+    }
+
+    /// <summary>ISO 8601 hafta başı: pazartesi.</summary>
+    private static DateOnly StartOfIsoWeek(DateOnly date)
+    {
+        // DayOfWeek: Sunday=0 … Saturday=6. Pazartesiden uzaklık: (gün + 6) % 7.
+        var offset = ((int)date.DayOfWeek + 6) % 7;
+        return date.AddDays(-offset);
+    }
+
+    /// <summary>Pencere sorgusunun satırı — dışarı sızmaz.</summary>
+    private sealed record RequestStamp(DateTime CreatedAt, int CountryId, int? SubmittedLanguageId);
+
+    /// <summary>
     /// Gruplu RFQ sorgusunun satırı — dışarı sızmaz, DTO değildir.
     /// EF projeksiyonunda kullanıldığı için konumsal record: sütun sırası
     /// SELECT sırasıyla birebir eşleşir.

@@ -288,6 +288,9 @@ export function QuoteForm({
       requestsSamples: form.requestsSamples,
       consentGiven: form.consentGiven,
       productIds: form.productIds,
+      // Sayfanın dili — alıcı formu hangi dilde doldurdu. Panelin "Formun
+      // Dili" dağılımı buradan beslenir; gönderilmezse satır "bilinmiyor" olur.
+      languageCode: lang,
     };
 
     const fail = (fields: FieldErrors, general: string[]) => {

@@ -207,6 +207,21 @@ public class QuoteRequestsController(AppDbContext db, ICurrentUserProvider curre
 
         var now = DateTime.UtcNow;
 
+        /*
+         * Formun dili → Language.Id. Yalnızca AKTİF ve tanınan kod eşlenir;
+         * eşleşmezse null — kayıt yine açılır, panel o satırı "bilinmiyor"
+         * olarak sayar. Küçük harfe çevrilir: istemci "EN" de gönderebilir.
+         */
+        int? submittedLanguageId = null;
+        if (!string.IsNullOrWhiteSpace(request.LanguageCode))
+        {
+            var code = request.LanguageCode.Trim().ToLowerInvariant();
+            submittedLanguageId = await db.Languages
+                .Where(l => l.IsActive && l.Code == code)
+                .Select(l => (int?)l.Id)
+                .FirstOrDefaultAsync(ct);
+        }
+
         var entity = new QuoteRequest
         {
             ReferenceNo = await GenerateReferenceNoAsync(country!.Id, country.IsoAlpha2, now.Year, ct),
@@ -238,6 +253,7 @@ public class QuoteRequestsController(AppDbContext db, ICurrentUserProvider curre
 
             Status = QuoteRequestStatus.New,
             Source = QuoteRequestSource.WebForm,
+            SubmittedLanguageId = submittedLanguageId,
 
             // Spam analizi için istemci imzası; kişisel veri değil, güvenlik kaydıdır.
             IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),

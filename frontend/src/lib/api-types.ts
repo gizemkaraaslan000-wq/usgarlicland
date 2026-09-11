@@ -376,6 +376,55 @@ export interface DashboardMetrics {
   generatedAt: string;
 }
 
+// ─────────────────────── Panel analitiği ───────────────────────
+// Kaynak: USGarlicLand.Application/Dashboard/Dtos/DashboardAnalyticsDtos.cs
+// GET /api/dashboard/analytics — son 12 ay/hafta, dört SQL sorgusu.
+
+export interface TrendPoint {
+  /** "yyyy-aa-gg". Hafta için pazartesi, ay için ayın 1'i. */
+  periodStart: string;
+  count: number;
+}
+
+export interface DashboardTrend {
+  /** 12 nokta, en eskiden yeniye; sıfırlar dahil. */
+  weekly: TrendPoint[];
+  monthly: TrendPoint[];
+}
+
+export interface ProductDemand {
+  productId: number;
+  sku: string;
+  slug: string;
+  requestCount: number;
+}
+
+export interface CountryDemand {
+  countryId: number;
+  isoAlpha2: string;
+  nameTr: string;
+  requestCount: number;
+}
+
+export interface LanguageDemand {
+  /** "?" = formun dili kaydedilmemiş; satır gizlenmez, "bilinmiyor" yazılır. */
+  code: string;
+  nativeName: string;
+  requestCount: number;
+}
+
+export interface DashboardAnalytics {
+  trend: DashboardTrend;
+  /** En fazla 5, azalan. */
+  topProducts: ProductDemand[];
+  countries: CountryDemand[];
+  languages: LanguageDemand[];
+  windowStartUtc: string;
+  /** Son 12 aydaki toplam talep — yüzde paydası. */
+  totalInWindow: number;
+  generatedAt: string;
+}
+
 // ─────────────────────────── Medya kütüphanesi ───────────────────────────
 // Kaynak: USGarlicLand.Application/Media/Dtos/MediaDtos.cs
 

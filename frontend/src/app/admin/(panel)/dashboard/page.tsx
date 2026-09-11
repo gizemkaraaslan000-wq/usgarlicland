@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { apiGet } from "@/lib/api";
+import Link from "next/link";
 import type {
   AuthenticatedUser,
+  DashboardAnalytics,
   DashboardMetrics,
   PagedResult,
   QuoteRequestListItem,
@@ -9,6 +11,8 @@ import type {
 } from "@/lib/api-types";
 import { MetricStrip, type Metric } from "@/components/admin/MetricStrip";
 import { RfqTable } from "@/components/admin/RfqTable";
+import { DemandBars } from "@/components/admin/analytics/DemandBars";
+import { TrendChart } from "@/components/admin/analytics/TrendChart";
 import { Topbar } from "@/components/admin/Topbar";
 
 export const metadata: Metadata = {
@@ -22,7 +26,29 @@ const currencyFormat = new Intl.NumberFormat("tr-TR", {
   maximumFractionDigits: 0,
 });
 
-export default async function DashboardPage() {
+/**
+ * Eğilim grafiğinin çözünürlüğü ADRESTE yaşar (`?egilim=hafta|ay`), istemci
+ * state'inde değil — panelin diğer ekranlarıyla aynı sözleşme: sayfa sunucu
+ * bileşeni kalır, seçim paylaşılabilir, geri tuşu çalışır. İki seri de tek
+ * istekte gelir; sekme yalnızca hangisinin çizileceğini seçer.
+ */
+const EGILIMLER = [
+  { id: "hafta", label: "Haftalık", aciklama: "Son 12 hafta" },
+  { id: "ay", label: "Aylık", aciklama: "Son 12 ay" },
+] as const;
+
+type Egilim = (typeof EGILIMLER)[number]["id"];
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const rawEgilim = (await searchParams).egilim;
+  const egilimParam = Array.isArray(rawEgilim) ? rawEgilim[0] : rawEgilim;
+  // Tanınmayan değer sessizce varsayılana düşer; elle yazılmış ?egilim=x hata değildir.
+  const egilim: Egilim =
+    EGILIMLER.find((e) => e.id === egilimParam)?.id ?? "hafta";
   /*
    * Metrikler SUNUCUDAN gelir (Faz 7: GET /api/dashboard/metrics).
    *
@@ -34,14 +60,20 @@ export default async function DashboardPage() {
    * Tablo için ayrı bir liste çağrısı DURUYOR: metrik ucu sayı döndürür,
    * satır döndürmez.
    */
-  const [metricsResult, rfqResult, coverageResult, meResult] = await Promise.all([
-    apiGet<DashboardMetrics>("/api/dashboard/metrics"),
-    apiGet<PagedResult<QuoteRequestListItem>>(
-      "/api/quoterequests?Page=1&PageSize=25&SortBy=CreatedAt&SortDescending=true",
-    ),
-    apiGet<TranslationCoverage>("/api/translations/coverage"),
-    apiGet<AuthenticatedUser>("/api/auth/me"),
-  ]);
+  const [metricsResult, rfqResult, coverageResult, meResult, analyticsResult] =
+    await Promise.all([
+      apiGet<DashboardMetrics>("/api/dashboard/metrics"),
+      apiGet<PagedResult<QuoteRequestListItem>>(
+        "/api/quoterequests?Page=1&PageSize=25&SortBy=CreatedAt&SortDescending=true",
+      ),
+      apiGet<TranslationCoverage>("/api/translations/coverage"),
+      apiGet<AuthenticatedUser>("/api/auth/me"),
+      // Analitik AYRI uç: eğilim/ dağılım sorguları metrik şeridinden bağımsız
+      // çalışsın; biri yavaşlarsa diğeri beklemesin.
+      apiGet<DashboardAnalytics>("/api/dashboard/analytics"),
+    ]);
+
+  const analytics = analyticsResult.ok ? analyticsResult.data : null;
 
   const rfqs = rfqResult.ok ? rfqResult.data.items : [];
   const m = metricsResult.ok ? metricsResult.data : null;
@@ -199,6 +231,137 @@ export default async function DashboardPage() {
       <main className="mx-auto max-w-[1440px] p-6">
         <MetricStrip metrics={metrics} />
 
+        {/* ══════════════ Analitik ══════════════ */}
+        {/*
+          Izgara: masaüstünde eğilim geniş (2/3) + ürünler dar (1/3), altında
+          ülke ve dil yan yana. Dar ekranda hepsi tek kolon, hiçbir grafik
+          yatay kaydırma üretmez — sütunlar ve çubuklar yüzde tabanlı.
+        */}
+        <section
+          aria-labelledby="analitik-baslik"
+          className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3"
+        >
+          <h2 id="analitik-baslik" className="sr-only">Analitik</h2>
+
+          {/* ── Eğilim ── */}
+          <AnalyticsCard
+            title="Talep Eğilimi"
+            hint={
+              analytics
+                ? `${EGILIMLER.find((e) => e.id === egilim)!.aciklama} · ${numberFormat.format(
+                    analytics.totalInWindow,
+                  )} talep son 12 ayda`
+                : "Veri alınamadı"
+            }
+            className="lg:col-span-2"
+            aside={
+              <nav aria-label="Eğilim çözünürlüğü" className="inline-flex overflow-hidden rounded border border-border-light">
+                {EGILIMLER.map((e, i) => {
+                  const aktif = e.id === egilim;
+                  return (
+                    <Link
+                      key={e.id}
+                      href={e.id === "hafta" ? "/admin/dashboard" : `/admin/dashboard?egilim=${e.id}`}
+                      scroll={false}
+                      aria-current={aktif ? "page" : undefined}
+                      className={[
+                        "h-8 px-3 text-[12px] font-semibold leading-8 transition-colors",
+                        i > 0 ? "border-s border-border-light" : "",
+                        aktif
+                          ? "bg-sage-deep text-card"
+                          : "bg-card text-text-muted hover:bg-surface-subtle hover:text-text-main",
+                      ].join(" ")}
+                    >
+                      {e.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+            }
+          >
+            {!analytics ? (
+              <AnalyticsFailure message={analyticsResult.ok ? "" : analyticsResult.error} />
+            ) : (
+              <TrendChart
+                points={egilim === "hafta" ? analytics.trend.weekly : analytics.trend.monthly}
+                granularity={egilim}
+              />
+            )}
+          </AnalyticsCard>
+
+          {/* ── En çok istenen ürünler ── */}
+          <AnalyticsCard
+            title="En Çok İstenen Ürünler"
+            hint={analytics ? "Son 12 ay · talep adedine göre ilk 5" : "Veri alınamadı"}
+          >
+            {!analytics ? (
+              <AnalyticsFailure message={analyticsResult.ok ? "" : analyticsResult.error} />
+            ) : (
+              <DemandBars
+                rows={analytics.topProducts.map((p) => ({
+                  key: String(p.productId),
+                  code: p.sku,
+                  label: p.slug,
+                  count: p.requestCount,
+                }))}
+                total={analytics.totalInWindow}
+                emptyTitle="Henüz ürün talebi yok"
+                emptyBody="Teklif formundan ilk ürün seçimi geldiğinde sıralama burada oluşacak."
+              />
+            )}
+          </AnalyticsCard>
+
+          {/* ── Ülke dağılımı ── */}
+          <AnalyticsCard
+            title="Ülkeye Göre Talep"
+            hint={
+              analytics
+                ? `Son 12 ay · ${numberFormat.format(analytics.countries.length)} ülke`
+                : "Veri alınamadı"
+            }
+            className="lg:col-span-2"
+          >
+            {!analytics ? (
+              <AnalyticsFailure message={analyticsResult.ok ? "" : analyticsResult.error} />
+            ) : (
+              <DemandBars
+                rows={analytics.countries.map((c) => ({
+                  key: String(c.countryId),
+                  code: c.isoAlpha2,
+                  label: c.nameTr,
+                  count: c.requestCount,
+                }))}
+                total={analytics.totalInWindow}
+                emptyTitle="Henüz talep yok"
+                emptyBody="Talep geldikçe hangi pazardan geldiği burada görünecek."
+              />
+            )}
+          </AnalyticsCard>
+
+          {/* ── Dil dağılımı ── */}
+          <AnalyticsCard
+            title="Formun Dili"
+            hint={analytics ? "Alıcı formu hangi dilde doldurdu" : "Veri alınamadı"}
+          >
+            {!analytics ? (
+              <AnalyticsFailure message={analyticsResult.ok ? "" : analyticsResult.error} />
+            ) : (
+              <DemandBars
+                rows={analytics.languages.map((l) => ({
+                  key: l.code,
+                  code: l.code === "?" ? undefined : l.code,
+                  label: l.nativeName,
+                  count: l.requestCount,
+                }))}
+                total={analytics.totalInWindow}
+                scale="total"
+                emptyTitle="Henüz talep yok"
+                emptyBody="Vitrin dört dilde yayında; talep geldikçe tercih edilen dil burada görünecek."
+              />
+            )}
+          </AnalyticsCard>
+        </section>
+
         <section className="mt-6 overflow-hidden rounded border border-border-light bg-card">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-light px-6 py-4">
             <div>
@@ -227,6 +390,51 @@ export default async function DashboardPage() {
         </section>
       </main>
     </>
+  );
+}
+
+/**
+ * Analitik kartı — paneldeki diğer kartlarla AYNI kabuk: 1px border-light
+ * kenarlık, beyaz zemin, üstte 15px/600 başlık + 12px muted ipucu satırı,
+ * gövde p-6. Yeni bir kart stili icat edilmedi; MetricStrip ve RfqTable
+ * kabuğunun aynısı.
+ */
+function AnalyticsCard({
+  title,
+  hint,
+  aside,
+  className = "",
+  children,
+}: {
+  title: string;
+  hint: string;
+  aside?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <article className={`flex flex-col rounded border border-border-light bg-card ${className}`}>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-light px-6 py-4">
+        <div className="min-w-0">
+          <h3 className="text-[15px] font-semibold text-text-main">{title}</h3>
+          <p className="mt-0.5 text-[12px] text-text-muted">{hint}</p>
+        </div>
+        {aside}
+      </header>
+      <div className="flex-1 p-6">{children}</div>
+    </article>
+  );
+}
+
+/** Analitik ucu yanıt vermediğinde — boş durumla KARIŞTIRILMAZ. */
+function AnalyticsFailure({ message }: { message: string }) {
+  return (
+    <div className="rounded border border-border-light bg-surface-subtle px-4 py-8 text-center">
+      <p className="text-[13px] font-medium text-status-danger-fg">Analitik verisi alınamadı</p>
+      {message && (
+        <p className="mx-auto mt-2 max-w-md font-mono text-[11px] text-text-muted">{message}</p>
+      )}
+    </div>
   );
 }
 

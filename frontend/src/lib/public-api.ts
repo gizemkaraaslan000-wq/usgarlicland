@@ -348,6 +348,12 @@ export interface CreateQuoteRequestBody {
   requestsSamples: boolean;
   consentGiven: boolean;
   productIds: number[];
+  /**
+   * Formun gönderildiği dil. Sunucu tanımıyorsa kaydı DÜŞÜRMEZ, alanı boş
+   * bırakır — panelde "bilinmiyor" görünür. Önceden hiç gönderilmiyordu ve
+   * hangi pazarın hangi dilde yazdığı bilgisi kayboluyordu.
+   */
+  languageCode?: string;
 }
 
 /** 201 yanıtı — MAKBUZ. Panel alanları (iç not, atanan kişi) bilinçli olarak yok. */

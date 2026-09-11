@@ -253,6 +253,19 @@ public record CreateQuoteRequestRequest
     /// </summary>
     [Required, MinLength(1, ErrorMessage = "En az bir ürün seçilmelidir.")]
     public int[] ProductIds { get; init; } = [];
+
+    /// <summary>
+    /// Formun gönderildiği dil ("tr" | "en" | "de" | "ar"). İSTEĞE BAĞLI ve
+    /// doğrulanmaz: tanınmayan/boş kod kaydı reddetmez, SubmittedLanguageId
+    /// null kalır ve panel "bilinmiyor" der. Talebi dil bilgisi yüzünden
+    /// düşürmek, alıcıyı kaybetmek demek olurdu.
+    ///
+    /// Bu alan önce YOKTU: kolon şemada duruyordu ama hiçbir istek onu
+    /// doldurmuyordu — panelin "Formun Dili" dağılımı tamamen boştu (ölçüldü:
+    /// 14 kaydın 14'ünde null).
+    /// </summary>
+    [MaxLength(5)]
+    public string? LanguageCode { get; init; }
 }
 
 /// <summary>
