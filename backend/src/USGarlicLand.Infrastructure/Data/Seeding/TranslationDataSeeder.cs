@@ -184,6 +184,7 @@ internal static class TranslationDataSeeder
         .. TranslationSeedQuoteForm.Strings,
         .. TranslationSeedProductTabs.Strings,
         .. TranslationSeedShowcase.Strings,
+        .. TranslationSeedLibrary.Strings,
     ];
 
     public static Task<int> SeedAsync(AppDbContext db, CancellationToken ct) =>

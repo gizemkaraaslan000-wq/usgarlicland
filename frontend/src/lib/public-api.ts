@@ -422,3 +422,56 @@ export function getPublicFeatures(
 export function getPublicCounters(lang: LocaleCode): Promise<PublicSiteCounter[] | null> {
   return publicGet<PublicSiteCounter[]>(`/api/public/counters?lang=${lang}`);
 }
+
+export interface PublicCatalogItem {
+  slug: string;
+  title: string;
+  coverUrl: string;
+  targetType: "File" | "Link";
+  /** Dosya hedefinde uygulama ucu, bağlantı hedefinde dış adres. */
+  targetUrl: string;
+  fileSizeBytes: number | null;
+  pageCount: number | null;
+}
+
+export interface PublicAlbumSummary {
+  slug: string;
+  title: string;
+  coverUrl: string;
+  photoCount: number;
+}
+
+export interface PublicAlbumPhoto {
+  url: string;
+  altText: string | null;
+}
+
+export interface PublicAlbumDetail {
+  slug: string;
+  title: string;
+  metaDescription: string | null;
+  coverUrl: string;
+  photos: PublicAlbumPhoto[];
+}
+
+export function getPublicCatalogs(lang: LocaleCode): Promise<PublicCatalogItem[] | null> {
+  return publicGet<PublicCatalogItem[]>(`/api/public/catalogs?lang=${encodeURIComponent(lang)}`);
+}
+
+export function getPublicAlbums(
+  lang: LocaleCode,
+  onlyHome = false,
+): Promise<PublicAlbumSummary[] | null> {
+  return publicGet<PublicAlbumSummary[]>(
+    `/api/public/albums?lang=${encodeURIComponent(lang)}${onlyHome ? "&onlyHome=true" : ""}`,
+  );
+}
+
+export function getPublicAlbum(
+  slug: string,
+  lang: LocaleCode,
+): Promise<PublicAlbumDetail | null> {
+  return publicGet<PublicAlbumDetail>(
+    `/api/public/albums/${encodeURIComponent(slug)}?lang=${encodeURIComponent(lang)}`,
+  );
+}

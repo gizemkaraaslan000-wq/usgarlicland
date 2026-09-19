@@ -58,6 +58,8 @@ export function SiteFooter({
     // SSS başlıktaki menüde DEĞİL: yedi öğelik bir menü dar ekranda taşıyordu.
     // Sayfaya ana sayfadaki soru şeridinden ve buradan gidilir.
     { key: "faq", label: t.nav.faq, href: withLang("/sss", lang) },
+    { key: "catalog", label: t.nav.catalog, href: withLang("/e-katalog", lang) },
+    { key: "gallery", label: t.nav.gallery, href: withLang("/foto-galeri", lang) },
   ];
 
   return (

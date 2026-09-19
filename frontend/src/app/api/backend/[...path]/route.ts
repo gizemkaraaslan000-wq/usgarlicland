@@ -28,6 +28,7 @@ const ALLOWED_PREFIXES = [
   "api/contactmessages",
   "api/users",
   "api/showcase",
+  "api/library",
 ];
 
 function isAllowed(path: string): boolean {

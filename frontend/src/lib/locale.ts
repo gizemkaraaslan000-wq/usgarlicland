@@ -83,6 +83,8 @@ export interface ChromeStrings {
     quality: string;
     contact: string;
     faq: string;
+    catalog: string;
+    gallery: string;
   };
   requestQuote: string;
   viewProducts: string;
@@ -125,6 +127,8 @@ const TR: ChromeStrings = {
     quality: "Kalite ve İhracat",
     contact: "İletişim",
     faq: "Sık Sorulan Sorular",
+    catalog: "E-Katalog",
+    gallery: "Foto Galeri",
   },
   requestQuote: "Teklif İsteyin",
   viewProducts: "Ürünleri İnceleyin",
@@ -158,6 +162,8 @@ const EN: ChromeStrings = {
     quality: "Quality & Export",
     contact: "Contact",
     faq: "FAQ",
+    catalog: "Catalogues",
+    gallery: "Photo Gallery",
   },
   requestQuote: "Request a Quote",
   viewProducts: "View Products",
@@ -191,6 +197,8 @@ const DE: ChromeStrings = {
     quality: "Qualität und Export",
     contact: "Kontakt",
     faq: "Häufige Fragen",
+    catalog: "Kataloge",
+    gallery: "Fotogalerie",
   },
   requestQuote: "Angebot anfordern",
   viewProducts: "Produkte ansehen",
@@ -224,6 +232,8 @@ const AR: ChromeStrings = {
     quality: "الجودة والتصدير",
     contact: "اتصل بنا",
     faq: "الأسئلة الشائعة",
+    catalog: "الكتالوجات",
+    gallery: "معرض الصور",
   },
   requestQuote: "اطلب عرض سعر",
   viewProducts: "تصفح المنتجات",

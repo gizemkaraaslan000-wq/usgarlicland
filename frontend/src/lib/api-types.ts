@@ -754,3 +754,82 @@ export interface UpsertSiteCounterBody {
   isAnimated: boolean;
   isPublished: boolean;
 }
+
+/* ── Kataloglar ve Foto Galeri ────────────────────────────────────────── */
+
+export type CatalogTargetType = "File" | "Link";
+
+export interface CatalogItem {
+  id: number;
+  slug: string;
+  title: string | null;
+  coverMediaAssetId: number;
+  coverUrl: string | null;
+  targetType: CatalogTargetType;
+  fileMediaAssetId: number | null;
+  fileUrl: string | null;
+  fileSizeBytes: number | null;
+  fileOriginalName: string | null;
+  pageCount: number | null;
+  linkUrl: string | null;
+  languageId: number | null;
+  languageCode: string | null;
+  sortOrder: number;
+  isPublished: boolean;
+  /** Hedefi boş ya da çözülemeyen katalog listede işaretlenir. */
+  targetIsResolvable: boolean;
+  approvedLanguageCount: number;
+  totalLanguageCount: number;
+}
+
+export interface UpsertCatalogBody {
+  title: string;
+  coverMediaAssetId: number;
+  targetType: CatalogTargetType;
+  fileMediaAssetId: number | null;
+  linkUrl: string | null;
+  languageId: number | null;
+  isPublished: boolean;
+}
+
+export interface PhotoAlbumListItem {
+  id: number;
+  slug: string;
+  title: string | null;
+  coverUrl: string | null;
+  photoCount: number;
+  sortOrder: number;
+  showOnHome: boolean;
+  isPublished: boolean;
+  approvedLanguageCount: number;
+  totalLanguageCount: number;
+}
+
+export interface AlbumPhoto {
+  id: number;
+  mediaAssetId: number;
+  url: string;
+  altText: string | null;
+  sortOrder: number;
+}
+
+export interface PhotoAlbumDetail {
+  id: number;
+  slug: string;
+  title: string | null;
+  metaDescription: string | null;
+  coverMediaAssetId: number | null;
+  coverUrl: string | null;
+  sortOrder: number;
+  showOnHome: boolean;
+  isPublished: boolean;
+  photos: AlbumPhoto[];
+}
+
+export interface UpsertPhotoAlbumBody {
+  title: string;
+  metaDescription: string | null;
+  coverMediaAssetId: number | null;
+  showOnHome: boolean;
+  isPublished: boolean;
+}
