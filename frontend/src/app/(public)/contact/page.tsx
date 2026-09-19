@@ -1,10 +1,24 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ContactForm } from "@/components/public/ContactForm";
 import { PublicShell } from "@/components/public/PublicShell";
+import { API_BASE_URL } from "@/lib/auth";
 import { chrome, resolveLocale, withLang, type LocaleCode } from "@/lib/locale";
 import { getPublicCompany, type PublicCompany } from "@/lib/public-api";
-import { getTranslations, hasUntranslated, translator } from "@/lib/translations";
+import {
+  getTranslations,
+  hasUntranslated,
+  translator,
+  type TranslationBundle,
+} from "@/lib/translations";
+
+/**
+ * Tarayıcının gördüğü backend kökü — teklif formuyla AYNI değişken
+ * (`NEXT_PUBLIC_API_BASE_URL`). İletişim formu istemcide doğrudan backend'e
+ * POST eder; tanımlı değilse geliştirmedeki gibi sunucu tarafı adrese düşer.
+ */
+const BROWSER_API_ORIGIN = process.env.NEXT_PUBLIC_API_BASE_URL ?? API_BASE_URL;
 
 /**
  * İletişim — /contact
@@ -20,17 +34,11 @@ import { getTranslations, hasUntranslated, translator } from "@/lib/translations
  *     pahalıya mal olur. Aynı kural altbilgide de uygulanıyor (SiteFooter).
  *     Bu değerler ÇEVİRİ ANAHTARINA DA BAĞLANMAZ; yalnızca etiketleri çevrilir.
  *
- *  2. İLETİŞİM FORMU YALNIZCA ARAYÜZDÜR VE BUNU SÖYLER. Veritabanında
- *     `ContactMessage` tablosu var, ancak onu yazacak bir API ucu HENÜZ YOK —
- *     yani gönderilecek bir adres yok. Bu durumda üç seçenek vardı:
- *       (a) Formu hiç göstermemek → sayfanın tasarımı eksik kalır.
- *       (b) Çalışıyormuş gibi gösterip "Mesajınız gönderildi" demek → YALAN.
- *       (c) Formu göstermek, alanları devre dışı bırakmak ve NEDENİNİ yazmak.
- *     (c) seçildi. Gönder butonu `aria-disabled` + `title` ile pasiftir ve hiçbir
- *     `<form>` elemanı yoktur; dolayısıyla tıklama da Enter da bir şey
- *     göndermez. Alanlar `fieldset disabled` ile kapalıdır: kullanıcı hiçbir yere
- *     ulaşmayacak uzun bir mesaj yazıp kaybetmesin. Alternatifler (e-posta ve
- *     teklif formu) formun hemen altında yazılıdır.
+ *  2. İLETİŞİM FORMU CANLI (Mesajlar modülü). Önceden "yazacak uç yok" diye
+ *     devre dışı önizleme olarak duruyordu; `POST /api/contactmessages` ile
+ *     birlikte gerçek forma döndü. Gönderim ContactForm istemci bileşeninde:
+ *     hız sınırı, tuzak alan ve alan bazlı hata gösterimi orada anlatılıyor.
+ *     "Mesajınız alındı" yalnızca sunucu 200 döndüğünde yazılır.
  *
  * ⚠ ÇEVİRİ: sayfadaki her sabit metin `tr("anahtar", "koddaki Türkçe")` ile
  * basılır. İkinci argüman koddaki Türkçe metnin BİREBİR kendisidir: çeviri
@@ -83,23 +91,33 @@ const CONTACT_KEYS = [
   "contact.details.address.label",
   "contact.details.quoteCta",
   "contact.form.eyebrow",
-  "contact.form.heading",
-  "contact.form.notice",
-  "contact.form.legend",
+  "contact.form.title",
+  "contact.form.intro",
   "contact.form.name",
   "contact.form.company",
   "contact.form.email",
+  "contact.form.phone",
+  "contact.form.optional",
   "contact.form.subject",
+  "contact.form.subject.wholesaleExport",
+  "contact.form.subject.specsAndReports",
+  "contact.form.subject.facilityVisitSample",
+  "contact.form.subject.other",
   "contact.form.message",
-  "contact.form.submitTitle",
+  "contact.form.consent",
   "contact.form.submit",
-  "contact.status.heading",
-  "contact.status.body",
-  "contact.status.meanwhile",
-  "contact.status.email",
-  "contact.status.quote",
-  "contact.status.phone",
-  "contact.status.cta",
+  "contact.form.sending",
+  "contact.form.success.heading",
+  "contact.form.success.body",
+  "contact.form.success.again",
+  "contact.form.error.summary",
+  "contact.form.error.ratelimit",
+  "contact.form.error.network",
+  "contact.form.error.http",
+  "contact.form.error.name",
+  "contact.form.error.email",
+  "contact.form.error.message",
+  "contact.form.error.consent",
   "contact.closing.heading",
   "contact.closing.body",
   "contact.closing.products",
@@ -138,7 +156,7 @@ export default async function ContactPage({
 
       <PageIntro tr={tr} />
       <DetailsSection lang={lang} company={company} tr={tr} />
-      <FormSection lang={lang} company={company} tr={tr} />
+      <FormSection lang={lang} bundle={bundle} tr={tr} />
       <ClosingCta lang={lang} tr={tr} />
     </PublicShell>
   );
@@ -305,20 +323,23 @@ function DetailCard({ label, children }: { label: string; children: React.ReactN
   );
 }
 
-/* ═══════════════════ 2 · Mesaj formu (yalnızca arayüz) ═══════════════════ */
+/* ═══════════════════ 2 · Mesaj formu ═══════════════════ */
 
+/**
+ * Form artık CANLI: `POST /api/contactmessages` (anonim, hız sınırlı, tuzak
+ * alanlı). Eski "devre dışı önizleme" ve "Neden gönderemiyorsunuz?" blokları
+ * kaldırıldı — sebepleri ortadan kalktı. Gönderim mantığı ContactForm'da
+ * (istemci bileşeni); bu sunucu bileşeni yalnızca başlık ve çerçeveyi verir.
+ */
 function FormSection({
   lang,
-  company,
+  bundle,
   tr,
 }: {
   lang: LocaleCode;
-  company: PublicCompany | null;
+  bundle: TranslationBundle | null;
   tr: Tr;
 }) {
-  const email = company?.email?.trim() || null;
-  const hasPhone = Boolean(company?.phone1?.trim() || company?.phone2?.trim());
-
   return (
     <section className="bg-canvas px-6 py-20 md:py-24">
       <div className="mx-auto max-w-[900px]">
@@ -328,174 +349,21 @@ function FormSection({
         <span aria-hidden="true" className="mt-3 block h-px w-16 bg-gold-accent" />
 
         <h2 className="mt-6 max-w-[24ch] text-[26px] leading-tight font-semibold text-text-main md:text-[34px]">
-          <bdi>{tr("contact.form.heading", "Mesaj formu henüz açık değil.")}</bdi>
+          <bdi>{tr("contact.form.title", "Bize yazın.")}</bdi>
         </h2>
 
-        {/*
-          Uyarı formun ÜSTÜNDE duruyor: kullanıcı alanları görmeden önce durumu
-          bilsin. Ayrıntılı gerekçe ve alternatifler formun altında.
-        */}
-        <p className="mt-6 max-w-[62ch] rounded border border-status-warning-fg/30 bg-status-warning-bg p-4 text-[14px] leading-6 text-status-warning-fg">
+        <p className="mt-4 max-w-[62ch] text-[15px] leading-7 text-text-muted">
           <bdi>
             {tr(
-              "contact.form.notice",
-              "Aşağıdaki alanlar formun tasarımını gösterir; şu anda devre dışıdır ve mesaj göndermez. Nedeni ve bu arada işleyen kanallar formun hemen altında yazıyor.",
+              "contact.form.intro",
+              "Ürünler, belgeler veya tesis ziyareti hakkında sorularınız için formu doldurun; mesajınız doğrudan ihracat ekibine ulaşır.",
             )}
           </bdi>
         </p>
 
-        {/*
-          ⚠ Burada bilinçli olarak <form> ELEMANI YOK: form olsaydı Enter tuşu
-          sayfayı kendine geri gönderir ve kullanıcı bir şey gönderdiğini
-          sanabilirdi. Alanlar `fieldset disabled` ile kapalı, buton `type="button"`.
-        */}
-        <div className="mt-8 rounded-lg border border-border-light bg-card p-6 md:p-8">
-          <fieldset disabled className="space-y-6">
-            <legend className="sr-only">
-              <bdi>{tr("contact.form.legend", "İletişim formu — devre dışı önizleme")}</bdi>
-            </legend>
-
-            <div className="grid gap-6 md:grid-cols-2">
-              <Field
-                id="contact-name"
-                label={tr("contact.form.name", "Ad Soyad")}
-                autoComplete="name"
-              />
-              <Field
-                id="contact-company"
-                label={tr("contact.form.company", "Firma")}
-                autoComplete="organization"
-              />
-              <Field
-                id="contact-email"
-                label={tr("contact.form.email", "E-posta")}
-                type="email"
-                autoComplete="email"
-              />
-              <Field id="contact-subject" label={tr("contact.form.subject", "Konu")} />
-            </div>
-
-            <div>
-              <FieldLabel htmlFor="contact-message">
-                {tr("contact.form.message", "Mesajınız")}
-              </FieldLabel>
-              <textarea
-                id="contact-message"
-                rows={6}
-                className="mt-2 w-full rounded border border-border-light bg-card px-3 py-2 text-[15px] leading-6 text-text-main disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-faint"
-              />
-            </div>
-          </fieldset>
-
-          <button
-            type="button"
-            aria-disabled="true"
-            aria-describedby="contact-form-status"
-            title={tr("contact.form.submitTitle", "Mesaj gönderimi henüz etkin değil.")}
-            className="mt-8 inline-flex h-input-public cursor-not-allowed items-center rounded border border-border-light bg-surface-subtle px-6 text-[14px] font-semibold text-text-muted"
-          >
-            <bdi>{tr("contact.form.submit", "Gönder")}</bdi>
-          </button>
-        </div>
-
-        {/* ── Neden çalışmıyor, bu arada ne yapılabilir ── */}
-        <div
-          id="contact-form-status"
-          className="mt-8 rounded border border-border-light bg-card p-6 md:p-8"
-        >
-          <h3 className="text-[17px] font-semibold text-text-main">
-            <bdi>{tr("contact.status.heading", "Neden gönderemiyorsunuz?")}</bdi>
-          </h3>
-          <span aria-hidden="true" className="mt-3 block h-px w-10 bg-gold-accent" />
-
-          <p className="mt-4 max-w-[62ch] text-[14px] leading-6 text-text-muted">
-            <bdi>
-              {tr(
-                "contact.status.body",
-                "Mesajları karşılayacak sunucu ucu henüz yayına alınmadı. Formu çalışıyormuş gibi gösterip mesajınızı hiçbir yere ulaşmadan kaybetmektense, alanları kapatıp durumu söylemeyi tercih ettik. Yayına alındığında bu bölüm kaldırılacak.",
-              )}
-            </bdi>
-          </p>
-
-          <p className="mt-6 text-[12px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-            <bdi>{tr("contact.status.meanwhile", "Bu arada")}</bdi>
-          </p>
-
-          <ul className="mt-3 max-w-[62ch] space-y-3 text-[14px] leading-6 text-text-muted">
-            {/* E-posta satırı yalnızca adres API'den geldiyse çıkar — adres UYDURULMAZ. */}
-            {email && (
-              <li>
-                <bdi>{tr("contact.status.email", "Doğrudan e-posta yazabilirsiniz:")}</bdi>{" "}
-                <a
-                  href={`mailto:${email}`}
-                  className="font-medium text-text-main underline-offset-4 hover:underline"
-                >
-                  <bdi dir="ltr">{email}</bdi>
-                </a>
-              </li>
-            )}
-            <li>
-              <bdi>
-                {tr(
-                  "contact.status.quote",
-                  "Miktar, teslim şekli ve hedef liman içeren talepler için teklif formu çalışıyor; talebiniz referans numarasıyla kayda geçer.",
-                )}
-              </bdi>
-            </li>
-            {/* Numara kaydı yoksa bu satır da yok — olmayan bir kanal önerilmez. */}
-            {hasPhone && (
-              <li>
-                <bdi>
-                  {tr(
-                    "contact.status.phone",
-                    "Telefon numaralarımız bu sayfanın üst bölümünde ve altbilgide yazılı.",
-                  )}
-                </bdi>
-              </li>
-            )}
-          </ul>
-
-          <Link
-            href={withLang("/quote", lang)}
-            className="mt-6 inline-flex h-input-public items-center rounded bg-sage-deep px-6 text-[14px] font-semibold text-card transition-colors duration-[120ms] ease-out hover:bg-sage-secondary"
-          >
-            <bdi>{tr("contact.status.cta", "Teklif Formunu Açın")}</bdi>
-          </Link>
-        </div>
+        <ContactForm apiOrigin={BROWSER_API_ORIGIN} lang={lang} bundle={bundle} />
       </div>
     </section>
-  );
-}
-
-function FieldLabel({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
-  return (
-    <label htmlFor={htmlFor} className="block text-[13px] font-medium text-text-main">
-      <bdi>{children}</bdi>
-    </label>
-  );
-}
-
-function Field({
-  id,
-  label,
-  type = "text",
-  autoComplete,
-}: {
-  id: string;
-  label: string;
-  type?: string;
-  autoComplete?: string;
-}) {
-  return (
-    <div>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <input
-        id={id}
-        type={type}
-        autoComplete={autoComplete}
-        className="mt-2 h-input-public w-full rounded border border-border-light bg-card px-3 text-[15px] text-text-main disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-faint"
-      />
-    </div>
   );
 }
 

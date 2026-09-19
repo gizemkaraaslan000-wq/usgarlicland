@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { apiGet } from "@/lib/api";
 import { LOGIN_PATH } from "@/lib/auth";
-import type { AuthenticatedUser } from "@/lib/api-types";
+import type { AuthenticatedUser, ContactInboxSummary } from "@/lib/api-types";
 import { Sidebar } from "@/components/admin/Sidebar";
 
 /**
@@ -35,6 +35,19 @@ export default async function PanelLayout({
 
   const user = result.data;
 
+  /*
+   * Gelen kutusu rozeti (Mesajlar §4.6). Yalnızca InboxAccess politikasındaki
+   * roller (Admin, ExportOperator) için sorulur; diğerleri için `null` gider
+   * ve kenar çubuğu öğeyi hiç çizmez — 403 alacak bir bağlantı sunulmaz.
+   * Uç yanıt vermezse `undefined`: öğe rozetsiz durur, sayı uydurulmaz.
+   */
+  const canSeeInbox = user.roles.some((r) => r === "Admin" || r === "ExportOperator");
+  const inboxNewCount = canSeeInbox
+    ? await apiGet<ContactInboxSummary>("/api/contactmessages/summary").then((r) =>
+        r.ok ? r.data.newCount : undefined,
+      )
+    : null;
+
   return (
     // admin-surface: bu sinif altindaki h1-h4 Inter'a doner.
     // Layout'ta duruyor ki ileride eklenecek her panel ekrani otomatik devralsin —
@@ -44,6 +57,8 @@ export default async function PanelLayout({
         userFullName={user.fullName}
         userInitials={user.initials}
         userJobTitle={user.jobTitle}
+        inboxNewCount={inboxNewCount}
+        canManageUsers={user.roles.includes("Admin")}
       />
 
       <div className="md:pl-sidebar">{children}</div>

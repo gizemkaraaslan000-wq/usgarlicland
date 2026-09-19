@@ -217,7 +217,9 @@ public enum NotificationType
 {
     NewRfqEmail,
     DailyDigest,
-    WeeklyReport
+    WeeklyReport,
+    /// <summary>İletişim formundan yeni mesaj — Mesajlar modülü §4.3.</summary>
+    NewContactMessage
 }
 
 public enum AuditAction

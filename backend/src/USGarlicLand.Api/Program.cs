@@ -16,7 +16,9 @@ using USGarlicLand.Infrastructure.Storage;
 using USGarlicLand.Api.Infrastructure;
 using USGarlicLand.Infrastructure.Data;
 using USGarlicLand.Infrastructure.Data.Seeding;
+using USGarlicLand.Application.Notifications;
 using USGarlicLand.Infrastructure.Identity;
+using USGarlicLand.Infrastructure.Notifications;
 using USGarlicLand.Infrastructure.Localization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -158,6 +160,10 @@ if (string.IsNullOrWhiteSpace(jwt.SigningKey) || Encoding.UTF8.GetByteCount(jwt.
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<AuthService>();
 
+// E-posta: SMTP kimlik bilgisi gelene kadar günlüğe yazan uygulama.
+// Gerçek gönderici geldiğinde YALNIZCA bu satır değişir (bkz. IEmailSender).
+builder.Services.AddSingleton<IEmailSender, LoggingEmailSender>();
+
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -188,7 +194,10 @@ builder.Services.AddAuthorizationBuilder()
         RoleNames.Admin, RoleNames.ExportOperator))
     .AddPolicy(AuthorizationPolicies.TranslationWrite, p => p.RequireRole(
         RoleNames.Admin, RoleNames.Translator, RoleNames.ContentEditor))
-    .AddPolicy(AuthorizationPolicies.SettingsWrite, p => p.RequireRole(RoleNames.Admin));
+    .AddPolicy(AuthorizationPolicies.SettingsWrite, p => p.RequireRole(RoleNames.Admin))
+    .AddPolicy(AuthorizationPolicies.InboxAccess, p => p.RequireRole(
+        RoleNames.Admin, RoleNames.ExportOperator))
+    .AddPolicy(AuthorizationPolicies.UserManage, p => p.RequireRole(RoleNames.Admin));
 
 // ─────────────────────────────── Hız sınırı ───────────────────────────────
 
@@ -217,6 +226,16 @@ builder.Services.AddRateLimiter(options =>
     var rfqLimit = builder.Configuration.GetValue("RateLimit:PublicFormPerHour", 5);
 
     options.AddPolicy("public-form", context => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions { PermitLimit = rfqLimit, Window = TimeSpan.FromHours(1) }));
+
+    /*
+     * İletişim formu: AYRI kova. Teklif formuyla aynı sayaçta olsaydı bir
+     * ziyaretçinin gönderdiği mesajlar RFQ hakkını tüketirdi (ya da tersi).
+     * Aynı yapılandırma anahtarı — iki form da "public form"dur; üretimde
+     * ikisi birden saatte 5'te kalır, geliştirmede birlikte yükselir.
+     */
+    options.AddPolicy("contact-form", context => RateLimitPartition.GetFixedWindowLimiter(
         partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         factory: _ => new FixedWindowRateLimiterOptions { PermitLimit = rfqLimit, Window = TimeSpan.FromHours(1) }));
 });

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { apiGet } from "@/lib/api";
 import type {
+  AssignableUser,
   AuthenticatedUser,
   QuoteRequestDetail,
 } from "@/lib/api-types";
@@ -107,11 +108,15 @@ export default async function QuoteRequestDetailPage({
 
   if (!Number.isInteger(quoteRequestId) || quoteRequestId <= 0) notFound();
 
-  const [detailResult, meResult, params_] = await Promise.all([
+  const [detailResult, meResult, assignableResult, params_] = await Promise.all([
     apiGet<QuoteRequestDetail>(`/api/quoterequests/${quoteRequestId}`),
     apiGet<AuthenticatedUser>("/api/auth/me"),
+    // Atama listesi (Yöneticiler modülüyle geldi): aktif panel kullanıcıları.
+    apiGet<AssignableUser[]>("/api/users/assignable"),
     searchParams,
   ]);
+
+  const assignableUsers = assignableResult.ok ? assignableResult.data : null;
 
   const activeSection = resolveSection(params_.bolum, RFQ_SECTION_META);
 
@@ -472,6 +477,7 @@ export default async function QuoteRequestDetailPage({
               internalNotes={rfq.internalNotes}
               assignedUserId={rfq.assignedUserId}
               assignedUserFullName={rfq.assignedUserFullName}
+              assignableUsers={assignableUsers}
               closedAt={rfq.closedAt}
               updatedAt={rfq.updatedAt}
             />

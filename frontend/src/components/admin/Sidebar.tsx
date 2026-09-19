@@ -34,10 +34,15 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: "/admin/dashboard", label: "Panel" },
   { href: "/admin/quote-requests", label: "Teklif Talepleri" },
+  // Rozet: okunmamış mesaj (kasa Mesajlar §4.6). Sayı layout'tan gelir;
+  // rol görmüyorsa öğe hiç çizilmez (aşağıda `hidden`).
+  { href: "/admin/messages", label: "Mesajlar" },
   { href: "/admin/products", label: "Ürünler" },
   { href: "/admin/content", label: "İçerik ve Sayfalar" },
   { href: "/admin/translations", label: "Çeviriler" },
   { href: "/admin/media", label: "Medya" },
+  // Yalnızca Admin görür (UserManage) — layout `canManageUsers` ile karar verir.
+  { href: "/admin/users", label: "Kullanıcılar" },
   { href: "/admin/settings", label: "Ayarlar" },
 ];
 
@@ -45,14 +50,31 @@ interface SidebarProps {
   userFullName: string;
   userInitials: string;
   userJobTitle: string | null;
+  /**
+   * Gelen kutusu: `null` = bu kullanıcı göremez (ContentEditor/Translator),
+   * öğe çizilmez. Sayı = okunmamış adet; 0 ise rozet gösterilmez.
+   * `undefined` = uç yanıt vermedi; öğe rozetsiz çizilir, uydurma sayı yazılmaz.
+   */
+  inboxNewCount?: number | null;
+  /** Kullanıcı yönetimi (Admin). false ise öğe çizilmez — 403 alacak bağlantı sunulmaz. */
+  canManageUsers?: boolean;
 }
 
 export function Sidebar({
   userFullName,
   userInitials,
   userJobTitle,
+  inboxNewCount,
+  canManageUsers = false,
 }: SidebarProps) {
   const pathname = usePathname();
+
+  const navItems = NAV_ITEMS.flatMap<NavItem>((item) => {
+    if (item.href === "/admin/users") return canManageUsers ? [item] : [];
+    if (item.href !== "/admin/messages") return [item];
+    if (inboxNewCount === null) return [];
+    return [{ ...item, badge: inboxNewCount && inboxNewCount > 0 ? inboxNewCount : undefined }];
+  });
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-sidebar flex-col bg-sage-dark md:flex">
@@ -68,7 +90,7 @@ export function Sidebar({
 
       <nav className="flex-1 overflow-y-auto px-2 py-3">
         <ul className="flex flex-col gap-0.5">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             // Alt yollarda da aktif kalır: /admin/products/4 iken "Ürünler" vurgulu durur.
             const isActive =
               pathname === item.href || pathname.startsWith(item.href + "/");

@@ -25,6 +25,8 @@ const ALLOWED_PREFIXES = [
   "api/languages",
   "api/media",
   "api/quoterequests",
+  "api/contactmessages",
+  "api/users",
 ];
 
 function isAllowed(path: string): boolean {

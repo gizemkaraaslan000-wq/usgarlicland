@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using USGarlicLand.Domain.Entities;
+using USGarlicLand.Domain.Enums;
 using USGarlicLand.Infrastructure.Data;
 
 namespace USGarlicLand.Infrastructure.Identity;
@@ -82,18 +83,29 @@ public class AuthService(
         {
             // Kullanıcı yoksa da doğrulama yap — cevap süresi bilgi sızdırmasın.
             _hasher.VerifyHashedPassword(new User(), DummyHash, password);
+
+            // Bilinmeyen e-posta da kayda geçer (EntityId yok): hangi IP'nin
+            // hesap adı taradığı ancak böyle görülür. E-posta metni SAKLANMAZ.
+            WriteLoginAudit(null, AuditAction.LoginFailed, ip, now);
+            await db.SaveChangesAsync(ct);
             return AuthResult.Fail(AuthFailure.InvalidCredentials, "E-posta veya şifre hatalı.");
         }
 
         if (user.LockoutEndAt is { } lockoutEnd && lockoutEnd > now)
         {
             var remaining = (int)Math.Ceiling((lockoutEnd - now).TotalMinutes);
+            WriteLoginAudit(user.Id, AuditAction.LoginFailed, ip, now);
+            await db.SaveChangesAsync(ct);
             return AuthResult.Fail(AuthFailure.Locked,
                 $"Çok fazla hatalı deneme. Hesap {remaining} dakika boyunca kilitli.");
         }
 
         if (!user.IsActive)
+        {
+            WriteLoginAudit(user.Id, AuditAction.LoginFailed, ip, now);
+            await db.SaveChangesAsync(ct);
             return AuthResult.Fail(AuthFailure.Inactive, "Hesap pasif durumda. Yöneticinize başvurun.");
+        }
 
         if (string.IsNullOrEmpty(user.PasswordHash))
         {
@@ -114,6 +126,7 @@ public class AuthService(
                 logger.LogWarning("Hesap kilitlendi: {Email} (IP {Ip})", user.Email, ip);
             }
 
+            WriteLoginAudit(user.Id, AuditAction.LoginFailed, ip, now);
             await db.SaveChangesAsync(ct);
             return AuthResult.Fail(AuthFailure.InvalidCredentials, "E-posta veya şifre hatalı.");
         }
@@ -127,10 +140,29 @@ public class AuthService(
         user.LastLoginAt = now;
 
         var tokens = await IssueTokensAsync(user, ip, ct);
+        WriteLoginAudit(user.Id, AuditAction.Login, ip, now);
         await db.SaveChangesAsync(ct);
 
         logger.LogInformation("Giriş başarılı: {Email}", user.Email);
         return AuthResult.Ok(tokens);
+    }
+
+    /// <summary>
+    /// Giriş kaydı (kasa Yöneticiler §4.7: "kim, ne zaman, nereden"). AuditLogs
+    /// tablosuna yazılır; UsersController.GetLogins buradan okur. Yenileme (refresh)
+    /// KAYDEDİLMEZ — o bir giriş değil, açık oturumun uzamasıdır.
+    /// </summary>
+    private void WriteLoginAudit(int? userId, AuditAction action, string? ip, DateTime at)
+    {
+        db.AuditLogs.Add(new AuditLog
+        {
+            EntityType = "User",
+            EntityId = userId,
+            Action = action,
+            UserId = userId,
+            IpAddress = ip,
+            CreatedAt = at,
+        });
     }
 
     public async Task<AuthResult> RefreshAsync(string rawRefreshToken, string? ip, CancellationToken ct)

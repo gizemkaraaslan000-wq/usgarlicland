@@ -561,3 +561,129 @@ export interface SystemStatus {
   company: CompanyInfo | null;
   generatedAt: string;
 }
+
+/* ── İletişim mesajları (Mesajlar modülü) ─────────────────────────────── */
+
+export type ContactSubject =
+  | "WholesaleExport"
+  | "SpecsAndReports"
+  | "FacilityVisitSample"
+  | "Other";
+
+export type ContactMessageStatus = "New" | "Read" | "Replied" | "Spam";
+
+export interface ContactMessageListItem {
+  id: number;
+  fullName: string;
+  company: string | null;
+  email: string;
+  subject: ContactSubject;
+  /** Mesajın ilk satırı, sunucuda ~120 karaktere kesilmiş. */
+  preview: string;
+  status: ContactMessageStatus;
+  submittedLanguageCode: string | null;
+  createdAt: string;
+  handledByFullName: string | null;
+}
+
+export interface ContactMessageDetail {
+  id: number;
+  fullName: string;
+  company: string | null;
+  email: string;
+  phone: string | null;
+  subject: ContactSubject;
+  message: string;
+  status: ContactMessageStatus;
+  kvkkConsent: boolean;
+  consentAt: string | null;
+  submittedLanguageCode: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+  handledByUserId: number | null;
+  handledByFullName: string | null;
+  repliedAt: string | null;
+  internalNotes: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+export interface UpdateContactMessageBody {
+  status: ContactMessageStatus;
+  internalNotes: string | null;
+}
+
+export interface ContactInboxSummary {
+  newCount: number;
+  totalCount: number;
+}
+
+/* ── Panel kullanıcıları (Yöneticiler modülü) ─────────────────────────── */
+
+export type RoleName =
+  | "Admin"
+  | "ExportOperator"
+  | "QualityLogistics"
+  | "ContentEditor"
+  | "Translator";
+
+export interface UserListItem {
+  id: number;
+  fullName: string;
+  initials: string;
+  email: string;
+  jobTitle: string | null;
+  roles: string[];
+  isActive: boolean;
+  mustChangePassword: boolean;
+  lockoutEndAt: string | null;
+  /** Kilit şu an geçerli mi — sunucu saatiyle hesaplanır. */
+  isLockedOut: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface UserDetail extends UserListItem {
+  phoneNumber: string | null;
+  panelLanguageCode: string;
+  failedLoginAttempts: number;
+  updatedAt: string | null;
+}
+
+export interface RoleOption {
+  name: string;
+  description: string | null;
+  activeUserCount: number;
+}
+
+export interface AssignableUser {
+  id: number;
+  fullName: string;
+  initials: string;
+}
+
+export interface UserLoginEvent {
+  at: string;
+  succeeded: boolean;
+  ipAddress: string | null;
+}
+
+export interface CreateUserBody {
+  fullName: string;
+  email: string;
+  jobTitle: string | null;
+  phoneNumber: string | null;
+  roles: string[];
+}
+
+export interface CreateUserResult {
+  id: number;
+  temporaryPassword: string;
+}
+
+export interface UpdateUserBody {
+  fullName: string;
+  jobTitle: string | null;
+  phoneNumber: string | null;
+  roles: string[];
+}

@@ -21,6 +21,20 @@ public static class AuthorizationPolicies
     public const string RfqWrite = nameof(RfqWrite);
     public const string TranslationWrite = nameof(TranslationWrite);
     public const string SettingsWrite = nameof(SettingsWrite);
+
+    /// <summary>
+    /// İletişim gelen kutusu: okuma, okundu/yanıtlandı/spam işaretleme.
+    /// Kasa (Yöneticiler §4.2) "Operasyon" rolüne verir; buradaki karşılığı
+    /// ExportOperator. İçerik editörü ve çevirmen ziyaretçi verisi görmez.
+    /// </summary>
+    public const string InboxAccess = nameof(InboxAccess);
+
+    /// <summary>
+    /// Panel kullanıcısı ekleme, rol atama, pasife alma. Kasa §5: "yalnızca en
+    /// üst yetki". Kendi şifresini değiştirmek bu politikaya GİRMEZ — o herkesin
+    /// hakkı ve /api/auth/change-password'da.
+    /// </summary>
+    public const string UserManage = nameof(UserManage);
 }
 
 /// <summary>Rol adları — ReferenceDataSeeder ile birebir aynı olmalıdır.</summary>

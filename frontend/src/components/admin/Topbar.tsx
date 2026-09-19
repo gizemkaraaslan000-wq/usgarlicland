@@ -57,6 +57,12 @@ const RFQ_TARGET: SearchTarget = {
 const TARGETS: SearchTarget[] = [
   RFQ_TARGET,
   {
+    path: "/admin/messages",
+    param: "q",
+    placeholder: "Ad, e-posta veya mesaj metni ara",
+    label: "Mesajlarda ara",
+  },
+  {
     path: "/admin/products",
     param: "q",
     placeholder: "SKU veya ürün kodu ara",

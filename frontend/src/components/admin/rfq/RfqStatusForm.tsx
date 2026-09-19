@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type {
+  AssignableUser,
   QuoteRequestStatus,
   UpdateQuoteRequestBody,
 } from "@/lib/api-types";
@@ -38,9 +39,14 @@ interface Props {
   status: QuoteRequestStatus;
   estimatedValueEur: number | null;
   internalNotes: string | null;
-  /** Atama: GÖSTERİLİR, seçilemez — kullanıcı listeleme ucu yok. */
   assignedUserId: number | null;
   assignedUserFullName: string | null;
+  /**
+   * Atanabilir kullanıcılar (GET /api/users/assignable — aktif hesaplar).
+   * `null` = uç yanıt vermedi: seçici çizilmez, mevcut atama korunur ve
+   * ekranda sebebi yazılır.
+   */
+  assignableUsers: AssignableUser[] | null;
   closedAt: string | null;
   /** Yenilemenin sunucuya ulaştığını anlamak için: her kayıtta değişir. */
   updatedAt: string | null;
@@ -52,17 +58,21 @@ interface FormState {
   status: QuoteRequestStatus;
   estimatedValue: string;
   internalNotes: string;
+  /** "" = atanmamış; aksi hâlde kullanıcı kimliği (select değeri metindir). */
+  assignedUserId: string;
 }
 
 function formFromServer(
   status: QuoteRequestStatus,
   estimatedValueEur: number | null,
   internalNotes: string | null,
+  assignedUserId: number | null,
 ): FormState {
   return {
     status,
     estimatedValue: estimatedValueEur === null ? "" : String(estimatedValueEur),
     internalNotes: internalNotes ?? "",
+    assignedUserId: assignedUserId === null ? "" : String(assignedUserId),
   };
 }
 
@@ -79,6 +89,7 @@ export function RfqStatusForm({
   internalNotes,
   assignedUserId,
   assignedUserFullName,
+  assignableUsers,
   closedAt,
   updatedAt,
 }: Props) {
@@ -101,24 +112,26 @@ export function RfqStatusForm({
     status,
     estimatedValueEur ?? "",
     internalNotes ?? "",
+    assignedUserId ?? "",
     updatedAt ?? "",
   ].join("|");
 
   const [syncedKey, setSyncedKey] = useState(serverKey);
   const [form, setForm] = useState<FormState>(() =>
-    formFromServer(status, estimatedValueEur, internalNotes),
+    formFromServer(status, estimatedValueEur, internalNotes, assignedUserId),
   );
 
   if (serverKey !== syncedKey) {
     setSyncedKey(serverKey);
-    setForm(formFromServer(status, estimatedValueEur, internalNotes));
+    setForm(formFromServer(status, estimatedValueEur, internalNotes, assignedUserId));
   }
 
-  const serverForm = formFromServer(status, estimatedValueEur, internalNotes);
+  const serverForm = formFromServer(status, estimatedValueEur, internalNotes, assignedUserId);
   const isDirty =
     form.status !== serverForm.status ||
     form.estimatedValue.trim() !== serverForm.estimatedValue ||
-    form.internalNotes !== serverForm.internalNotes;
+    form.internalNotes !== serverForm.internalNotes ||
+    form.assignedUserId !== serverForm.assignedUserId;
 
   const isBusy = saveState === "saving" || isRefreshing;
   const notesRef = useAutoGrow(form.internalNotes);
@@ -159,16 +172,13 @@ export function RfqStatusForm({
     }
 
     /*
-     * assignedUserId DEĞİŞTİRİLMİYOR ama yine de GÖNDERİLİYOR.
-     *
-     * PUT gövdesi kaydın CRM alanlarının tamamını taşır. Alan hiç
-     * gönderilmezse backend'in onu "boşaltıldı" sayıp atamayı silmesi
-     * ihtimali var — ekranda hiçbir uyarı çıkmadan bir talebin sahibi
-     * kaybolurdu. Mevcut değeri geri yollamak bu riski tamamen kaldırır.
+     * PUT gövdesi kaydın CRM alanlarının tamamını taşır; atama da artık
+     * formdan gider. Seçici çizilemediyse (liste ucu yanıt vermedi) form
+     * değeri sunucudan gelen değerle aynıdır — mevcut atama korunur.
      */
     const body: UpdateQuoteRequestBody = {
       status: form.status,
-      assignedUserId,
+      assignedUserId: form.assignedUserId === "" ? null : Number(form.assignedUserId),
       estimatedValueEur: estimated,
       internalNotes:
         form.internalNotes.trim() === "" ? null : form.internalNotes,
@@ -331,8 +341,12 @@ export function RfqStatusForm({
 
         {/* ── Atama ── */}
         <AssignmentBlock
+          value={form.assignedUserId}
           assignedUserId={assignedUserId}
           assignedUserFullName={assignedUserFullName}
+          assignableUsers={assignableUsers}
+          disabled={isBusy}
+          onChange={(value) => update({ assignedUserId: value })}
         />
 
         {/* ── İç not ── */}
@@ -385,51 +399,77 @@ export function RfqStatusForm({
 /**
  * Atama alanı.
  *
- * ⚠ SEÇİLEBİLİR KONTROL KONULMADI. Backend'de kullanıcı listeleme ucu yok
- * (UsersController yok; yalnızca /api/auth/me var), dolayısıyla açılır listeyi
- * dolduracak bir kaynak da yok. Tıklanınca hiçbir şey yapmayan sessiz bir
- * seçici koymak yerine alan salt okunur duruyor ve NEDEN değiştirilemediği
- * ekranda yazıyor — tooltip'e saklanmıyor.
+ * Yöneticiler modülüyle birlikte SEÇİLEBİLİR oldu: liste GET /api/users/assignable
+ * (aktif hesaplar). Uç yanıt vermezse seçici çizilmez, mevcut atama gösterilir
+ * ve nedeni yazılır — tıklanınca hiçbir şey yapmayan kontrol bırakılmaz.
+ *
+ * Pasife alınmış bir kullanıcıya atanmış eski talep: listede yok ama seçili
+ * değer korunur ve "(pasif)" etiketiyle ayrı seçenek olarak gösterilir.
  */
 function AssignmentBlock({
+  value,
   assignedUserId,
   assignedUserFullName,
+  assignableUsers,
+  disabled,
+  onChange,
 }: {
+  value: string;
   assignedUserId: number | null;
   assignedUserFullName: string | null;
+  assignableUsers: AssignableUser[] | null;
+  disabled: boolean;
+  onChange: (value: string) => void;
 }) {
+  const currentInList =
+    assignedUserId === null || (assignableUsers?.some((u) => u.id === assignedUserId) ?? false);
+
   return (
     <div>
-      <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-text-muted">
-        Atanan kişi
-      </span>
-
-      <div
-        aria-disabled="true"
-        title="Kullanıcı listeleme ucu olmadığı için atama panelden değiştirilemez"
-        className="flex min-h-input items-center rounded border border-dashed border-border-light bg-surface-subtle px-3 py-2 text-[13px] text-text-main"
+      <label
+        htmlFor="rfq-assigned"
+        className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-text-muted"
       >
-        {assignedUserFullName ?? (
-          <span
-            className="text-text-faint"
-            title={
-              assignedUserId === null
-                ? "Bu talep kimseye atanmamış"
-                : "Atama kaydı var ama kullanıcının adı bu uçtan dönmedi"
-            }
-          >
-            {assignedUserId === null
-              ? "Atanmamış"
-              : `Kullanıcı #${assignedUserId}`}
-          </span>
-        )}
-      </div>
+        Atanan kişi
+      </label>
 
-      <p className="mt-1 text-[11px] text-text-muted">
-        Atama buradan değiştirilemiyor: backend&apos;de kullanıcı listeleme ucu
-        yok, seçilecek bir liste üretilemiyor. Mevcut atama kaydederken olduğu
-        gibi korunur.
-      </p>
+      {assignableUsers === null ? (
+        <>
+          <div
+            aria-disabled="true"
+            className="flex min-h-input items-center rounded border border-dashed border-border-light bg-surface-subtle px-3 py-2 text-[13px] text-text-main"
+          >
+            {assignedUserFullName ?? (
+              <span className="text-text-faint">
+                {assignedUserId === null ? "Atanmamış" : `Kullanıcı #${assignedUserId}`}
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-[11px] text-text-muted">
+            Kullanıcı listesi alınamadı; atama şimdilik değiştirilemiyor, kaydederken korunur.
+          </p>
+        </>
+      ) : (
+        <select
+          id="rfq-assigned"
+          value={value}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
+          className={`h-input ${CONTROL_BASE}`}
+        >
+          <option value="">Atanmamış</option>
+          {!currentInList && assignedUserId !== null && (
+            <option value={String(assignedUserId)}>
+              {assignedUserFullName ?? `Kullanıcı #${assignedUserId}`} (pasif)
+            </option>
+          )}
+          {assignableUsers.map((u) => (
+            <option key={u.id} value={String(u.id)}>
+              {u.fullName}
+            </option>
+          ))}
+        </select>
+      )}
     </div>
   );
 }

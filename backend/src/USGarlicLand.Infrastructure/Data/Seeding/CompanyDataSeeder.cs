@@ -15,6 +15,7 @@ internal static class CompanyDataSeeder
     {
         await SeedCompanyAsync(db, ct);
         await SeedSystemSettingsAsync(db, ct);
+        await EnsureNotificationTypesAsync(db, ct);
         await SeedBusinessHoursAsync(db, ct);
         await SeedUsersAsync(db, adminPassword, ct);
         await SeedTeamMembersAsync(db, ct);
@@ -75,7 +76,32 @@ internal static class CompanyDataSeeder
         db.NotificationSettings.AddRange(
             new NotificationSetting { NotificationType = NotificationType.NewRfqEmail, IsEnabled = true },
             new NotificationSetting { NotificationType = NotificationType.DailyDigest, IsEnabled = true, ScheduleTime = new TimeOnly(8, 30) },
-            new NotificationSetting { NotificationType = NotificationType.WeeklyReport, IsEnabled = true, ScheduleTime = new TimeOnly(9, 0), ScheduleDayOfWeek = DayOfWeek.Monday });
+            new NotificationSetting { NotificationType = NotificationType.WeeklyReport, IsEnabled = true, ScheduleTime = new TimeOnly(9, 0), ScheduleDayOfWeek = DayOfWeek.Monday },
+            new NotificationSetting { NotificationType = NotificationType.NewContactMessage, IsEnabled = true });
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Sonradan eklenen bildirim türleri için: SystemSettings zaten varsa yukarıdaki
+    /// blok atlanır, bu yüzden eksik satırlar burada tek tek tamamlanır.
+    /// Mevcut satırlara DOKUNULMAZ — kullanıcı bir bildirimi kapattıysa açık kalmaz.
+    /// </summary>
+    private static async Task EnsureNotificationTypesAsync(AppDbContext db, CancellationToken ct)
+    {
+        var existing = await db.NotificationSettings
+            .Where(n => n.UserId == null)
+            .Select(n => n.NotificationType)
+            .ToListAsync(ct);
+
+        var missing = Enum.GetValues<NotificationType>().Except(existing).ToList();
+        if (missing.Count == 0) return;
+
+        db.NotificationSettings.AddRange(missing.Select(t => new NotificationSetting
+        {
+            NotificationType = t,
+            IsEnabled = true,
+        }));
 
         await db.SaveChangesAsync(ct);
     }

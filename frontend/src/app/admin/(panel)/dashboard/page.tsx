@@ -3,6 +3,7 @@ import { apiGet } from "@/lib/api";
 import Link from "next/link";
 import type {
   AuthenticatedUser,
+  ContactInboxSummary,
   DashboardAnalytics,
   DashboardMetrics,
   PagedResult,
@@ -72,6 +73,11 @@ export default async function DashboardPage({
       // çalışsın; biri yavaşlarsa diğeri beklemesin.
       apiGet<DashboardAnalytics>("/api/dashboard/analytics"),
     ]);
+
+  // Gelen kutusu özeti (Mesajlar §4.6). Rol yetmiyorsa 403 döner; kart o
+  // zaman "yetki yok" der, sayı uydurmaz.
+  const inboxResult = await apiGet<ContactInboxSummary>("/api/contactmessages/summary");
+  const inbox = inboxResult.ok ? inboxResult.data : null;
 
   const analytics = analyticsResult.ok ? analyticsResult.data : null;
 
@@ -202,6 +208,19 @@ export default async function DashboardPage({
               .join(" · "),
       // Onay bekleyen varsa bu bir İŞ'tir, nötr bilgi değil: kart uyarı tonuna geçer.
       tone: !coverageResult.ok ? "muted" : awaitingApproval > 0 ? "warning" : "default",
+    },
+    {
+      label: "Okunmamış Mesaj",
+      value: inbox ? numberFormat.format(inbox.newCount) : "—",
+      hint: !inbox
+        ? inboxResult.ok === false && inboxResult.status === 403
+          ? "Gelen kutusu için yetki yok"
+          : "Veri alınamadı"
+        : inbox.totalCount === 0
+          ? "gelen kutusu boş"
+          : `${numberFormat.format(inbox.totalCount)} mesaj içinde`,
+      tone: !inbox ? "muted" : inbox.newCount > 0 ? "warning" : "default",
+      unavailable: !inbox,
     },
     /*
      * SİTE GÖRÜNTÜLENME HÜCRESİ KALDIRILDI.

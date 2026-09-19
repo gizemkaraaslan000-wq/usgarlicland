@@ -493,5 +493,125 @@ internal static class TranslationSeedQualityContact
             "Kapanış kutusundaki ikincil buton: kalite sayfasına gider. Menüdeki 'Kalite ve İhracat' ile AYNI çevrilmeli.",
             Tr: "Kalite ve İhracat", En: "Quality & Export", Ar: "الجودة والتصدير",
             De: "Qualität und Export"),
+
+        // ═══════ /contact · Çalışan iletişim formu (Mesajlar modülü) ═══════
+        // contact.form.heading/notice/legend/submitTitle ve contact.status.* anahtarları
+        // formun DEVRE DIŞI olduğu döneme aitti; form açıldığı için ekranda artık
+        // kullanılmıyor. Veritabanında duruyorlar — panelden silinebilir.
+
+        new("contact.form.title", TranslationModule.Marketing,
+            "Form bloğunun başlığı. Kısa, davet edici; 'Bize yazın'.",
+            Tr: "Bize yazın.", En: "Write to us.", Ar: "راسلونا.",
+            De: "Schreiben Sie uns."),
+
+        new("contact.form.intro", TranslationModule.Marketing,
+            "Form başlığının altındaki bir cümlelik açıklama.",
+            Tr: "Ürünler, belgeler veya tesis ziyareti hakkında sorularınız için formu doldurun; mesajınız doğrudan ihracat ekibine ulaşır.",
+            En: "Use the form for questions about products, documents or a facility visit; your message goes straight to the export team.",
+            Ar: "استخدموا النموذج للاستفسار عن المنتجات أو المستندات أو زيارة المنشأة؛ تصل رسالتكم مباشرة إلى فريق التصدير.",
+            De: "Nutzen Sie das Formular für Fragen zu Produkten, Dokumenten oder einer Betriebsbesichtigung; Ihre Nachricht geht direkt an das Exportteam."),
+
+        new("contact.form.phone", TranslationModule.Marketing,
+            "Telefon alanı etiketi. Alan isteğe bağlıdır.",
+            Tr: "Telefon", En: "Phone", Ar: "الهاتف", De: "Telefon"),
+
+        new("contact.form.optional", TranslationModule.Marketing,
+            "İsteğe bağlı alanların etiketine parantez içinde eklenen kelime.",
+            Tr: "isteğe bağlı", En: "optional", Ar: "اختياري", De: "optional"),
+
+        new("contact.form.subject.wholesaleExport", TranslationModule.Marketing,
+            "Konu seçeneği 1/4.",
+            Tr: "Toptan satış ve ihracat talebi", En: "Wholesale and export enquiry",
+            Ar: "طلب بيع بالجملة وتصدير", De: "Großhandels- und Exportanfrage"),
+
+        new("contact.form.subject.specsAndReports", TranslationModule.Marketing,
+            "Konu seçeneği 2/4.",
+            Tr: "Ürün spesifikasyonları ve analiz raporları", En: "Product specifications and analysis reports",
+            Ar: "مواصفات المنتج وتقارير التحليل", De: "Produktspezifikationen und Analyseberichte"),
+
+        new("contact.form.subject.facilityVisitSample", TranslationModule.Marketing,
+            "Konu seçeneği 3/4.",
+            Tr: "Tesis ziyareti ve numune isteği", En: "Facility visit and sample request",
+            Ar: "زيارة المنشأة وطلب عينة", De: "Betriebsbesichtigung und Musteranfrage"),
+
+        new("contact.form.subject.other", TranslationModule.Marketing,
+            "Konu seçeneği 4/4.",
+            Tr: "Diğer", En: "Other", Ar: "أخرى", De: "Sonstiges"),
+
+        new("contact.form.consent", TranslationModule.Marketing,
+            "KVKK onay kutusunun metni. Hukuki ifade; amaç sınırlaması ('bu mesaja yanıt vermek') korunmalı.",
+            Tr: "Kişisel verilerimin bu mesaja yanıt vermek amacıyla işlenmesini kabul ediyorum.",
+            En: "I consent to my personal data being processed for the purpose of replying to this message.",
+            Ar: "أوافق على معالجة بياناتي الشخصية لغرض الرد على هذه الرسالة.",
+            De: "Ich willige ein, dass meine personenbezogenen Daten zur Beantwortung dieser Nachricht verarbeitet werden."),
+
+        new("contact.form.sending", TranslationModule.Marketing,
+            "Gönder butonunun istek sürerkenki metni.",
+            Tr: "Gönderiliyor…", En: "Sending…", Ar: "جارٍ الإرسال…", De: "Wird gesendet…"),
+
+        new("contact.form.success.heading", TranslationModule.Marketing,
+            "Başarılı gönderim sonrası başlık.",
+            Tr: "Mesajınız alındı.", En: "Your message has been received.",
+            Ar: "تم استلام رسالتكم.", De: "Ihre Nachricht ist eingegangen."),
+
+        new("contact.form.success.body", TranslationModule.Marketing,
+            "Başarılı gönderim sonrası açıklama. Telefon numaralarının sayfanın üstünde olduğuna atıf.",
+            Tr: "En kısa sürede e-posta ile dönüş yapacağız. Acil konular için telefon numaralarımız sayfanın üst bölümünde.",
+            En: "We will reply by e-mail as soon as possible. For urgent matters, our phone numbers are at the top of this page.",
+            Ar: "سنرد عبر البريد الإلكتروني في أقرب وقت ممكن. للأمور العاجلة، تجدون أرقام هواتفنا في أعلى هذه الصفحة.",
+            De: "Wir antworten so bald wie möglich per E-Mail. Für dringende Anliegen finden Sie unsere Telefonnummern oben auf dieser Seite."),
+
+        new("contact.form.success.again", TranslationModule.Marketing,
+            "Başarı panelindeki ikincil bağlantı: formu yeniden açar.",
+            Tr: "Yeni mesaj yaz", En: "Write another message",
+            Ar: "كتابة رسالة جديدة", De: "Neue Nachricht schreiben"),
+
+        new("contact.form.error.summary", TranslationModule.Marketing,
+            "Hata özeti başlığı. {count} yer tutucusu KORUNMALI.",
+            Tr: "Mesaj gönderilemedi. Lütfen aşağıdaki {count} maddeyi düzeltin.",
+            En: "The message could not be sent. Please correct the {count} item(s) below.",
+            Ar: "تعذر إرسال الرسالة. يرجى تصحيح البنود أدناه ({count}).",
+            De: "Die Nachricht konnte nicht gesendet werden. Bitte korrigieren Sie die {count} Punkte unten."),
+
+        new("contact.form.error.ratelimit", TranslationModule.Marketing,
+            "HTTP 429: aynı bağlantıdan saatlik sınır aşıldı.",
+            Tr: "Bu bağlantıdan kısa sürede çok sayıda mesaj gönderildi. Lütfen bir süre sonra tekrar deneyin veya doğrudan e-posta yazın.",
+            En: "Too many messages were sent from this connection in a short time. Please try again later or e-mail us directly.",
+            Ar: "تم إرسال عدد كبير من الرسائل من هذا الاتصال خلال وقت قصير. يرجى المحاولة لاحقاً أو مراسلتنا مباشرة عبر البريد الإلكتروني.",
+            De: "Von dieser Verbindung wurden in kurzer Zeit zu viele Nachrichten gesendet. Bitte versuchen Sie es später erneut oder schreiben Sie uns direkt per E-Mail."),
+
+        new("contact.form.error.network", TranslationModule.Marketing,
+            "Ağ hatası: sunucuya hiç ulaşılamadı.",
+            Tr: "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+            En: "The server could not be reached. Check your internet connection and try again.",
+            Ar: "تعذر الوصول إلى الخادم. تحققوا من اتصال الإنترنت وحاولوا مجدداً.",
+            De: "Der Server war nicht erreichbar. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut."),
+
+        new("contact.form.error.http", TranslationModule.Marketing,
+            "Beklenmeyen HTTP durumu. {status} yer tutucusu KORUNMALI.",
+            Tr: "Mesaj gönderilemedi (HTTP {status}). Lütfen birazdan tekrar deneyin.",
+            En: "The message could not be sent (HTTP {status}). Please try again shortly.",
+            Ar: "تعذر إرسال الرسالة (HTTP {status}). يرجى المحاولة بعد قليل.",
+            De: "Die Nachricht konnte nicht gesendet werden (HTTP {status}). Bitte versuchen Sie es in Kürze erneut."),
+
+        new("contact.form.error.name", TranslationModule.Marketing,
+            "Alan hatası: ad boş.",
+            Tr: "Adınızı yazın.", En: "Please enter your name.",
+            Ar: "يرجى إدخال اسمكم.", De: "Bitte geben Sie Ihren Namen ein."),
+
+        new("contact.form.error.email", TranslationModule.Marketing,
+            "Alan hatası: e-posta boş ya da biçimi bozuk.",
+            Tr: "Geçerli bir e-posta adresi yazın.", En: "Please enter a valid e-mail address.",
+            Ar: "يرجى إدخال عنوان بريد إلكتروني صالح.", De: "Bitte geben Sie eine gültige E-Mail-Adresse ein."),
+
+        new("contact.form.error.message", TranslationModule.Marketing,
+            "Alan hatası: mesaj 10 karakterden kısa.",
+            Tr: "Mesajınız en az 10 karakter olmalı.", En: "Your message must be at least 10 characters long.",
+            Ar: "يجب ألا تقل الرسالة عن 10 أحرف.", De: "Ihre Nachricht muss mindestens 10 Zeichen lang sein."),
+
+        new("contact.form.error.consent", TranslationModule.Marketing,
+            "Alan hatası: KVKK kutusu işaretlenmedi.",
+            Tr: "Devam etmek için açık rızanızı işaretleyin.", En: "Please tick the consent box to continue.",
+            Ar: "يرجى تحديد خانة الموافقة للمتابعة.", De: "Bitte setzen Sie das Häkchen zur Einwilligung, um fortzufahren."),
     ];
 }
