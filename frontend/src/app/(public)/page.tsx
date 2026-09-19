@@ -11,7 +11,18 @@ import {
   type LocaleCode,
   giTypeLabel,
 } from "@/lib/locale";
-import { getPublicCompany, type PublicGeographicalIndication } from "@/lib/public-api";
+import {
+  getPublicCompany,
+  getPublicCounters,
+  getPublicFaq,
+  getPublicFeatures,
+  type PublicGeographicalIndication,
+} from "@/lib/public-api";
+import {
+  CounterStrip,
+  FaqTeaser,
+  FeatureGrid,
+} from "@/components/public/ShowcaseSections";
 import {
   getTranslations,
   hasUntranslated,
@@ -71,9 +82,17 @@ export default async function HomePage({
   const t = chrome(lang);
 
   // Firma verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
-  const [company, bundle] = await Promise.all([
+  /*
+   * Vitrin blokları (kasa: Özellikler, Sayaçlar, SSS) AYRI uçlardan gelir ve
+   * birbirini beklemez. Biri yanıt vermezse `null` döner ve o bölüm hiç
+   * basılmaz — sayfanın geri kalanı ayakta kalır.
+   */
+  const [company, bundle, features, counters, faq] = await Promise.all([
     getPublicCompany(),
     loadBundle(lang),
+    getPublicFeatures(lang, true),
+    getPublicCounters(lang),
+    getPublicFaq(lang, true),
   ]);
 
   const gi = company?.geographicalIndication ?? null;
@@ -105,7 +124,10 @@ export default async function HomePage({
       <>
         <HeroSection lang={lang} gi={gi} tr={tr} t={t} />
         <GeographicalIndicationSection lang={lang} gi={gi} tr={tr} />
+        <FeatureGrid items={features ?? []} tr={tr} />
         <WhyUsSection steps={steps} tr={tr} />
+        <CounterStrip items={counters ?? []} lang={lang} tr={tr} />
+        <FaqTeaser items={faq ?? []} lang={lang} tr={tr} />
       </>
     </PublicShell>
   );

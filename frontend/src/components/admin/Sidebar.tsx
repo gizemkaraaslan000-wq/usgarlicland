@@ -39,6 +39,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/messages", label: "Mesajlar" },
   { href: "/admin/products", label: "Ürünler" },
   { href: "/admin/content", label: "İçerik ve Sayfalar" },
+  { href: "/admin/showcase", label: "Vitrin İçeriği" },
   { href: "/admin/translations", label: "Çeviriler" },
   { href: "/admin/media", label: "Medya" },
   // Yalnızca Admin görür (UserManage) — layout `canManageUsers` ile karar verir.

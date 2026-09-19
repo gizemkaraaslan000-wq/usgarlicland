@@ -371,3 +371,54 @@ export function getQuoteFormOptions(
     `/api/public/quote-form-options?lang=${encodeURIComponent(lang)}`,
   );
 }
+
+/* ── Vitrin içerik modülleri ──────────────────────────────────────────── */
+
+export interface PublicFaqItem {
+  slug: string;
+  question: string;
+  answer: string;
+}
+
+export interface PublicSiteFeature {
+  slug: string;
+  iconKey: string;
+  title: string;
+  summary: string | null;
+}
+
+export interface PublicSiteCounter {
+  slug: string;
+  label: string;
+  value: number;
+  suffix: string | null;
+  iconKey: string | null;
+  isAnimated: boolean;
+}
+
+/**
+ * Sık sorulan sorular. `onlyHome` ana sayfa şeridi için seçilmişleri verir.
+ * Uç yalnızca ONAYLI çeviriyle çözülebilen kayıtları döndürür; çözülemeyen
+ * satır hiç gelmez, bu yüzden burada ayrıca ayıklama yapılmaz.
+ */
+export function getPublicFaq(
+  lang: LocaleCode,
+  onlyHome = false,
+): Promise<PublicFaqItem[] | null> {
+  return publicGet<PublicFaqItem[]>(
+    `/api/public/faq?lang=${lang}${onlyHome ? "&onlyHome=true" : ""}`,
+  );
+}
+
+export function getPublicFeatures(
+  lang: LocaleCode,
+  onlyHome = false,
+): Promise<PublicSiteFeature[] | null> {
+  return publicGet<PublicSiteFeature[]>(
+    `/api/public/features?lang=${lang}${onlyHome ? "&onlyHome=true" : ""}`,
+  );
+}
+
+export function getPublicCounters(lang: LocaleCode): Promise<PublicSiteCounter[] | null> {
+  return publicGet<PublicSiteCounter[]>(`/api/public/counters?lang=${lang}`);
+}

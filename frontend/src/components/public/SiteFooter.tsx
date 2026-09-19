@@ -55,6 +55,9 @@ export function SiteFooter({
     { key: "story", label: t.nav.story, href: withLang("/about", lang) },
     { key: "quality", label: t.nav.quality, href: withLang("/quality", lang) },
     { key: "contact", label: t.nav.contact, href: withLang("/contact", lang) },
+    // SSS başlıktaki menüde DEĞİL: yedi öğelik bir menü dar ekranda taşıyordu.
+    // Sayfaya ana sayfadaki soru şeridinden ve buradan gidilir.
+    { key: "faq", label: t.nav.faq, href: withLang("/sss", lang) },
   ];
 
   return (

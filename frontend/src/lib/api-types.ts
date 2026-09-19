@@ -687,3 +687,70 @@ export interface UpdateUserBody {
   phoneNumber: string | null;
   roles: string[];
 }
+
+/* ── Vitrin içerik modülleri (SSS, Özellikler, Sayaçlar) ──────────────── */
+
+export interface FaqItem {
+  id: number;
+  slug: string;
+  /** Kaynak dildeki (Türkçe) metin; çeviriler Çeviriler ekranından yönetilir. */
+  question: string | null;
+  answer: string | null;
+  sortOrder: number;
+  showOnHome: boolean;
+  isPublished: boolean;
+  approvedLanguageCount: number;
+  totalLanguageCount: number;
+}
+
+export interface SiteFeature {
+  id: number;
+  slug: string;
+  iconKey: string;
+  title: string | null;
+  summary: string | null;
+  sortOrder: number;
+  showOnHome: boolean;
+  isPublished: boolean;
+  approvedLanguageCount: number;
+  totalLanguageCount: number;
+}
+
+export interface SiteCounter {
+  id: number;
+  slug: string;
+  label: string | null;
+  value: number;
+  suffix: string | null;
+  iconKey: string | null;
+  isAnimated: boolean;
+  sortOrder: number;
+  isPublished: boolean;
+  updatedAt: string | null;
+  approvedLanguageCount: number;
+  totalLanguageCount: number;
+}
+
+export interface UpsertFaqItemBody {
+  question: string;
+  answer: string;
+  showOnHome: boolean;
+  isPublished: boolean;
+}
+
+export interface UpsertSiteFeatureBody {
+  iconKey: string;
+  title: string;
+  summary: string | null;
+  showOnHome: boolean;
+  isPublished: boolean;
+}
+
+export interface UpsertSiteCounterBody {
+  label: string;
+  value: number;
+  suffix: string | null;
+  iconKey: string | null;
+  isAnimated: boolean;
+  isPublished: boolean;
+}
