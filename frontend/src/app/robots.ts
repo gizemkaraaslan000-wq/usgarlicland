@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { siteUrl } from "@/lib/sitemap";
 
 /**
  * robots.txt — kasa Yöneticiler §9/§14: "Panel tamamen arama motoruna kapalıdır."
@@ -13,11 +14,13 @@ import type { MetadataRoute } from "next";
  * değildir"). Gerçek koruma kimlik doğrulama, rol politikaları ve hız
  * sınırıdır; bu dosya yalnızca paneli arama sonuçlarından uzak tutar.
  *
- * Sitemap satırı YOK: sitenin yayın adresi henüz belli değil ve uydurma bir
- * alan adı yazmak, var olmayan bir dosyayı işaret etmek demek olurdu.
- * Yayına çıkarken buraya gerçek adresle eklenir.
+ * Sitemap satırı YALNIZCA `SITE_URL` tanımlıyken yazılır (kasa Sitemap §4.7).
+ * Tanımsızken uydurma bir alan adı yazmak, var olmayan bir dosyayı işaret
+ * etmek olurdu; boş bırakmak ise yalnızca "harita henüz duyurulmadı" demek.
  */
 export default function robots(): MetadataRoute.Robots {
+  const base = siteUrl();
+
   return {
     rules: {
       userAgent: "*",
@@ -27,5 +30,6 @@ export default function robots(): MetadataRoute.Robots {
         "/api/", // BFF vekili — tarayıcıya açık ama taranacak içerik değil
       ],
     },
+    ...(base ? { sitemap: `${base}/sitemap.xml` } : {}),
   };
 }

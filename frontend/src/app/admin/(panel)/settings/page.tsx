@@ -10,6 +10,7 @@ import { Topbar } from "@/components/admin/Topbar";
 import { MetricStrip, type Metric } from "@/components/admin/MetricStrip";
 import { CookieConsentCard } from "@/components/admin/settings/CookieConsentCard";
 import { MaintenanceCard } from "@/components/admin/settings/MaintenanceCard";
+import { readSitemapSummary } from "@/lib/sitemap";
 import { SectionCard } from "@/components/admin/products/FormField";
 
 export const metadata: Metadata = {
@@ -37,6 +38,10 @@ export default async function SettingsPage() {
     apiGet<CookieConsentSettings>("/api/cookieconsent"),
     apiGet<MaintenanceSettings>("/api/maintenance"),
   ]);
+
+  // Kasa Sitemap §6: "Panelde en değerli bilgi URL sayısıdır — 4 URL gören
+  // yönetici bir şeylerin eksik olduğunu anlar."
+  const sitemap = await readSitemapSummary();
 
   const userInitials = meResult.ok ? meResult.data.initials : "?";
 
@@ -320,6 +325,71 @@ export default async function SettingsPage() {
               </table>
             </div>
           )}
+        </SectionCard>
+
+        {/* ── Site haritası ── */}
+        <SectionCard
+          id="site-haritasi"
+          title="Site haritası"
+          description="Arama motorlarına sunulan /sitemap.xml — yayındaki kayıtlardan otomatik üretilir, elle yönetilmez."
+        >
+          {sitemap.siteUrl === null ? (
+            <p className="rounded border border-status-warning-fg/30 bg-status-warning-bg px-3 py-2.5 text-[12px] leading-6 text-status-warning-fg">
+              <span className="font-semibold">Yayın adresi tanımlı değil.</span> Site
+              haritası mutlak adres ister; <span className="font-mono">SITE_URL</span>{" "}
+              tanımlanana kadar <span className="font-mono">/sitemap.xml</span> boş döner
+              ve <span className="font-mono">robots.txt</span> haritayı işaret etmez.
+              Uydurma bir alan adı yazmak, var olmayan sayfaları arama motoruna bildirmek
+              olurdu. Yayına çıkarken sunucunun ortam değişkenlerine{" "}
+              <span className="font-mono">SITE_URL=https://…</span> eklenmeli.
+            </p>
+          ) : (
+            <dl className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
+              <Row term="Yayın adresi" mono>
+                {sitemap.siteUrl}
+              </Row>
+              <Row
+                term="Haritadaki adres sayısı"
+                note="Dil alternatifleri (hreflang) bu sayıya dahil değildir; her adres dört dilde bildirilir."
+              >
+                <span className="text-[15px] font-semibold tabular-nums">
+                  {numberFormat.format(sitemap.totalUrls)}
+                </span>
+                <span className="ms-2 text-text-muted">
+                  {sitemap.staticCount} sabit sayfa · {sitemap.productCount} ürün ·{" "}
+                  {sitemap.albumCount} albüm
+                </span>
+              </Row>
+              <Row term="Adres" className="md:col-span-2">
+                <a
+                  href={`${sitemap.siteUrl}/sitemap.xml`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono text-[12px] text-sage-deep underline underline-offset-2"
+                >
+                  {sitemap.siteUrl}/sitemap.xml
+                </a>
+              </Row>
+            </dl>
+          )}
+
+          {sitemap.degraded && (
+            <p
+              role="alert"
+              className="mt-3 rounded border border-status-danger-fg/30 bg-status-danger-bg px-3 py-2 text-[12px] leading-5 text-status-danger-fg"
+            >
+              Harita verisi okunamadı; ürün ve albüm adresleri sayılamadı. Harita şu an
+              yalnızca sabit sayfaları içeriyor — boş harita döndürmektense eksik ama
+              doğru bir harita döndürülüyor.
+            </p>
+          )}
+
+          <p className="mt-3 text-[11px] leading-5 text-text-muted">
+            Harita saatte bir yenilenir; yeni yayınlanan bir ürün en geç bir saat içinde
+            haritaya girer. Yayınlanmamış ürün, fotoğrafı olmayan albüm ve başlığı
+            onaylanmamış albüm haritaya <span className="font-medium">girmez</span> —
+            sitede görünmeyen bir adresi arama motoruna bildirmek çelişkili sinyal olurdu.
+          </p>
         </SectionCard>
 
         {/* ── Sistem ayarları ── */}
