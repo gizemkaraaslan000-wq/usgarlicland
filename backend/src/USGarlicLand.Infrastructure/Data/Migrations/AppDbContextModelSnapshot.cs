@@ -548,6 +548,42 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.ToTable("ContactMessages", (string)null);
                 });
 
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.CookieConsentSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("PolicyPageId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RetentionMonths")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PolicyPageId");
+
+                    b.ToTable("CookieConsentSettings", (string)null);
+                });
+
             modelBuilder.Entity("USGarlicLand.Domain.Entities.Country", b =>
                 {
                     b.Property<int>("Id")
@@ -2988,6 +3024,16 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.Navigation("HandledByUser");
 
                     b.Navigation("SubmittedLanguage");
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.CookieConsentSettings", b =>
+                {
+                    b.HasOne("USGarlicLand.Domain.Entities.Page", "PolicyPage")
+                        .WithMany()
+                        .HasForeignKey("PolicyPageId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("PolicyPage");
                 });
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.GeographicalIndication", b =>

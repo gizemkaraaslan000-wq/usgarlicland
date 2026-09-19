@@ -40,24 +40,15 @@
  * `(public)` route group'unun layout'u yalnızca public rotaları sarar,
  * dolayısıyla ayrım kendiliğinden doğru yerden geçer.
  *
- * Her iki bileşen de kendi ortam değişkenine bakar ve değişken tanımsızsa
- * HİÇBİR ŞEY basmaz — bkz. bileşen dosyalarındaki koruma.
- * ⚠ GA ve GTM'i BİRLİKTE açmayın: çift sayım olur (bkz. GoogleTagManager.tsx).
+ * ⚠ ÖLÇÜM ARTIK BURADA DEĞİL, PublicShell.TE.
+ * İzleyiciler rıza kapısına bağlandı ve kapı hem bandın açık olup olmadığını
+ * hem ziyaretçinin kararını bilmek zorunda. Layout searchParams almadığı için
+ * dili de ayarı da bilemez; ikisini de bilen tek yer PublicShell.
+ *
+ * Her bileşen yine kendi ortam değişkenine bakar ve değişken tanımsızsa
+ * HİÇBİR ŞEY basmaz.
+ * ⚠ GA ve GTM.i BİRLİKTE açmayın: çift sayım olur (bkz. GoogleTagManager.tsx).
  * ------------------------------------------------------------------------ */
-import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
-import {
-  GoogleTagManagerNoScript,
-  GoogleTagManagerScript,
-} from "@/components/analytics/GoogleTagManager";
-
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-screen flex-col bg-canvas">
-      {/* Google, noscript yedeğini gövdenin olabildiğince başına ister. */}
-      <GoogleTagManagerNoScript />
-      {children}
-      <GoogleAnalytics />
-      <GoogleTagManagerScript />
-    </div>
-  );
+  return <div className="flex min-h-screen flex-col bg-canvas">{children}</div>;
 }

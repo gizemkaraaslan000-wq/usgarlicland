@@ -29,6 +29,7 @@ const ALLOWED_PREFIXES = [
   "api/users",
   "api/showcase",
   "api/library",
+  "api/cookieconsent",
 ];
 
 function isAllowed(path: string): boolean {

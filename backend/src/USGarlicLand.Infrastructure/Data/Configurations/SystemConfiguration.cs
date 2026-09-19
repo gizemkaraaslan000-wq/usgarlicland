@@ -484,3 +484,15 @@ public class AlbumPhotoConfiguration : IEntityTypeConfiguration<AlbumPhoto>
         e.HasIndex(x => new { x.PhotoAlbumId, x.MediaAssetId }).IsUnique();
     }
 }
+
+public class CookieConsentSettingsConfiguration : IEntityTypeConfiguration<CookieConsentSettings>
+{
+    public void Configure(EntityTypeBuilder<CookieConsentSettings> e)
+    {
+        e.ToTable("CookieConsentSettings");
+
+        // Politika sayfası silinirse bant bağlantısız kalır, kayıt bozulmaz.
+        e.HasOne(x => x.PolicyPage).WithMany()
+            .HasForeignKey(x => x.PolicyPageId).OnDelete(DeleteBehavior.SetNull);
+    }
+}

@@ -1,9 +1,14 @@
+"use client";
+
 import Script from "next/script";
+import { useConsent } from "@/lib/useConsent";
 
 /**
  * Google Tag Manager.
  *
- * Sunucu bileşenidir; gerekçe için bkz. GoogleAnalytics.tsx başlığı.
+ * RIZAYA BAĞLI istemci bileşeni; gerekçe GoogleAnalytics.tsx başlığında.
+ * Onay verilmeden GTM yüklenmez — GTM içinden hangi etiketin çalışacağı
+ * panelden görünmediği için burada engellemek daha da önemli.
  *
  * ⚠ ÇİFT SAYIM UYARISI — İKİSİNİ BİRDEN AÇMAYIN.
  * GTM kuruluysa Google Analytics'i GTM arayüzünden etiket olarak
@@ -16,8 +21,19 @@ import Script from "next/script";
 
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
 
-export function GoogleTagManagerScript() {
+export function GoogleTagManagerScript({
+  isConsentRequired,
+  retentionMonths,
+}: {
+  isConsentRequired: boolean;
+  retentionMonths: number;
+}) {
+  // Sunucuda ve ilk çizimde null döner: script sunucu HTML.ine HİÇ girmez.
+  const accepted = useConsent(retentionMonths) === "accepted";
+
   if (!GTM_ID) return null;
+  if (!isConsentRequired) return null;
+  if (!accepted) return null;
 
   return (
     <Script id="gtm-init" strategy="afterInteractive">
@@ -33,25 +49,20 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 /**
  * JavaScript kapalı ziyaretçiler için GTM yedeği.
  *
- * Bu bir Next.js gereksinimi DEĞİL, Google'ın kendi kurulum şartıdır;
- * Next dokümanında GTM noscript'i hiç geçmez. Metadata API ile de
- * üretilemez (`generate-metadata` → "Unsupported Metadata"), bu yüzden
- * JSX'e elle yazılır.
+ * ── ARTIK HİÇ BASILMIYOR ─────────────────────────────────────────────────
+ * Bu yedek, JavaScript çalışmayan tarayıcıda GTM'i bir iframe ile yüklüyordu.
+ * Rıza kapısı kurulduktan sonra bu yol SAVUNULAMAZ hâle geldi: rıza tarayıcı
+ * depolamasında tutuluyor ve JavaScript olmadan okunamıyor, yani noscript
+ * yedeği tanım gereği "onay alınmadan izleme" demek.
  *
- * `dangerouslySetInnerHTML` bilinçlidir: tarayıcı JavaScript açıkken
- * <noscript> içeriğini AYRIŞTIRMAZ ama React ağaçta bekler; ham metin
- * vermek bu hydration uyuşmazlığı sınıfını tamamen atlar. İçerik asla
- * çalıştırılmadığı ve değer derleme anındaki ortam değişkeninden geldiği
- * için burada XSS yüzeyi yoktur.
+ * Kasa (Cerez-Bandi §4.2) zorunlu olmayan çerezlerin onay öncesinde
+ * yüklenmemesini istiyor; burada tek doğru davranış yedeği hiç basmamak.
+ * İşlev kaybı: JavaScript kapalı ziyaretçiler ölçülemez. Bu zaten çok küçük
+ * bir kesim ve rıza da veremeyecekleri için sayılmamaları doğru sonuç.
+ *
+ * Bileşen SİLİNMEDİ: layout'tan çağrısı kaldırıldı ve burada neden
+ * kullanılmadığı yazılı kaldı, aksi halde biri "eksik kalmış" diye geri ekler.
  */
 export function GoogleTagManagerNoScript() {
-  if (!GTM_ID) return null;
-
-  return (
-    <noscript
-      dangerouslySetInnerHTML={{
-        __html: `<iframe src="https://www.googletagmanager.com/ns.html?id=${GTM_ID}" height="0" width="0" style="display:none;visibility:hidden"></iframe>`,
-      }}
-    />
-  );
+  return null;
 }

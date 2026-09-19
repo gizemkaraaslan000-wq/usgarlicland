@@ -833,3 +833,27 @@ export interface UpsertPhotoAlbumBody {
   showOnHome: boolean;
   isPublished: boolean;
 }
+
+/* ── Çerez rıza bandı ─────────────────────────────────────────────────── */
+
+export interface GatedTracker {
+  name: string;
+  purpose: string;
+  /** false = hiç kurulmamış; onay verilse de yüklenecek bir şey yok. */
+  isConfigured: boolean;
+}
+
+export interface CookieConsentSettings {
+  isEnabled: boolean;
+  policyPageId: number | null;
+  policyPageSlug: string | null;
+  policyPageName: string | null;
+  retentionMonths: number;
+  gatedTrackers: GatedTracker[];
+}
+
+export interface UpdateCookieConsentBody {
+  isEnabled: boolean;
+  policyPageId: number | null;
+  retentionMonths: number;
+}

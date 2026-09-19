@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import { apiGet } from "@/lib/api";
-import type { AuthenticatedUser, SystemStatus } from "@/lib/api-types";
+import type {
+  AuthenticatedUser,
+  CookieConsentSettings,
+  SystemStatus,
+} from "@/lib/api-types";
 import { Topbar } from "@/components/admin/Topbar";
 import { MetricStrip, type Metric } from "@/components/admin/MetricStrip";
+import { CookieConsentCard } from "@/components/admin/settings/CookieConsentCard";
 import { SectionCard } from "@/components/admin/products/FormField";
 
 export const metadata: Metadata = {
@@ -24,9 +29,10 @@ export const metadata: Metadata = {
  * görüntüsüdür. Üç ayrı uç, üç farklı ana ait sayılar gösterirdi.
  */
 export default async function SettingsPage() {
-  const [statusResult, meResult] = await Promise.all([
+  const [statusResult, meResult, cookieResult] = await Promise.all([
     apiGet<SystemStatus>("/api/system/status"),
     apiGet<AuthenticatedUser>("/api/auth/me"),
+    apiGet<CookieConsentSettings>("/api/cookieconsent"),
   ]);
 
   const userInitials = meResult.ok ? meResult.data.initials : "?";
@@ -125,11 +131,15 @@ export default async function SettingsPage() {
       <main className="mx-auto max-w-[1440px] space-y-6 p-6">
         <MetricStrip metrics={metrics} />
 
+        {/* Çerez bandı YAZILABİLİR; ekranın geri kalanı salt okunur. */}
+        {cookieResult.ok && <CookieConsentCard settings={cookieResult.data} />}
+
         {/* Ekranın kapsamı açıkça yazılır ki kimse kaydedebileceğini sanmasın. */}
         <p className="rounded border border-border-light bg-surface-subtle px-4 py-2.5 text-[12px] leading-6 text-text-muted">
-          Bu ekran <span className="font-medium text-text-main">salt okunur</span>
-          . Değerler sunucunun o an kullandığı yapılandırmadan okunur; panelden
-          yazan uçlar henüz açılmadı. Firma künyesi ve sistem ayarları
+          Yukarıdaki çerez bandı kartı dışında bu ekran{" "}
+          <span className="font-medium text-text-main">salt okunur</span>. Değerler
+          sunucunun o an kullandığı yapılandırmadan okunur; diğer alanlar için
+          panelden yazan uçlar henüz açılmadı. Firma künyesi ve sistem ayarları
           değişecekse veritabanındaki ilgili satır, ortam ayarları ise sunucunun
           ortam değişkenleri güncellenmelidir.
         </p>

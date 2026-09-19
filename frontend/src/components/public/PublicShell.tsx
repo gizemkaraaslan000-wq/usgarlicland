@@ -1,10 +1,14 @@
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
-import { getPublicCompany } from "@/lib/public-api";
+import { CookieConsent } from "./CookieConsent";
+import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
+import { GoogleTagManagerScript } from "@/components/analytics/GoogleTagManager";
+import { getPublicCompany, getPublicCookieConsent } from "@/lib/public-api";
 import { isRtl, type LocaleCode } from "@/lib/locale";
+import { getTranslations, translator } from "@/lib/translations";
 
 /**
- * Public sitenin sayfa kabuğu: yön + başlık + gövde + altbilgi.
+ * Public sitenin sayfa kabuğu: yön + başlık + gövde + altbilgi + rıza bandı.
  *
  * NEDEN LAYOUT'TA DEĞİL DE BURADA:
  * Next.js layout'lara `searchParams` geçmiyor, dolayısıyla (public)/layout.tsx
@@ -16,6 +20,15 @@ import { isRtl, type LocaleCode } from "@/lib/locale";
  * ve ürün detayının başlıksız/altbilgisiz kalmasına yol açan hatayı yapısal
  * olarak imkânsız kılar: yeni bir public sayfa bu bileşeni kullanmadan
  * yazılamaz, kullanınca da yönü ve navigasyonu otomatik devralır.
+ *
+ * ── ÖLÇÜM DE BURADA ──────────────────────────────────────────────────────
+ * Analitik ve GTM artık rıza kapısından geçiyor (kasa: Cerez-Bandi §4.2) ve
+ * kapı üç şeyi birden bilmek zorunda: bandın açık olup olmadığı, ziyaretçinin
+ * kararı, ve bandın hangi dilde yazılacağı. Bu üçünü bir arada bilen tek yer
+ * burası; layout dili bilmiyor, bant metni de çeviriden geliyor.
+ *
+ * Ayar ucu yanıt vermezse bant AÇIK ve izleme KAPALI varsayılır: sunucu
+ * sorusuna cevap alamadığımız için rıza olduğunu varsaymak yanlış olurdu.
  */
 export async function PublicShell({
   lang,
@@ -26,7 +39,17 @@ export async function PublicShell({
 }) {
   // Altbilgi iletişim bilgilerini ve CI kaydını API'den alır; ulaşılamazsa
   // null döner ve SiteFooter kendi indirgenmiş halini gösterir.
-  const company = await getPublicCompany();
+  const [company, consent, bundle] = await Promise.all([
+    getPublicCompany(),
+    getPublicCookieConsent(),
+    getTranslations(lang),
+  ]);
+
+  const tr = translator(bundle);
+
+  const bannerEnabled = consent?.isEnabled ?? true;
+  const retentionMonths = consent?.retentionMonths ?? 12;
+  const policySlug = consent?.policyPageSlug ?? null;
 
   return (
     <div
@@ -37,6 +60,31 @@ export async function PublicShell({
       <SiteHeader lang={lang} />
       <main className="flex-1">{children}</main>
       <SiteFooter lang={lang} company={company} />
+
+      {/*
+        Metinler BURADA çözülür ve düz nesne olarak geçer. `tr` işlevini
+        istemci bileşenine vermek Next tarafından reddediliyor (ölçüldü: 500).
+      */}
+      <CookieConsent
+        lang={lang}
+        texts={{
+          region: tr("cookie.region", "Çerez tercihleri"),
+          body: tr(
+            "cookie.body",
+            "Siteyi nasıl kullandığınızı ölçmek için analitik çerezleri kullanmak istiyoruz. Onay vermezseniz yalnızca sitenin çalışması için gereken zorunlu çerezler kullanılır.",
+          ),
+          accept: tr("cookie.accept", "Kabul et"),
+          reject: tr("cookie.reject", "Reddet"),
+          policyLink: tr("cookie.policyLink", "Çerez Politikası"),
+        }}
+        isEnabled={bannerEnabled}
+        policySlug={policySlug}
+        retentionMonths={retentionMonths}
+      />
+
+      {/* Onay verilmeden hiçbiri bir şey basmaz. */}
+      <GoogleAnalytics isConsentRequired={bannerEnabled} retentionMonths={retentionMonths} />
+      <GoogleTagManagerScript isConsentRequired={bannerEnabled} retentionMonths={retentionMonths} />
     </div>
   );
 }

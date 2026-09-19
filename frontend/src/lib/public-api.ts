@@ -475,3 +475,17 @@ export function getPublicAlbum(
     `/api/public/albums/${encodeURIComponent(slug)}?lang=${encodeURIComponent(lang)}`,
   );
 }
+
+export interface PublicCookieConsent {
+  isEnabled: boolean;
+  policyPageSlug: string | null;
+  retentionMonths: number;
+}
+
+/**
+ * Çerez bandı ayarı. Uç yanıt vermezse `null` döner ve çağıran taraf
+ * GÜVENLİ varsayıma düşer: bant açık, izleme kapalı.
+ */
+export function getPublicCookieConsent(): Promise<PublicCookieConsent | null> {
+  return publicGet<PublicCookieConsent>("/api/public/cookie-consent");
+}

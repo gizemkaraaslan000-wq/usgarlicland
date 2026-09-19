@@ -131,3 +131,37 @@ public record PublicFaqItemDto(string Slug, string Question, string Answer);
 public record PublicSiteFeatureDto(string Slug, string IconKey, string Title, string? Summary);
 
 public record PublicSiteCounterDto(string Slug, string Label, int Value, string? Suffix, string? IconKey, bool IsAnimated);
+
+// ─────────────────────────────── Çerez rıza bandı ───────────────────────────────
+
+/// <param name="GatedTrackers">
+/// Kasa §6: yönetici neyin engellendiğini bilmeli. Liste sunucudan gelir ve
+/// yalnızca GERÇEKTEN yapılandırılmış izleyicileri "etkin" işaretler.
+/// </param>
+public record CookieConsentSettingsDto(
+    bool IsEnabled,
+    int? PolicyPageId,
+    string? PolicyPageSlug,
+    string? PolicyPageName,
+    int RetentionMonths,
+    IReadOnlyList<GatedTrackerDto> GatedTrackers);
+
+/// <param name="IsConfigured">
+/// false = bu izleyici hiç kurulmamış; onay verilse de yüklenecek bir şey yok.
+/// </param>
+public record GatedTrackerDto(string Name, string Purpose, bool IsConfigured);
+
+public record UpdateCookieConsentRequest
+{
+    public bool IsEnabled { get; init; }
+
+    /// <summary>Kasa §4.6: hedef sayfa kaydından seçilir, elle URL yazılmaz.</summary>
+    public int? PolicyPageId { get; init; }
+
+    /// <summary>Kasa §4.3: makul olmalı, sonsuz değil.</summary>
+    [System.ComponentModel.DataAnnotations.Range(1, 24,
+        ErrorMessage = "Tercih saklama süresi 1 ile 24 ay arasında olmalıdır.")]
+    public int RetentionMonths { get; init; } = 12;
+}
+
+public record PublicCookieConsentDto(bool IsEnabled, string? PolicyPageSlug, int RetentionMonths);

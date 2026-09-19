@@ -1,40 +1,49 @@
+"use client";
+
 import Script from "next/script";
+import { useConsent } from "@/lib/useConsent";
 
 /**
- * Google Analytics 4 (gtag.js).
+ * Google Analytics 4 (gtag.js) — RIZAYA BAĞLI.
  *
- * SUNUCU BİLEŞENİDİR — `"use client"` YOKTUR ve OLMAMALIDIR.
- * `next/script` kendi istemci sınırını kendi taşır (paketin ilk satırı
- * `'use client'`). Buraya direktif eklemek, sınırı gereksiz yere yukarı
- * taşıyıp layout'un font ve metadata kodunu da istemciye iter.
+ * ── ÖNCEDEN KOŞULSUZ YÜKLENİYORDU ────────────────────────────────────────
+ * Bu bileşen sunucuda çiziliyor ve ölçüm kimliği tanımlıysa script'i her
+ * ziyaretçiye gönderiyordu. Yani ziyaretçi hiçbir şey onaylamadan analitik
+ * çerezi alıyordu. Kasa (Cerez-Bandi §4.1, §4.2) bunu modülün tek amacının
+ * kaybı sayıyor: "bant, hiçbir şeyi engellemiyor."
  *
- * ⚠ TEK İSTİSNA: `onLoad` / `onReady` / `onError` prop'larından biri
- * eklenirse bu dosya `"use client"` OLMAK ZORUNDA — fonksiyonlar RSC
- * sınırından serileştirilemez. GA için bu kancalara ihtiyaç yok.
+ * Artık istemci bileşeni ve TEK bir kapıya bakıyor: karar "accepted" değilse
+ * hiçbir şey basılmaz. Reddedildiğinde de, karar verilmediğinde de aynı
+ * davranış — beklemek onay sayılmaz.
  *
- * strategy="afterInteractive": Next dokümanı bu stratejinin iyi adayları
- * olarak birebir "Tag managers" ve "Analytics" diyor. `beforeInteractive`
- * yalnızca bot tespiti / çerez rızası gibi KRİTİK script'ler içindir ve
- * ölçümü render yoluna sokar. `worker` App Router'da çalışmaz.
- */
-
-/*
- * `process.env.NEXT_PUBLIC_GA_ID` DÜZ yazılmalıdır — Next bu ifadeyi derleme
- * anında sabit metinle değiştirir. Şu iki biçim İNLİNE EDİLMEZ ve sessizce
- * undefined döner:
- *     const k = "NEXT_PUBLIC_GA_ID"; process.env[k]      ✗
- *     const env = process.env; env.NEXT_PUBLIC_GA_ID     ✗
+ * ── AYAR KAPALIYSA İZLEME DE KAPALI ──────────────────────────────────────
+ * Bant panelden kapatılabiliyor. Kapalıyken analitiği çalıştırmak, rıza
+ * sormadan izlemenin kestirme yolu olurdu; `isEnabled=false` iken script
+ * yüklenmez (bkz. PublicShell).
+ *
+ * ── `NEXT_PUBLIC_GA_ID` DÜZ YAZILMALIDIR ─────────────────────────────────
+ * Next bu ifadeyi derleme anında değiştirir:
+ *     process.env.NEXT_PUBLIC_GA_ID                        ✓
+ *     const k = "NEXT_PUBLIC_GA_ID"; process.env[k]        ✗
+ *     const env = process.env; env.NEXT_PUBLIC_GA_ID       ✗
  */
 const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_ID;
 
-export function GoogleAnalytics() {
-  /*
-   * Değişken tanımsızsa HİÇBİR ŞEY basılmaz.
-   * Bu koruma silinirse `?id=undefined` ile ölü bir istek atılır ve
-   * geliştirme ortamı GA hesabını kirletir. Üretim derlemesinde sabit
-   * undefined olduğu için bu dal tamamen atılır (dead-code elimination).
-   */
+export function GoogleAnalytics({
+  isConsentRequired,
+  retentionMonths,
+}: {
+  /** Bant kapalıysa false; o durumda izleme de açılmaz. */
+  isConsentRequired: boolean;
+  retentionMonths: number;
+}) {
+  // Sunucuda ve ilk çizimde null döner: script sunucu HTML.ine HİÇ girmez.
+  const accepted = useConsent(retentionMonths) === "accepted";
+
+  // Ölçüm kimliği yoksa yüklenecek bir şey de yok.
   if (!GA_MEASUREMENT_ID) return null;
+  if (!isConsentRequired) return null;
+  if (!accepted) return null;
 
   return (
     <>

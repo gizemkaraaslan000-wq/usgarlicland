@@ -130,3 +130,45 @@ public class NotificationSetting : BaseEntity
 
     public User? User { get; set; }
 }
+
+/// <summary>
+/// Çerez rıza bandı ayarı — kasa: Cerez-Bandi.
+///
+/// TEK SATIR. SystemSettings'e alan eklenmedi: kasa (Site-Ayarlari §2.6) o
+/// tablonun "çöp çekmecesi" hâline gelmesinden açıkça şikâyet ediyor ve modül
+/// ayarlarının kendi tablosunda durmasını istiyor.
+///
+/// ── BURADA METİN YOK ─────────────────────────────────────────────────────
+/// Bant metni, düğme yazıları ve bağlantı etiketi `cookie.*` çeviri
+/// anahtarlarından gelir; dört dilde yönetilir ve onay kapısından geçer.
+/// Kasa §11 dil başına ayrı satır öneriyor, bu projede karşılığı çeviri tablosu.
+///
+/// ── BURADA RENK YOK ──────────────────────────────────────────────────────
+/// Kasa §15 "Düzelt" listesinde renklerin içerik tablosunda durması var.
+/// Bu projede renk hiç alan olarak açılmadı: bant tasarım sisteminin rengini
+/// kullanır, müşteri renk seçmez. Sorun doğmadan çözülmüş olur.
+/// </summary>
+public class CookieConsentSettings : BaseEntity
+{
+    /// <summary>
+    /// Kapalıyken bant hiç basılmaz. DİKKAT: bant kapalıyken analitik de
+    /// yüklenmez — rıza alınmadan izleme çalıştırmak bandı kapatmanın
+    /// gerekçesi olamaz (kasa §4.1).
+    /// </summary>
+    public bool IsEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Çerez politikası sayfası. Kasa §4.6: hedef elle URL yazılarak değil,
+    /// sayfa kaydından SEÇİLİR. HTML-Sayfalar modülü kurulana kadar null kalır
+    /// ve bant bağlantısız basılır; panel bunu uyarı olarak söyler.
+    /// </summary>
+    public int? PolicyPageId { get; set; }
+
+    /// <summary>
+    /// Tercihin geçerlilik süresi (ay). Kasa §4.3: makul olmalı, sonsuz değil.
+    /// Süre dolunca ziyaretçiye yeniden sorulur.
+    /// </summary>
+    public int RetentionMonths { get; set; } = 12;
+
+    public Page? PolicyPage { get; set; }
+}

@@ -1,3 +1,4 @@
+import { CookiePreferencesLink } from "./CookieConsent";
 import Link from "next/link";
 import {
   chrome,
@@ -197,9 +198,19 @@ export function SiteFooter({
             <p>{company?.displayName ?? t.brandLine}</p>
           )}
 
-          <p className="text-canvas/55">
-            © <span className="font-mono">{new Date().getFullYear()}</span>{" "}
-            {company?.displayName ?? t.brandLine} · {t.footer.rights}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-canvas/55">
+            <span>
+              © <span className="font-mono">{new Date().getFullYear()}</span>{" "}
+              {company?.displayName ?? t.brandLine} · {t.footer.rights}
+            </span>
+
+            {/*
+              Kasa (Cerez-Bandi §4.4): "Kullanıcı fikrini değiştirebilmeli.
+              Footer'da 'Çerez Tercihleri' bağlantısı bulunmalı." Kararı siler,
+              bant yeniden çıkar. Bir kez kabul eden geri alabilir.
+            */}
+            <span aria-hidden="true">·</span>
+            <CookiePreferencesLink label={t.footer.cookiePreferences} />
           </p>
         </div>
       </div>

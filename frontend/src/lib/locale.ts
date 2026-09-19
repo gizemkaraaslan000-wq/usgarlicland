@@ -101,6 +101,7 @@ export interface ChromeStrings {
     /** Firma verisi API'den gelmediğinde gösterilen dürüst satır. */
     contactUnavailable: string;
     rights: string;
+    cookiePreferences: string;
     /**
      * Altbilgideki coğrafi işaret şeridinin tek etiketi ("Tescil No 135").
      *
@@ -144,6 +145,7 @@ const TR: ChromeStrings = {
     instagram: "Instagram",
     contactUnavailable: "İletişim bilgileri şu anda görüntülenemiyor.",
     rights: "Tüm hakları saklıdır.",
+    cookiePreferences: "Çerez Tercihleri",
     registrationNo: "Tescil No",
   },
   fallbackNotice:
@@ -180,6 +182,7 @@ const EN: ChromeStrings = {
     contactUnavailable: "Contact details are not available right now.",
     rights: "All rights reserved.",
     registrationNo: "Registration No.",
+    cookiePreferences: "Cookie Preferences",
   },
   fallbackNotice:
     "An approved translation of this page's narrative text has not been published yet. The content is shown in Turkish.",
@@ -215,6 +218,7 @@ const DE: ChromeStrings = {
     contactUnavailable: "Kontaktdaten sind derzeit nicht verfügbar.",
     rights: "Alle Rechte vorbehalten.",
     registrationNo: "Registriernummer",
+    cookiePreferences: "Cookie-Einstellungen",
   },
   fallbackNotice:
     "Eine freigegebene Übersetzung des Fließtextes dieser Seite ist noch nicht veröffentlicht. Der Inhalt wird auf Türkisch angezeigt.",
@@ -250,6 +254,7 @@ const AR: ChromeStrings = {
     contactUnavailable: "بيانات الاتصال غير متاحة حاليًا.",
     rights: "جميع الحقوق محفوظة.",
     registrationNo: "رقم التسجيل",
+    cookiePreferences: "تفضيلات ملفات تعريف الارتباط",
   },
   fallbackNotice:
     "لم تُنشر بعد ترجمة معتمدة للنص السردي في هذه الصفحة. يُعرض المحتوى باللغة التركية.",

@@ -77,6 +77,7 @@ public class AppDbContext : DbContext
     public DbSet<Catalog> Catalogs => Set<Catalog>();
     public DbSet<PhotoAlbum> PhotoAlbums => Set<PhotoAlbum>();
     public DbSet<AlbumPhoto> AlbumPhotos => Set<AlbumPhoto>();
+    public DbSet<CookieConsentSettings> CookieConsentSettings => Set<CookieConsentSettings>();
 
     // ── Sistem ──
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
