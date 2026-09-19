@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   ACCESS_TOKEN_COOKIE,
+  ADMIN_ROOT,
   API_BASE_URL,
   DASHBOARD_PATH,
   LOGIN_PATH,
   REFRESH_TOKEN_COOKIE,
   isTokenExpired,
 } from "@/lib/auth";
+import { readMaintenanceState, renderMaintenanceHtml } from "@/lib/maintenance";
 
 /**
  * Panel kapısı (Next.js 16 "proxy" kuralı — eski adıyla middleware).
@@ -31,6 +33,16 @@ import {
  */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  /*
+   * BAKIM KAPISI — yalnızca public yollar.
+   *
+   * Panel yolları buraya hiç girmez: kasa Bakim-Modu §4.1, yönetici siteyi
+   * kapatıp panelde çalışmaya devam edebilmeli.
+   */
+  if (!pathname.startsWith(ADMIN_ROOT)) {
+    return maintenanceGate(request);
+  }
 
   const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
@@ -59,6 +71,56 @@ export async function proxy(request: NextRequest) {
   }
 
   return redirectToLogin(request, pathname + search);
+}
+
+/**
+ * Public yüzeyin bakım kapısı — kasa: Bakim-Modu §4.2, §4.4.
+ *
+ * ── YÖNLENDİRME YOK ──────────────────────────────────────────────────────
+ * İstenen adreste 503 ile bakım içeriği döner. Yönlendirme yapsaydık arama
+ * motoruna "sayfa taşındı" demiş olurduk; uzun bir bakımda tüm sayfalar
+ * indeksten düşebilirdi. Bu, kasanın bu modüldeki en önemli maddesi.
+ *
+ * ── YÖNETİCİ SİTEYİ GÖREBİLİR (§4.4) ─────────────────────────────────────
+ * Oturum çerezi olan istek kapıdan geçer; yönetici bakım sırasında yaptığı
+ * değişikliğin doğru göründüğünü kontrol edebilir. Kasa iki yol sunuyor
+ * (IP istisnası / oturum) ve oturumu "daha pratik" buluyor.
+ *
+ * ⚠ Buradaki çerez kontrolü bir GÜVENLİK SINIRI DEĞİLDİR: jetonun imzası
+ * doğrulanmıyor. En kötü ihtimalle eski bir çerezi olan biri bakım sırasında
+ * siteyi görür. Bu bir veri sızıntısı değil; sınır yine API'dedir.
+ */
+async function maintenanceGate(request: NextRequest) {
+  const state = await readMaintenanceState();
+
+  // Ayar okunamadı ya da bakım kapalı: site normal çalışır.
+  if (state === null || !state.isEnabled) return NextResponse.next();
+
+  const hasSession = Boolean(request.cookies.get(ACCESS_TOKEN_COOKIE)?.value);
+  if (hasSession) return NextResponse.next();
+
+  const requestedLang = request.nextUrl.searchParams.get("lang") ?? "tr";
+  const html = renderMaintenanceHtml(state, requestedLang);
+
+  const headers = new Headers({
+    "Content-Type": "text/html; charset=utf-8",
+    // Kasa §9: bakım sayfası indekslenmemeli. 503 zaten "geçici" der ama
+    // başlık açık olsun; 200 ile dönen bir bakım sayfası indekslenir ve
+    // sitenin arama sonucundaki özeti "bakımdayız" olur.
+    "X-Robots-Tag": "noindex",
+    // Bakım sayfası ARA KATMANLARDA SAKLANMAMALI: bakım bitince CDN'den
+    // servis edilmeye devam ederse site kapalı görünmeye devam eder.
+    "Cache-Control": "no-store, must-revalidate",
+  });
+
+  // Kasa §4.2: "Mümkünse Retry-After başlığı da eklenir." Tahmini bitiş
+  // geçmişteyse yazılmaz — geçmiş bir tarih "hemen tekrar dene" demektir.
+  const end = state.estimatedEndUtc ? new Date(state.estimatedEndUtc) : null;
+  if (end !== null && !Number.isNaN(end.getTime()) && end.getTime() > Date.now()) {
+    headers.set("Retry-After", String(Math.ceil((end.getTime() - Date.now()) / 1000)));
+  }
+
+  return new NextResponse(html, { status: 503, headers });
 }
 
 interface RefreshedTokens {
@@ -130,7 +192,18 @@ function redirectToLogin(request: NextRequest, attempted: string) {
 }
 
 export const config = {
-  // Yalnızca panel yolları. Statik dosyalar, Next.js iç yolları ve
-  // /api/auth/* (giriş akışının kendisi) kapsam dışıdır.
-  matcher: ["/admin/:path*"],
+  /*
+   * İKİ İŞ, İKİ KAPSAM:
+   *  • /admin/*    → oturum kapısı (eskiden beri)
+   *  • geri kalanı → bakım kapısı (yeni)
+   *
+   * Negatif eşleme şunları dışarıda bırakır:
+   *  • _next/ ve favicon  → statik varlıklar; kapıdan geçirmek her CSS ve JS
+   *    isteğine bir API çağrısı eklerdi.
+   *  • api/  → BFF vekili panelin YAZMA yoludur ve bakımda da çalışmalıdır.
+   *    Public API zaten backend tarafında kapanıyor (MaintenanceGateMiddleware).
+   *  • uploads/  → medya dosyaları; panel bakım sırasında görsel yükleyebilmeli.
+   *  • robots.txt  → arama motoru bakımda da okuyabilmeli.
+   */
+  matcher: ["/((?!api/|_next/|favicon.ico|robots.txt|uploads/).*)"],
 };

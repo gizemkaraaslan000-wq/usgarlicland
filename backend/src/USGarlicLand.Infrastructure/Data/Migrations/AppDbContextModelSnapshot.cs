@@ -891,6 +891,89 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.ToTable("Languages", (string)null);
                 });
 
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.MaintenanceMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LanguageId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaintenanceSettingsId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LanguageId");
+
+                    b.HasIndex("MaintenanceSettingsId", "LanguageId")
+                        .IsUnique();
+
+                    b.ToTable("MaintenanceMessages", (string)null);
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.MaintenanceSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ContactLine")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EstimatedEndUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ShowBrand")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MaintenanceSettings", (string)null);
+                });
+
             modelBuilder.Entity("USGarlicLand.Domain.Entities.MediaAsset", b =>
                 {
                     b.Property<int>("Id")
@@ -2405,9 +2488,6 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
 
-                    b.Property<bool>("MaintenanceMode")
-                        .HasColumnType("bit");
-
                     b.Property<int>("RfqRateLimitPerHour")
                         .HasColumnType("int");
 
@@ -3056,6 +3136,25 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.Navigation("DefaultPort");
                 });
 
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.MaintenanceMessage", b =>
+                {
+                    b.HasOne("USGarlicLand.Domain.Entities.Language", "Language")
+                        .WithMany()
+                        .HasForeignKey("LanguageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("USGarlicLand.Domain.Entities.MaintenanceSettings", "MaintenanceSettings")
+                        .WithMany("Messages")
+                        .HasForeignKey("MaintenanceSettingsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Language");
+
+                    b.Navigation("MaintenanceSettings");
+                });
+
             modelBuilder.Entity("USGarlicLand.Domain.Entities.MediaAsset", b =>
                 {
                     b.HasOne("USGarlicLand.Domain.Entities.User", "UploadedByUser")
@@ -3573,6 +3672,11 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
             modelBuilder.Entity("USGarlicLand.Domain.Entities.Language", b =>
                 {
                     b.Navigation("TranslationValues");
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.MaintenanceSettings", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.MediaAsset", b =>

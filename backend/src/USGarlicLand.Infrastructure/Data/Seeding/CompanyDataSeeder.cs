@@ -69,7 +69,6 @@ internal static class CompanyDataSeeder
             CurrencyCode = "EUR",
             DateFormat = "dd.MM.yyyy",
             DefaultLanguageId = tr.Id,
-            MaintenanceMode = false,
             RfqRateLimitPerHour = 5,
         });
 

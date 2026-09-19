@@ -75,7 +75,6 @@ public record ConfigurationInfoDto(
     string? CurrencyCode,
     string? DateFormat,
     string? DefaultLanguageCode,
-    bool? MaintenanceMode,
     string? GoogleAnalyticsId,
     int? RfqRateLimitPerHour,
     IReadOnlyList<LanguageStateDto> Languages,

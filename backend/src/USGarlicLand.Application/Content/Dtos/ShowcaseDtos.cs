@@ -165,3 +165,52 @@ public record UpdateCookieConsentRequest
 }
 
 public record PublicCookieConsentDto(bool IsEnabled, string? PolicyPageSlug, int RetentionMonths);
+
+// ─────────────────────────────── Bakım modu ───────────────────────────────
+
+public record MaintenanceMessageDto(int LanguageId, string LanguageCode, string LanguageName, string Title, string? Body);
+
+public record MaintenanceSettingsDto(
+    bool IsEnabled,
+    DateTime? EstimatedEndUtc,
+    string? ContactLine,
+    bool ShowBrand,
+    IReadOnlyList<MaintenanceMessageDto> Messages);
+
+public record UpdateMaintenanceRequest
+{
+    public bool IsEnabled { get; init; }
+    public DateTime? EstimatedEndUtc { get; init; }
+
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]
+    public string? ContactLine { get; init; }
+
+    public bool ShowBrand { get; init; } = true;
+
+    /// <summary>Dil başına metin. Başlığı boş olan dil KAYDEDİLMEZ.</summary>
+    public UpsertMaintenanceMessage[] Messages { get; init; } = [];
+}
+
+public record UpsertMaintenanceMessage
+{
+    public int LanguageId { get; init; }
+
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]
+    public string? Title { get; init; }
+
+    [System.ComponentModel.DataAnnotations.MaxLength(1000)]
+    public string? Body { get; init; }
+}
+
+/// <summary>
+/// Bakım sayfasını basacak olan vekil (proxy) için. ANONİM ve bakım
+/// sırasında da açık kalır — kapalı olsaydı vekil durumu hiç öğrenemezdi.
+/// </summary>
+public record PublicMaintenanceDto(
+    bool IsEnabled,
+    DateTime? EstimatedEndUtc,
+    string? ContactLine,
+    bool ShowBrand,
+    IReadOnlyList<PublicMaintenanceMessageDto> Messages);
+
+public record PublicMaintenanceMessageDto(string LanguageCode, string Title, string? Body);

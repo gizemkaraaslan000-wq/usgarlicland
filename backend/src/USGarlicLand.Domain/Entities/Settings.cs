@@ -93,7 +93,6 @@ public class SystemSettings : BaseEntity
     /// <summary>Sitenin varsayılan içerik dili — Ayarlar'daki radio seçimi.</summary>
     public int DefaultLanguageId { get; set; }
 
-    public bool MaintenanceMode { get; set; }
     public string? GoogleAnalyticsId { get; set; }
 
     /// <summary>RFQ formu için saatlik istek limiti (bot koruması).</summary>
@@ -171,4 +170,65 @@ public class CookieConsentSettings : BaseEntity
     public int RetentionMonths { get; set; } = 12;
 
     public Page? PolicyPage { get; set; }
+}
+
+/// <summary>
+/// Bakım modu — kasa: Bakim-Modu. TEK SATIR.
+///
+/// ── ESKİ BAYRAK KALDIRILDI ───────────────────────────────────────────────
+/// `SystemSettings.MaintenanceMode` vardı, Ayarlar ekranında gösteriliyordu ve
+/// HİÇBİR YER onu uygulamıyordu: panel çalışmayan bir anahtar gösteriyordu.
+/// İki bayrak bırakmak aynı yalanı ikiye katlardı; o kolon silindi, tek
+/// doğruluk kaynağı burası.
+///
+/// ── LOGO VE ARKA PLAN GÖRSELİ YOK ────────────────────────────────────────
+/// Kasa §2 bunları alan olarak sayıyor ama bu sitenin logosu bir GÖRSEL DEĞİL,
+/// yazı markası. Arka plan görseli ise kasa §7'nin kendi uyarısına takılıyor:
+/// "arka plan görseli büyükse bakım sayfası bile yavaş açılır." Bakım sayfası
+/// hiçbir dosyaya bağlı değil; bu sayede depolama erişilemezken de açılır.
+/// Renk alanları da yok — kasa §15 "Atla" zaten bunu istiyor.
+/// </summary>
+public class MaintenanceSettings : BaseEntity
+{
+    public bool IsEnabled { get; set; }
+
+    /// <summary>
+    /// Kasa §4.3: "Kısa süreliğine" belirsizdir; saat vermek ziyaretçinin geri
+    /// gelmesini sağlar. `Retry-After` başlığı da bu değerden üretilir.
+    /// </summary>
+    public DateTime? EstimatedEndUtc { get; set; }
+
+    /// <summary>
+    /// Acil durumda ulaşılacak bilgi. Firma künyesinden OKUNMAZ, burada
+    /// saklanır: bakımın sebebi veritabanı arızasıysa künye de okunamaz.
+    /// </summary>
+    public string? ContactLine { get; set; }
+
+    /// <summary>Kasa §15 "Al": logo gösterimini opsiyonel yapmak doğru karar.</summary>
+    public bool ShowBrand { get; set; } = true;
+
+    public ICollection<MaintenanceMessage> Messages { get; set; } = new List<MaintenanceMessage>();
+}
+
+/// <summary>
+/// Bakım sayfasının dil başına metni (kasa §11).
+///
+/// ── ÇEVİRİ SİSTEMİNDEN GEÇMEZ ────────────────────────────────────────────
+/// Projedeki diğer tüm metinler TranslationKey üzerinden gider ve bir
+/// çevirmenin ONAYINI bekler. Bakım metni acil bir yüzeydir: "veritabanı
+/// arızalandı, iki saat sonra dönüyoruz" cümlesinin yayına girmesi için
+/// çevirmen onayı beklemek, modülün amacını yok ederdi.
+///
+/// Bu yüzden metin doğrudan burada durur ve panelden anında yayına girer.
+/// </summary>
+public class MaintenanceMessage : BaseEntity
+{
+    public int MaintenanceSettingsId { get; set; }
+    public int LanguageId { get; set; }
+
+    public string Title { get; set; } = null!;
+    public string? Body { get; set; }
+
+    public MaintenanceSettings MaintenanceSettings { get; set; } = null!;
+    public Language Language { get; set; } = null!;
 }

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { apiGet } from "@/lib/api";
 import { LOGIN_PATH } from "@/lib/auth";
 import type { AuthenticatedUser, ContactInboxSummary } from "@/lib/api-types";
+import { readMaintenanceState } from "@/lib/maintenance";
 import { Sidebar } from "@/components/admin/Sidebar";
 
 /**
@@ -22,7 +23,18 @@ export default async function PanelLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const result = await apiGet<AuthenticatedUser>("/api/auth/me");
+  /*
+   * Bakım durumu kimlikle BİRLİKTE, paralel okunur.
+   *
+   * Anonim public uçtan okunuyor (panel ucu değil): panel ucunun GET'i ayar
+   * satırı yoksa onu OLUŞTURUR, ve her panel ekranının açılışında yazma
+   * yapmak istemiyoruz. Uç yanıt vermezse `null` döner; şerit çizilmez,
+   * durum UYDURULMAZ.
+   */
+  const [result, maintenance] = await Promise.all([
+    apiGet<AuthenticatedUser>("/api/auth/me"),
+    readMaintenanceState(),
+  ]);
 
   if (!result.ok) {
     // 401/403: jeton geçersiz. Middleware kaçırmışsa son savunma burasıdır.
@@ -61,7 +73,40 @@ export default async function PanelLayout({
         canManageUsers={user.roles.includes("Admin")}
       />
 
-      <div className="md:pl-sidebar">{children}</div>
+      <div className="md:pl-sidebar">
+        {maintenance?.isEnabled && <MaintenanceRibbon />}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Bakım modu şeridi — kasa: Bakim-Modu §4.5.
+ *
+ * HER panel ekranında görünür, yalnızca Ayarlar'da değil. Sebebi somut:
+ * yönetici siteyi kapatıp içerik düzenlemeye geçer, işi biter, siteyi açmayı
+ * UNUTUR. Kendisi oturumu olduğu için siteyi normal görür (§4.4) — yani
+ * hatayı fark etmesinin başka bir yolu yoktur. Şerit, unutmanın tek uyarısı.
+ *
+ * Kapatılabilir DEĞİL: kapatılabilen bir uyarı, ilk gün kapatılır.
+ */
+function MaintenanceRibbon() {
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-2 border-b border-status-warning-fg/40 bg-status-warning-bg px-6 py-2 text-[12px] leading-5 text-status-warning-fg"
+    >
+      <p>
+        <span className="font-semibold">Site bakım modunda.</span> Ziyaretçiler bakım
+        sayfasını görüyor; siz oturumunuz olduğu için siteyi normal görüyorsunuz.
+      </p>
+      <a
+        href="/admin/settings#bakim"
+        className="font-semibold underline underline-offset-2"
+      >
+        Ayarlar&apos;dan kapat
+      </a>
     </div>
   );
 }

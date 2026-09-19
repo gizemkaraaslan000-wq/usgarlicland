@@ -78,6 +78,8 @@ public class AppDbContext : DbContext
     public DbSet<PhotoAlbum> PhotoAlbums => Set<PhotoAlbum>();
     public DbSet<AlbumPhoto> AlbumPhotos => Set<AlbumPhoto>();
     public DbSet<CookieConsentSettings> CookieConsentSettings => Set<CookieConsentSettings>();
+    public DbSet<MaintenanceSettings> MaintenanceSettings => Set<MaintenanceSettings>();
+    public DbSet<MaintenanceMessage> MaintenanceMessages => Set<MaintenanceMessage>();
 
     // ── Sistem ──
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();

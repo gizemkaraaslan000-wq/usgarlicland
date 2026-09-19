@@ -3,11 +3,13 @@ import { apiGet } from "@/lib/api";
 import type {
   AuthenticatedUser,
   CookieConsentSettings,
+  MaintenanceSettings,
   SystemStatus,
 } from "@/lib/api-types";
 import { Topbar } from "@/components/admin/Topbar";
 import { MetricStrip, type Metric } from "@/components/admin/MetricStrip";
 import { CookieConsentCard } from "@/components/admin/settings/CookieConsentCard";
+import { MaintenanceCard } from "@/components/admin/settings/MaintenanceCard";
 import { SectionCard } from "@/components/admin/products/FormField";
 
 export const metadata: Metadata = {
@@ -29,13 +31,24 @@ export const metadata: Metadata = {
  * görüntüsüdür. Üç ayrı uç, üç farklı ana ait sayılar gösterirdi.
  */
 export default async function SettingsPage() {
-  const [statusResult, meResult, cookieResult] = await Promise.all([
+  const [statusResult, meResult, cookieResult, maintenanceResult] = await Promise.all([
     apiGet<SystemStatus>("/api/system/status"),
     apiGet<AuthenticatedUser>("/api/auth/me"),
     apiGet<CookieConsentSettings>("/api/cookieconsent"),
+    apiGet<MaintenanceSettings>("/api/maintenance"),
   ]);
 
   const userInitials = meResult.ok ? meResult.data.initials : "?";
+
+  /*
+   * Yazılabilir kartlar YALNIZCA Admin'e çizilir.
+   *
+   * Okuma yetkisi AdminPanel (tüm panel rolleri), yazma yetkisi SettingsWrite
+   * (yalnızca Admin). İkisini ayırmazsak Kalite & Lojistik rolündeki bir
+   * kullanıcı formu doldurur, "Kaydet"e basar ve 403 alır — ölçüldü. Yetkisi
+   * olmayana çalışmayan bir düğme göstermek, düğmeyi hiç göstermemekten kötü.
+   */
+  const canWriteSettings = meResult.ok && meResult.data.roles.includes("Admin");
 
   if (!statusResult.ok) {
     return (
@@ -104,19 +117,28 @@ export default async function SettingsPage() {
       tone: application.startedAtUtc ? "default" : "muted",
       unavailable: application.startedAtUtc === null,
     },
+    /*
+     * Bakım modu artık GERÇEK durumu gösterir.
+     *
+     * Önceden bu kutu SystemSettings.MaintenanceMode sütununu okuyordu ve o
+     * sütunu hiçbir yer uygulamıyordu: panel "Açık" derken site yayındaydı.
+     * Sütun kaldırıldı; kaynak, kapıların da okuduğu MaintenanceSettings.
+     * Uç yanıt vermezse değer UYDURULMAZ, "—" gösterilir.
+     */
     {
       label: "Bakım modu",
-      value:
-        configuration.maintenanceMode === null
-          ? "—"
-          : configuration.maintenanceMode
-            ? "Açık"
-            : "Kapalı",
-      hint: configuration.maintenanceMode
-        ? "Public site ziyaretçiye kapalı"
-        : "Public site yayında",
-      tone: configuration.maintenanceMode ? "warning" : "default",
-      unavailable: configuration.maintenanceMode === null,
+      value: !maintenanceResult.ok
+        ? "—"
+        : maintenanceResult.data.isEnabled
+          ? "Açık"
+          : "Kapalı",
+      hint: !maintenanceResult.ok
+        ? "Durum okunamadı"
+        : maintenanceResult.data.isEnabled
+          ? "Public site ziyaretçiye kapalı"
+          : "Public site yayında",
+      tone: maintenanceResult.ok && maintenanceResult.data.isEnabled ? "warning" : "default",
+      unavailable: !maintenanceResult.ok,
     },
   ];
 
@@ -131,13 +153,23 @@ export default async function SettingsPage() {
       <main className="mx-auto max-w-[1440px] space-y-6 p-6">
         <MetricStrip metrics={metrics} />
 
-        {/* Çerez bandı YAZILABİLİR; ekranın geri kalanı salt okunur. */}
-        {cookieResult.ok && <CookieConsentCard settings={cookieResult.data} />}
+        {/* Bakım modu ve çerez bandı YAZILABİLİR; ekranın geri kalanı salt okunur. */}
+        {canWriteSettings && maintenanceResult.ok && (
+          <MaintenanceCard settings={maintenanceResult.data} />
+        )}
+        {canWriteSettings && cookieResult.ok && (
+          <CookieConsentCard settings={cookieResult.data} />
+        )}
 
         {/* Ekranın kapsamı açıkça yazılır ki kimse kaydedebileceğini sanmasın. */}
         <p className="rounded border border-border-light bg-surface-subtle px-4 py-2.5 text-[12px] leading-6 text-text-muted">
-          Yukarıdaki çerez bandı kartı dışında bu ekran{" "}
-          <span className="font-medium text-text-main">salt okunur</span>. Değerler
+          {canWriteSettings
+            ? "Yukarıdaki bakım modu ve çerez bandı kartları dışında bu ekran "
+            : "Bu ekran "}
+          <span className="font-medium text-text-main">salt okunur</span>.
+          {!canWriteSettings &&
+            " Bakım modu ve çerez bandı yalnızca Admin rolünden değiştirilebilir."}{" "}
+          Değerler
           sunucunun o an kullandığı yapılandırmadan okunur; diğer alanlar için
           panelden yazan uçlar henüz açılmadı. Firma künyesi ve sistem ayarları
           değişecekse veritabanındaki ilgili satır, ortam ayarları ise sunucunun

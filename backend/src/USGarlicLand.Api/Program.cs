@@ -406,6 +406,23 @@ app.UseHttpsRedirection();
 
 app.UseRateLimiter();
 app.UseAuthentication();
+
+/*
+ * Bakım kapısı — kasa Bakim-Modu §8.
+ *
+ * SIRA: kimlik doğrulamadan SONRA, yetkilendirmeden ÖNCE.
+ *
+ * Önce kimlikten önce duruyordu; ölçünce §4.4 ("yönetici bakım sırasında
+ * siteyi görebilmeli") yarım çalıştığı görüldü: vekil yöneticiyi public
+ * sayfalara alıyordu ama sayfanın veri çağrıları buradan 503 alıyordu, yani
+ * yönetici sitenin yarısını (90 KB yerine 46 KB) görüyordu. Kapı artık
+ * kimliği okuyabildiği için oturumlu isteği geçiriyor.
+ *
+ * Yetkilendirmeden ÖNCE olması gerekir: aksi halde public uçların anonim
+ * çağrıları önce FallbackPolicy'ye takılırdı.
+ */
+app.UseMiddleware<MaintenanceGateMiddleware>();
+
 app.UseAuthorization();
 
 app.MapControllers();

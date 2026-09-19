@@ -2,11 +2,14 @@
  * Public site için API istemcisi.
  *
  * NEDEN `lib/api.ts` DEĞİL:
- * `apiGet` httpOnly çerezden jeton okur ve jeton yoksa 401 döner. Public site
+ * `apiGet` httpOnly çerezden jeton okur ve jeton YOKSA 401 döner. Public site
  * ANONİMDİR — ziyaretçide çerez yoktur. Aynı yardımcıyı paylaşmak, panelin
- * kimlik mantığını müşteriye açık sayfalara sızdırırdı. Bu yüzden ayrı, jetonsuz,
- * `cookies()` çağırmayan bir istemci: sayfa böylece statik kabuk üretmeye de
- * uygun kalır (çerez okuyan her bileşen dinamik render'a zorlanır).
+ * kimlik mantığını müşteriye açık sayfalara sızdırırdı. Buradaki istemci
+ * kimlik ŞART KOŞMAZ: çerez yoksa istek tamamen anonim gider.
+ *
+ * Tek istisna `maintenanceBypassHeader` (bkz. aşağısı): çerez VARSA jeton
+ * eklenir, yalnızca bakım kapısından geçebilmek için. Uçlar değişmedi, hepsi
+ * hâlâ herkese açık veri döndürüyor.
  *
  * HATA STRATEJİSİ: fırlatmaz, `null` döner.
  * Backend ayaktayken bile boş dönebilir (ürünlerin hepsi Draft, firma kaydı yok).
@@ -15,7 +18,7 @@
  * Sahte veri ÜRETİLMEZ.
  */
 
-import { API_BASE_URL } from "./auth";
+import { ACCESS_TOKEN_COOKIE, API_BASE_URL } from "./auth";
 import type { LocaleCode } from "./locale";
 
 // ─────────────────────────── API sözleşmesi ───────────────────────────
@@ -189,6 +192,38 @@ export interface PublicCompany {
 // ─────────────────────────── İstemci ───────────────────────────
 
 /**
+ * Oturumu olan ziyaretçi için `Authorization` başlığı, başka HİÇBİR ŞEY.
+ *
+ * ── NEDEN VAR ────────────────────────────────────────────────────────────
+ * Kasa Bakim-Modu §4.4: yönetici bakım sırasında siteyi görebilmeli. Next
+ * vekili onu public sayfalara alıyor; ama sayfanın veri çağrıları anonim
+ * gittiği için backend'in bakım kapısından 503 alıyordu — yönetici sitenin
+ * kabuğunu görüyor, içeriğini görmüyordu (ölçüldü: 90 KB yerine 46 KB).
+ *
+ * ── KİMLİK SIZDIRMAZ ─────────────────────────────────────────────────────
+ * Çerez yoksa başlık HİÇ EKLENMEZ: ziyaretçinin isteği eskisi gibi tamamen
+ * anonimdir. Uçlar da değişmedi — hepsi hâlâ [AllowAnonymous] ve herkese açık
+ * veri döndürüyor. Başlığın tek etkisi bakım kapısından geçmek.
+ *
+ * ── RENDER MALİYETİ YOK ──────────────────────────────────────────────────
+ * `cookies()` sayfayı dinamik render'a zorlar; bu istemcinin başındaki not
+ * tam da bundan kaçınmak için yazılmıştı. Ama aşağıdaki her çağrı zaten
+ * `cache: "no-store"`, yani public sayfalar hâlihazırda dinamik. Fazladan
+ * maliyet yok.
+ */
+async function maintenanceBypassHeader(): Promise<Record<string, string>> {
+  try {
+    const { cookies } = await import("next/headers");
+    const token = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    // İstek kapsamı dışında (yapı zamanı) `cookies()` fırlatır. Oturum da
+    // yoktur; anonim devam edilir.
+    return {};
+  }
+}
+
+/**
  * Anonim GET. Hata, 404 ve ağ kopması ayrımı yapmaz — hepsi `null`.
  * Çağıran taraf zaten "veri var mı" sorusunu soruyor; ayrıntılı hata sunucu
  * günlüğüne yazılır, alıcının ekranına değil.
@@ -196,7 +231,10 @@ export interface PublicCompany {
 async function publicGet<T>(path: string): Promise<T | null> {
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        ...(await maintenanceBypassHeader()),
+      },
       // Katalog ve firma bilgisi panelden anlık değiştirilebiliyor; alıcı bayat
       // fiyat/spesifikasyon görmemeli.
       cache: "no-store",

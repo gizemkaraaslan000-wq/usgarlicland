@@ -523,7 +523,14 @@ export interface ConfigurationInfo {
   currencyCode: string | null;
   dateFormat: string | null;
   defaultLanguageCode: string | null;
-  maintenanceMode: boolean | null;
+  /*
+   * NOT — buradan `maintenanceMode` KALDIRILDI.
+   *
+   * SystemSettings tablosunda böyle bir sütun vardı ve Ayarlar ekranında
+   * gösteriliyordu, ama hiçbir yer onu UYGULAMIYORDU: panel "Açık" yazarken
+   * site yayındaydı. Bakım modunun tek kaynağı artık MaintenanceSettings ve
+   * onu okuyan iki kapı (Next vekili + MaintenanceGateMiddleware).
+   */
   googleAnalyticsId: string | null;
   rfqRateLimitPerHour: number | null;
   languages: LanguageState[];
@@ -856,4 +863,35 @@ export interface UpdateCookieConsentBody {
   isEnabled: boolean;
   policyPageId: number | null;
   retentionMonths: number;
+}
+
+/* ── Bakım modu ─────────────────────────────────────────────────────────── */
+
+/**
+ * Panelin gördüğü satır. AKTİF DİLLERİN TAMAMI döner; metni girilmemiş dil
+ * boş başlıkla gelir ki ekran hangi dilin eksik olduğunu gösterebilsin.
+ */
+export interface MaintenanceMessageRow {
+  languageId: number;
+  languageCode: string;
+  languageName: string;
+  title: string;
+  body: string | null;
+}
+
+export interface MaintenanceSettings {
+  isEnabled: boolean;
+  /** UTC. Geçmişte kalmışsa bakım sayfasında GÖSTERİLMEZ. */
+  estimatedEndUtc: string | null;
+  contactLine: string | null;
+  showBrand: boolean;
+  messages: MaintenanceMessageRow[];
+}
+
+export interface UpdateMaintenanceBody {
+  isEnabled: boolean;
+  estimatedEndUtc: string | null;
+  contactLine: string | null;
+  showBrand: boolean;
+  messages: { languageId: number; title: string; body: string | null }[];
 }

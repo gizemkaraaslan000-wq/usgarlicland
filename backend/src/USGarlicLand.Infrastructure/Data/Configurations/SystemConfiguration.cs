@@ -496,3 +496,32 @@ public class CookieConsentSettingsConfiguration : IEntityTypeConfiguration<Cooki
             .HasForeignKey(x => x.PolicyPageId).OnDelete(DeleteBehavior.SetNull);
     }
 }
+
+public class MaintenanceSettingsConfiguration : IEntityTypeConfiguration<MaintenanceSettings>
+{
+    public void Configure(EntityTypeBuilder<MaintenanceSettings> e)
+    {
+        e.ToTable("MaintenanceSettings");
+        e.Property(x => x.ContactLine).HasMaxLength(200);
+    }
+}
+
+public class MaintenanceMessageConfiguration : IEntityTypeConfiguration<MaintenanceMessage>
+{
+    public void Configure(EntityTypeBuilder<MaintenanceMessage> e)
+    {
+        e.ToTable("MaintenanceMessages");
+        e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+        e.Property(x => x.Body).HasMaxLength(1000);
+
+        // Dil basina EN FAZLA BIR metin: iki satir olsaydi hangisinin
+        // basilacagi rastgele olurdu.
+        e.HasIndex(x => new { x.MaintenanceSettingsId, x.LanguageId }).IsUnique();
+
+        e.HasOne(x => x.MaintenanceSettings).WithMany(x => x.Messages)
+            .HasForeignKey(x => x.MaintenanceSettingsId).OnDelete(DeleteBehavior.Cascade);
+
+        e.HasOne(x => x.Language).WithMany()
+            .HasForeignKey(x => x.LanguageId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
