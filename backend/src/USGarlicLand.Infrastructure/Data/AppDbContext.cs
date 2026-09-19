@@ -74,6 +74,9 @@ public class AppDbContext : DbContext
     public DbSet<FaqItem> FaqItems => Set<FaqItem>();
     public DbSet<SiteFeature> SiteFeatures => Set<SiteFeature>();
     public DbSet<SiteCounter> SiteCounters => Set<SiteCounter>();
+    public DbSet<Catalog> Catalogs => Set<Catalog>();
+    public DbSet<PhotoAlbum> PhotoAlbums => Set<PhotoAlbum>();
+    public DbSet<AlbumPhoto> AlbumPhotos => Set<AlbumPhoto>();
 
     // ── Sistem ──
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();

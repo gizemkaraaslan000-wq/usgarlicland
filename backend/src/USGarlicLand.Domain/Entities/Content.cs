@@ -169,3 +169,100 @@ public class SiteCounter : BaseEntity
     public int SortOrder { get; set; }
     public bool IsPublished { get; set; }
 }
+
+// ═══════════════════ Kataloglar ve Foto Galeri (kasa: aynı adlı modüller) ═══════════════════
+//
+// İKİSİ DE MEDYA KİTAPLIĞINI KULLANIR, kendi yükleme yolunu kurmaz.
+// Projede MediaAsset zaten imzadan tür doğrulaması, orijinal ad saklama,
+// SHA-256 ile tekilleştirme ve kullanım takibi yapıyor. İkinci bir yükleme
+// hattı açmak bu korumaları baştan yazmak olurdu.
+//
+// Bunun bir sonucu var ve kasadan sapıyor: kasa "albüm silinince diskteki
+// dosyalar da silinsin" diyor (Foto-Galeri §3). Burada dosya albüme değil
+// PAYLAŞILAN kitaplığa ait; aynı görsel bir üründe de kullanılıyor olabilir.
+// Albüm silindiğinde bağlantı silinir, dosya kitaplıkta kalır ve oradan
+// silinebilir — Medya ekranı zaten kullanımdaki dosyayı silmeyi reddediyor.
+
+/// <summary>
+/// İndirilebilir katalog, fiyat listesi veya tanıtım dosyası (kasa: Kataloglar).
+///
+/// Başlık TranslationKey ile bağlanır: EntityType = "Catalog", FieldName = "Title".
+/// </summary>
+public class Catalog : BaseEntity
+{
+    public string Slug { get; set; } = null!;
+
+    /// <summary>Kapak görseli. Kasa §2: zorunlu; katalog kapağı metin listesinden çok daha tanınır.</summary>
+    public int CoverMediaAssetId { get; set; }
+
+    /// <summary>
+    /// Kasa §4.1: hedef YA dosyadır YA bağlantı. İkisi birden ya da hiçbiri olamaz.
+    /// Kaynak projede bu kural olmadığı için veritabanında hedefi boş kayıt oluşmuş.
+    /// </summary>
+    public CatalogTargetType TargetType { get; set; }
+
+    /// <summary>TargetType = File ise zorunlu. Medya kitaplığındaki PDF.</summary>
+    public int? FileMediaAssetId { get; set; }
+
+    /// <summary>TargetType = Link ise zorunlu. Katalog başka bir platformda barındırılıyor olabilir.</summary>
+    public string? LinkUrl { get; set; }
+
+    /// <summary>
+    /// Kasa §11: katalog her dilde AYRI bir PDF'tir, yani dosyanın kendisi dile bağlıdır.
+    /// Kasa bunun için satır kopyası öneriyor; burada satır tek kalıyor ve dil
+    /// İSTEĞE BAĞLI bir süzgeç oluyor. null = her dilde görünür (dil bağımsız katalog),
+    /// dolu = yalnızca o dildeki sitede görünür. Aynı katalogun İngilizcesi ayrı bir
+    /// kayıt olarak eklenir; başlıkları çeviri sisteminden gelir.
+    /// </summary>
+    public int? LanguageId { get; set; }
+
+    public int SortOrder { get; set; }
+    public bool IsPublished { get; set; }
+
+    public MediaAsset CoverMediaAsset { get; set; } = null!;
+    public MediaAsset? FileMediaAsset { get; set; }
+    public Language? Language { get; set; }
+}
+
+/// <summary>
+/// Fotoğraf albümü (kasa: Foto-Galeri).
+///
+/// Başlık ve meta açıklama TranslationKey ile bağlanır:
+/// EntityType = "PhotoAlbum", FieldName = "Title" / "MetaDescription".
+/// Fotoğrafların alt metni MediaAssetAltText'te, zaten dil bazlı.
+/// </summary>
+public class PhotoAlbum : BaseEntity
+{
+    public string Slug { get; set; } = null!;
+
+    /// <summary>
+    /// Kasa §4.5: kapak boş bırakılabilir, o zaman albümün İLK fotoğrafı kapak olur.
+    /// İçerikçiyi aynı görseli iki kez seçmeye zorlamamak için null'a izin var.
+    /// </summary>
+    public int? CoverMediaAssetId { get; set; }
+
+    public int SortOrder { get; set; }
+    public bool ShowOnHome { get; set; }
+    public bool IsPublished { get; set; }
+
+    public MediaAsset? CoverMediaAsset { get; set; }
+    public ICollection<AlbumPhoto> Photos { get; set; } = new List<AlbumPhoto>();
+}
+
+/// <summary>
+/// Albümdeki bir fotoğraf: albüm ile medya kitaplığındaki görsel arasındaki bağ.
+///
+/// Kasa §3'teki en kritik madde bu: kaynak projede `kat_id` metin ve yabancı
+/// anahtar kısıtı yok, bu yüzden 15 yetim fotoğraf oluşmuş ve galeri sayfası
+/// bomboş görünüyor. Burada gerçek yabancı anahtar + cascade var; albüm
+/// silindiğinde bağlar da silinir, yetim satır OLUŞAMAZ.
+/// </summary>
+public class AlbumPhoto : BaseEntity
+{
+    public int PhotoAlbumId { get; set; }
+    public int MediaAssetId { get; set; }
+    public int SortOrder { get; set; }
+
+    public PhotoAlbum PhotoAlbum { get; set; } = null!;
+    public MediaAsset MediaAsset { get; set; } = null!;
+}

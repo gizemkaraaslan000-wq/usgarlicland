@@ -197,6 +197,13 @@ public enum PageStatus
     Archived
 }
 
+/// <summary>Katalog hedefi: yüklenen dosya ya da dış bağlantı (kasa Kataloglar §4.1).</summary>
+public enum CatalogTargetType
+{
+    File,
+    Link
+}
+
 public enum PageSectionType
 {
     Hero,

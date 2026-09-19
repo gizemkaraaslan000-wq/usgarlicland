@@ -411,3 +411,76 @@ public class SiteCounterConfiguration : IEntityTypeConfiguration<SiteCounter>
         e.HasIndex(x => new { x.IsPublished, x.SortOrder });
     }
 }
+
+// ═══════════════════ Kataloglar ve Foto Galeri ═══════════════════
+
+public class CatalogConfiguration : IEntityTypeConfiguration<Catalog>
+{
+    public void Configure(EntityTypeBuilder<Catalog> e)
+    {
+        e.ToTable("Catalogs");
+        // Principal soft-delete edildiginde bagimli kayitlar da sorgulardan duser.
+        // PageSection ile ayni kalip: kapak medyasi silinmisse katalog sorgulara
+        // girmez. Pratikte olusmaz (Medya ekrani kullanimdaki dosyayi silmiyor),
+        // ama davranis TANIMLI olur, EF uyarisi da kalkar.
+        e.HasQueryFilter(x => !x.CoverMediaAsset.IsDeleted);
+        e.Property(x => x.Slug).HasMaxLength(80).IsRequired();
+        e.Property(x => x.LinkUrl).HasMaxLength(500);
+
+        e.HasIndex(x => x.Slug).IsUnique();
+        // Kasa §10: (yayinda, dil, sira). Dil burada isteğe bağlı bir süzgeç.
+        e.HasIndex(x => new { x.IsPublished, x.LanguageId, x.SortOrder });
+
+        // Kapak ve dosya PAYLAŞILAN kitaplıktan gelir: Restrict, çünkü kullanımdaki
+        // bir medyanın silinmesi katalogu sessizce bozardı. Medya ekranı zaten
+        // kullanımdaki dosyayı silmeyi reddediyor (IMediaUsageTracker).
+        e.HasOne(x => x.CoverMediaAsset).WithMany()
+            .HasForeignKey(x => x.CoverMediaAssetId).OnDelete(DeleteBehavior.Restrict);
+
+        e.HasOne(x => x.FileMediaAsset).WithMany()
+            .HasForeignKey(x => x.FileMediaAssetId).OnDelete(DeleteBehavior.Restrict);
+
+        e.HasOne(x => x.Language).WithMany()
+            .HasForeignKey(x => x.LanguageId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class PhotoAlbumConfiguration : IEntityTypeConfiguration<PhotoAlbum>
+{
+    public void Configure(EntityTypeBuilder<PhotoAlbum> e)
+    {
+        e.ToTable("PhotoAlbums");
+        e.Property(x => x.Slug).HasMaxLength(80).IsRequired();
+
+        e.HasIndex(x => x.Slug).IsUnique();
+        e.HasIndex(x => new { x.IsPublished, x.SortOrder });
+
+        e.HasOne(x => x.CoverMediaAsset).WithMany()
+            .HasForeignKey(x => x.CoverMediaAssetId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class AlbumPhotoConfiguration : IEntityTypeConfiguration<AlbumPhoto>
+{
+    public void Configure(EntityTypeBuilder<AlbumPhoto> e)
+    {
+        e.ToTable("AlbumPhotos");
+        // Hem albumun kapagi hem fotografin kendisi paylasilan kitapliktan gelir.
+        e.HasQueryFilter(x => !x.MediaAsset.IsDeleted);
+
+        // Kasa Foto-Galeri §3/§14'ün EN KRİTİK maddesi: gerçek yabancı anahtar.
+        // Kaynak projede bu kısıt olmadığı için 15 yetim fotoğraf oluşmuş.
+        // Cascade: albüm silinince bağlar da silinir, yetim satır oluşamaz.
+        e.HasOne(x => x.PhotoAlbum).WithMany(x => x.Photos)
+            .HasForeignKey(x => x.PhotoAlbumId).OnDelete(DeleteBehavior.Cascade);
+
+        e.HasOne(x => x.MediaAsset).WithMany()
+            .HasForeignKey(x => x.MediaAssetId).OnDelete(DeleteBehavior.Restrict);
+
+        // Kasa §10: (albumId, sira). Albüm içi sıralama tek indeksle karşılanır.
+        e.HasIndex(x => new { x.PhotoAlbumId, x.SortOrder });
+
+        // Aynı görsel bir albüme iki kez eklenemez: ızgarada tekrar eden kare.
+        e.HasIndex(x => new { x.PhotoAlbumId, x.MediaAssetId }).IsUnique();
+    }
+}

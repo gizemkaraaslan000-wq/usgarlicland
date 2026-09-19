@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using USGarlicLand.Application.Common;
 using USGarlicLand.Application.Content;
 using USGarlicLand.Domain.Common;
 using USGarlicLand.Domain.Entities;
@@ -453,7 +454,7 @@ public class ShowcaseController(
     private static async Task<string> UniqueSlugAsync(
         string source, Func<string, Task<bool>> exists, CancellationToken ct)
     {
-        var baseSlug = Slugify(source);
+        var baseSlug = SlugHelper.Slugify(source);
         if (baseSlug.Length == 0) baseSlug = "kayit";
 
         var candidate = baseSlug;
@@ -466,38 +467,6 @@ public class ShowcaseController(
         }
 
         return candidate;
-    }
-
-    /// <summary>
-    /// Türkçe harfleri ASCII karşılığına çevirip slug üretir.
-    ///
-    /// ⚠ ToLowerInvariant() TEK BAŞINA YETMEZ: değişmez kültür Türkçe büyük
-    /// harfleri bilmez ve 'İ' olduğu gibi kalır; ASCII olmadığı için de
-    /// düşerdi. "İhracat yapılan ülke" → "hracat-yapilan-ulke" oluyordu
-    /// (ölçüldü). Bu yüzden eşleme BÜYÜK harfler dahil, küçültmeden ÖNCE
-    /// uygulanıyor.
-    /// </summary>
-    private static readonly Dictionary<char, string> TurkishToAscii = new()
-    {
-        ['ı'] = "i", ['İ'] = "i", ['I'] = "i", ['ğ'] = "g", ['Ğ'] = "g",
-        ['ü'] = "u", ['Ü'] = "u", ['ş'] = "s", ['Ş'] = "s",
-        ['ö'] = "o", ['Ö'] = "o", ['ç'] = "c", ['Ç'] = "c",
-        ['â'] = "a", ['Â'] = "a", ['î'] = "i", ['Î'] = "i", ['û'] = "u", ['Û'] = "u",
-    };
-
-    private static string Slugify(string value)
-    {
-        var chars = new List<char>();
-
-        foreach (var c in value.Trim())
-        {
-            if (TurkishToAscii.TryGetValue(c, out var replacement)) chars.AddRange(replacement);
-            else if (char.IsAsciiLetterOrDigit(c)) chars.Add(char.ToLowerInvariant(c));
-            else if (chars.Count > 0 && chars[^1] != '-') chars.Add('-');
-        }
-
-        var slug = new string([.. chars]).Trim('-');
-        return slug.Length > 60 ? slug[..60].TrimEnd('-') : slug;
     }
 
     private static string? NullIfBlank(string? value) =>
