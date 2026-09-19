@@ -234,6 +234,12 @@ builder.Services.AddRateLimiter(options =>
      * ziyaretçinin gönderdiği mesajlar RFQ hakkını tüketirdi (ya da tersi).
      * Aynı yapılandırma anahtarı — iki form da "public form"dur; üretimde
      * ikisi birden saatte 5'te kalır, geliştirmede birlikte yükselir.
+     *
+     * PENCERE SAATLİK, kasanın önerdiği gibi dakikalık değil (Mesajlar §4.1:
+     * "aynı kaynaktan dakikada N mesaj"). Gerekçe: üretimdeki 5/saat,
+     * dakikalık herhangi bir makul sınırdan daha dardır ve projede zaten
+     * kanıtlanmış tek bir yapılandırma anahtarı var; ikinci bir zaman birimi
+     * eklemek iki ayrı ayarı senkron tutma yükü getirirdi.
      */
     options.AddPolicy("contact-form", context => RateLimitPartition.GetFixedWindowLimiter(
         partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",

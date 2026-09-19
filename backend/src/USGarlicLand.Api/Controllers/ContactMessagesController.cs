@@ -17,8 +17,9 @@ namespace USGarlicLand.Api.Controllers;
 ///
 /// İki tüketici: public /contact formu (POST, anonim) ve panel gelen kutusu
 /// (GET/PUT/DELETE, InboxAccess politikası = Admin + ExportOperator). İçerik
-/// editörü ve çevirmen ziyaretçi verisini görmez; kasa §4.2'deki "Operasyon"
-/// rolünün buradaki karşılığı ExportOperator'dır.
+/// editörü ve çevirmen ziyaretçi verisini görmez. Kasa §5 gelen kutusunu
+/// "Yönetici"ye verir; rol matrisi Yöneticiler notunun §4.2'sinde ve oradaki
+/// "Operasyon" rolünün bu projedeki karşılığı ExportOperator'dır.
 ///
 /// Kasadan sapmalar (bilinçli, kullanıcı onaylı):
 ///  • §4.1 CAPTCHA yerine: hız sınırı + tuzak alan + sunucu doğrulaması.
@@ -303,7 +304,8 @@ public class ContactMessagesController(
     }
 
     /// <summary>
-    /// Arşivle = soft delete (kasa §12 saklama). Satır silinmez; IsDeleted
+    /// Arşivle = soft delete (kasa §3: "silinebilir ama arşivleme tercih edilir —
+    /// müşteri talebi kanıtı olabilir"). Satır silinmez; IsDeleted
     /// işaretlenir, global filtre listeden düşürür. Kalıcı silme bilinçli
     /// olarak YOK: KVKK talebi geldiğinde DBA elle siler, panelden kimse
     /// yanlışlıkla delil kaybedemez.
