@@ -367,3 +367,47 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
             .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+// ═══════════════════ Vitrin içerik modülleri ═══════════════════
+//
+// Üçünün de indeksi kasanın §10'unda aynı biçimde yazılı: (yayinda, dil, sira).
+// `dil` bu projede satırda DEĞİL, çeviri tablosunda olduğu için indeks
+// (IsPublished, SortOrder) olarak kuruluyor — kasanın istediği sorguyu
+// birebir karşılıyor: "yayındakileri sıraya göre getir".
+
+public class FaqItemConfiguration : IEntityTypeConfiguration<FaqItem>
+{
+    public void Configure(EntityTypeBuilder<FaqItem> e)
+    {
+        e.ToTable("FaqItems");
+        e.Property(x => x.Slug).HasMaxLength(80).IsRequired();
+        e.HasIndex(x => x.Slug).IsUnique();
+        e.HasIndex(x => new { x.IsPublished, x.SortOrder });
+    }
+}
+
+public class SiteFeatureConfiguration : IEntityTypeConfiguration<SiteFeature>
+{
+    public void Configure(EntityTypeBuilder<SiteFeature> e)
+    {
+        e.ToTable("SiteFeatures");
+        e.Property(x => x.Slug).HasMaxLength(80).IsRequired();
+        e.Property(x => x.IconKey).HasMaxLength(60).IsRequired();
+        e.HasIndex(x => x.Slug).IsUnique();
+        e.HasIndex(x => new { x.IsPublished, x.SortOrder });
+    }
+}
+
+public class SiteCounterConfiguration : IEntityTypeConfiguration<SiteCounter>
+{
+    public void Configure(EntityTypeBuilder<SiteCounter> e)
+    {
+        e.ToTable("SiteCounters");
+        e.Property(x => x.Slug).HasMaxLength(80).IsRequired();
+        e.Property(x => x.IconKey).HasMaxLength(60);
+        // Son ek tek karakterlik semboller icin: "+", "%", "K", "M", "sn"
+        e.Property(x => x.Suffix).HasMaxLength(5);
+        e.HasIndex(x => x.Slug).IsUnique();
+        e.HasIndex(x => new { x.IsPublished, x.SortOrder });
+    }
+}

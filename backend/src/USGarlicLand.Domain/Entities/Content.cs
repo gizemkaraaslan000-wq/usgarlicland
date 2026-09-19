@@ -76,3 +76,96 @@ public class TeamMember : BaseEntity
 
     public MediaAsset? PhotoMediaAsset { get; set; }
 }
+
+// ═══════════════════ Vitrin içerik modülleri (kasa: SSS, Ozellikler, Sayaclar) ═══════════════════
+//
+// ÜÇÜNÜN ORTAK KURALI: gösterilecek METİN BU TABLOLARDA DURMAZ.
+// Projenin çeviri sistemi varlık bazlı anahtarları zaten destekliyor
+// (TranslationKey.EntityType + EntityId + FieldName) ve public paket yalnızca
+// ONAYLANMIŞ değerleri yayınlıyor. Kasanın önerdiği `dil` kolonu + satır kopyası
+// yöntemi burada KULLANILMADI: aynı projede iki ayrı çok dillilik mekanizması
+// olurdu ve ikincisi onay kapısını atlardı.
+//
+// Bunun bedeli kasada yazılı: satır kopyasıyla bir soru yalnızca Almanca
+// sorulabilirdi, bu modelde soru her dilde görünür ve yalnızca metni çevrilir.
+// Kabul edildi — onay kapısını ikiye bölmek daha pahalı.
+
+/// <summary>
+/// Sık sorulan soru (kasa: SSS).
+///
+/// Soru ve cevap metni TranslationKey ile bağlanır:
+/// EntityType = "FaqItem", FieldName = "Question" / "Answer".
+///
+/// CEVAP ZENGİN METİN DEĞİL, DÜZ METİNDİR. Kasa §4.3 dar bir etiket kümesiyle
+/// zengin metin öneriyor, §8 ise mobil için "yapılandırılmış düz metin"i
+/// seçenek olarak sunuyor. Projede ne editör ne de temizleyici var; HTML kabul
+/// eden bir alan açmak, temizlenmemiş bir yol açmak olurdu. Paragraflar satır
+/// sonuyla ayrılır ve ekranda korunur.
+/// </summary>
+public class FaqItem : BaseEntity
+{
+    /// <summary>Panelde ayırt etmek için kısa kod. Çeviri anahtarına girmez.</summary>
+    public string Slug { get; set; } = null!;
+
+    /// <summary>Kasa §4.2: sıralama anlamlıdır, en sık sorulan başa alınır.</summary>
+    public int SortOrder { get; set; }
+
+    /// <summary>Kasa §2: ana sayfada seçili sorular gösterilir.</summary>
+    public bool ShowOnHome { get; set; }
+
+    public bool IsPublished { get; set; }
+}
+
+/// <summary>
+/// "Neden biz" maddesi (kasa: Ozellikler).
+///
+/// Başlık ve spot TranslationKey ile bağlanır:
+/// EntityType = "SiteFeature", FieldName = "Title" / "Summary".
+///
+/// Kasa Bilgi-Kutuları modülünü AYRICA kurmayı §15'te "Atla" diyor: ikisi de
+/// ikon + kısa metin listesi, çoğu projede biri yeter. Bu proje sepetle
+/// satmadığı için o modül hiç kurulmadı, yeri bu.
+/// </summary>
+public class SiteFeature : BaseEntity
+{
+    public string Slug { get; set; } = null!;
+
+    /// <summary>Kapalı ikon kümesinden ANAHTAR (kasa §4.2). Bilinmeyen anahtar varsayılana düşer.</summary>
+    public string IconKey { get; set; } = null!;
+
+    public int SortOrder { get; set; }
+    public bool ShowOnHome { get; set; }
+    public bool IsPublished { get; set; }
+}
+
+/// <summary>
+/// Rakam şeridi kaydı (kasa: Sayaclar).
+///
+/// Etiket TranslationKey ile bağlanır: EntityType = "SiteCounter", FieldName = "Label".
+/// Değer, son ek, ikon ve sıra dile bağlı DEĞİLDİR (kasa §11).
+/// </summary>
+public class SiteCounter : BaseEntity
+{
+    public string Slug { get; set; } = null!;
+
+    /// <summary>
+    /// Kasa §4.2: değer SAYIDIR, metin değil. Animasyon sıfırdan buraya sayar;
+    /// "1.250" gibi biçimli bir metin 1 olarak okunurdu. Binlik ayracı sunumda
+    /// ve kullanıcının diline göre konur.
+    /// </summary>
+    public int Value { get; set; }
+
+    /// <summary>Kasa §4.3: "+", "%", "K" gibi son ek AYRI alandır, değere yapıştırılmaz.</summary>
+    public string? Suffix { get; set; }
+
+    public string? IconKey { get; set; }
+
+    /// <summary>
+    /// Kasa §4.4: "1998'den beri" bir sayaç değil sabit yıldır; sıfırdan 1998'e
+    /// saymak anlamsız görünür. Böyle kayıtlarda animasyon kapatılır.
+    /// </summary>
+    public bool IsAnimated { get; set; } = true;
+
+    public int SortOrder { get; set; }
+    public bool IsPublished { get; set; }
+}

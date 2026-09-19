@@ -70,6 +70,11 @@ public class AppDbContext : DbContext
     public DbSet<ProcessStep> ProcessSteps => Set<ProcessStep>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
 
+    // Vitrin icerik modulleri (kasa: SSS, Ozellikler, Sayaclar)
+    public DbSet<FaqItem> FaqItems => Set<FaqItem>();
+    public DbSet<SiteFeature> SiteFeatures => Set<SiteFeature>();
+    public DbSet<SiteCounter> SiteCounters => Set<SiteCounter>();
+
     // ── Sistem ──
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
     public DbSet<CompanyCertificate> CompanyCertificates => Set<CompanyCertificate>();

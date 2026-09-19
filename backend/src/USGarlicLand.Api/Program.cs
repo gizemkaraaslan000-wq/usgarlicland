@@ -255,6 +255,7 @@ builder.Services.AddScoped<DbSeeder>();
 // Çeviri paketini panel ve public uç PAYLAŞIR; iki kopya ayrışırsa onaylanmamış
 // çeviri public pakete sızabilir (bkz. TranslationBundleBuilder).
 builder.Services.AddScoped<TranslationBundleBuilder>();
+builder.Services.AddScoped<EntityTranslationService>();
 
 // ─────────────────────────────── Dosya deposu ───────────────────────────────
 
