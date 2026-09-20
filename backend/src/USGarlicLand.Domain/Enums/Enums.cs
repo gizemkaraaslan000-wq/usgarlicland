@@ -272,3 +272,17 @@ public enum AuditAction
     Login,
     LoginFailed
 }
+
+/// <summary>
+/// Video sağlayıcısı — kasa: Videolar §2, §4.2.
+///
+/// Kapalı küme. Kaynak projede gömme kodu ham HTML olarak saklanıyordu ve
+/// sayfaya olduğu gibi basılıyordu: panele erişimi olan herkes siteye
+/// istediği script'i ekleyebiliyordu. Burada saklanan şey sağlayıcı + kimlik;
+/// gömme kodunu UYGULAMA üretir.
+/// </summary>
+public enum VideoProvider
+{
+    YouTube,
+    Vimeo
+}

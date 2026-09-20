@@ -43,6 +43,7 @@ const NAV_ITEMS: NavItem[] = [
   // "İçerik ve Sayfalar"dan farkı: orası bir DİZİN, burası bir EDİTÖR.
   { href: "/admin/pages", label: "Serbest Sayfalar" },
   { href: "/admin/menus", label: "Menüler" },
+  { href: "/admin/videos", label: "Videolar" },
   { href: "/admin/showcase", label: "Vitrin İçeriği" },
   { href: "/admin/library", label: "Katalog ve Galeri" },
   { href: "/admin/translations", label: "Çeviriler" },

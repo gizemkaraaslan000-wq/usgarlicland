@@ -233,6 +233,32 @@ public class PageConfiguration : IEntityTypeConfiguration<Page>
     }
 }
 
+public class VideoConfiguration : IEntityTypeConfiguration<Video>
+{
+    public void Configure(EntityTypeBuilder<Video> e)
+    {
+        e.ToTable("Videos");
+        e.Property(x => x.Slug).HasMaxLength(120).IsRequired();
+        e.Property(x => x.VideoKey).HasMaxLength(50).IsRequired();
+
+        // Kasa Videolar §10.
+        e.HasIndex(x => x.Slug).IsUnique();
+        e.HasIndex(x => new { x.IsPublished, x.SortOrder });
+
+        // Aynı video iki kez eklenmesin: sağlayıcı + kimlik birlikte benzersiz.
+        // Kasa bunu istemiyor ama mükerrer kayıt vitrinde aynı videoyu iki kez
+        // gösterirdi ve kimse fark etmezdi.
+        e.HasIndex(x => new { x.Provider, x.VideoKey }).IsUnique();
+
+        // MediaAsset soft-delete filtresi ile eşleşen filtre (EF uyarısı 10622);
+        // Catalog ve PageSection ile aynı kalıp.
+        e.HasQueryFilter(x => x.ThumbnailMediaAsset == null || !x.ThumbnailMediaAsset.IsDeleted);
+
+        e.HasOne(x => x.ThumbnailMediaAsset).WithMany()
+            .HasForeignKey(x => x.ThumbnailMediaAssetId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
 {
     public void Configure(EntityTypeBuilder<MenuItem> e)

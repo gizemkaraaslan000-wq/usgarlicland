@@ -357,7 +357,8 @@ export default async function SettingsPage() {
                 </span>
                 <span className="ms-2 text-text-muted">
                   {sitemap.staticCount} sabit sayfa · {sitemap.productCount} ürün ·{" "}
-                  {sitemap.albumCount} albüm · {sitemap.pageCount} serbest sayfa
+                  {sitemap.albumCount} albüm · {sitemap.pageCount} serbest sayfa ·{" "}
+                  {sitemap.videoCount} video
                 </span>
               </Row>
               <Row term="Adres" className="md:col-span-2">

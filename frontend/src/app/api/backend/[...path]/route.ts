@@ -33,6 +33,7 @@ const ALLOWED_PREFIXES = [
   "api/maintenance",
   "api/pages",
   "api/menus",
+  "api/videos",
 ];
 
 function isAllowed(path: string): boolean {

@@ -36,6 +36,7 @@ public static class MenuRoutes
         ["faq"] = "/sss",
         ["catalog"] = "/e-katalog",
         ["gallery"] = "/foto-galeri",
+        ["videos"] = "/video-galeri",
     };
 
     /// <summary>Panelde seçenek olarak gösterilecek okunur adlar.</summary>
@@ -51,6 +52,7 @@ public static class MenuRoutes
         ["faq"] = "Sık Sorulan Sorular",
         ["catalog"] = "E-Katalog",
         ["gallery"] = "Foto Galeri",
+        ["videos"] = "Video Galeri",
     };
 
     public static bool IsKnown(string? key) => key is not null && Routes.ContainsKey(key);

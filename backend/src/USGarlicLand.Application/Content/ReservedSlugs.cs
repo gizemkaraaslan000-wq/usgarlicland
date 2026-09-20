@@ -37,6 +37,7 @@ public static class ReservedSlugs
         "sss", "faq",
         "e-katalog", "katalog", "catalogs",
         "foto-galeri", "galeri", "gallery",
+        "video-galeri", "video", "videolar", "videos",
 
         // Uygulama yolları — sayfa buralara yazılamaz
         "admin", "api", "_next", "uploads",

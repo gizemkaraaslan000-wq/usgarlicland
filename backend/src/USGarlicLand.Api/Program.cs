@@ -244,6 +244,21 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("contact-form", context => RateLimitPartition.GetFixedWindowLimiter(
         partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         factory: _ => new FixedWindowRateLimiterOptions { PermitLimit = rfqLimit, Window = TimeSpan.FromHours(1) }));
+
+    /*
+     * Video izlenme sayacı — kasa Videolar §4.4, §14 "sayaç hız sınırlı".
+     *
+     * Sınır FORMLARDAN ÇOK DAHA GENİŞ: bu bir gönderi değil, bir olay
+     * bildirimi. Aynı ziyaretçi bir oturumda birkaç video oynatabilir ve
+     * her oynatma meşru. Form kovasıyla paylaşsaydı, üç video izleyen bir
+     * alıcı teklif formunu dolduramaz hâle gelirdi.
+     *
+     * Amaç sayacı tamamen korumak değil — IP başına dakikada 20, kaba bir
+     * betiğin sayacı şişirmesini engeller, gerçek ziyaretçiyi engellemez.
+     */
+    options.AddPolicy("video-view", context => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
 });
 
 // ─────────────────────────────── Diğer servisler ───────────────────────────────

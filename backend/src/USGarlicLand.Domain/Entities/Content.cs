@@ -385,3 +385,55 @@ public class MenuItem : BaseEntity
     public ICollection<MenuItem> Children { get; set; } = new List<MenuItem>();
     public Page? Page { get; set; }
 }
+
+/// <summary>
+/// Gömülü video — kasa: Videolar.
+///
+/// ── HAM GÖMME KODU SAKLANMAZ (§4.2, bu modülün en kritik maddesi) ────────
+/// İçerikçi video BAĞLANTISINI yapıştırır; uygulama ayrıştırıp sağlayıcı ve
+/// kimliği çıkarır, gömme kodunu kendisi üretir. Sonuçları:
+///  • Yalnızca bilinen sağlayıcılar gömülebilir.
+///  • Gizlilik modu ve izleme parametreleri MERKEZÎ olarak yönetilir.
+///  • Panele erişen biri siteye script enjekte edemez.
+///
+/// ── METİN BU TABLODA DEĞİL ───────────────────────────────────────────────
+/// Başlık, spot ve meta açıklama TranslationKey üzerinden dört dilde
+/// (EntityType = "Video"). Projedeki her içerik modülü böyle.
+///
+/// ── SAYAÇ ────────────────────────────────────────────────────────────────
+/// <see cref="ViewCount"/> yalnızca ayrı bir uçtan, OYNATMA olayında artar
+/// (§4.4). Panelden elle değiştirilemez (§5) — bu yüzden güncelleme
+/// isteğinde böyle bir alan yok.
+/// </summary>
+public class Video : BaseEntity
+{
+    public string Slug { get; set; } = null!;
+
+    public VideoProvider Provider { get; set; }
+
+    /// <summary>Platformdaki kimlik — ham gömme kodu DEĞİL (§2).</summary>
+    public string VideoKey { get; set; } = null!;
+
+    /// <summary>
+    /// Kendi küçük resmi. Boşsa YouTube için platformdan TÜRETİLİR (§4.3);
+    /// Vimeo'da türetme deterministik olmadığı için bu alan zorunludur.
+    /// </summary>
+    public int? ThumbnailMediaAssetId { get; set; }
+
+    public int SortOrder { get; set; }
+    public bool ShowOnHome { get; set; }
+    public bool IsPublished { get; set; }
+
+    /// <summary>
+    /// Kasa §3: "video kaynak platformda silinirse kayıt geçerliliğini
+    /// yitirir ama sitede durmaya devam eder." Otomatik kontrol kurulmadı;
+    /// bu alan yöneticinin en son ne zaman baktığını kaydeder ve panel
+    /// uzun süre bakılmamış kayıtları işaretler.
+    /// </summary>
+    public DateTime? LastCheckedAt { get; set; }
+
+    /// <summary>Yalnızca oynatma olayında artar; panelden yazılamaz (§4.4, §5).</summary>
+    public int ViewCount { get; set; }
+
+    public MediaAsset? ThumbnailMediaAsset { get; set; }
+}

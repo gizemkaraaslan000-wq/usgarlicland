@@ -3112,6 +3112,74 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.ToTable("VarietalSpecifications", (string)null);
                 });
 
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.Video", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastCheckedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<bool>("ShowOnHome")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ThumbnailMediaAssetId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("VideoKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("ViewCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.HasIndex("ThumbnailMediaAssetId");
+
+                    b.HasIndex("IsPublished", "SortOrder");
+
+                    b.HasIndex("Provider", "VideoKey")
+                        .IsUnique();
+
+                    b.ToTable("Videos", (string)null);
+                });
+
             modelBuilder.Entity("USGarlicLand.Domain.Entities.AlbumPhoto", b =>
                 {
                     b.HasOne("USGarlicLand.Domain.Entities.MediaAsset", "MediaAsset")
@@ -3787,6 +3855,16 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("GeographicalIndication");
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.Video", b =>
+                {
+                    b.HasOne("USGarlicLand.Domain.Entities.MediaAsset", "ThumbnailMediaAsset")
+                        .WithMany()
+                        .HasForeignKey("ThumbnailMediaAssetId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ThumbnailMediaAsset");
                 });
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.Category", b =>

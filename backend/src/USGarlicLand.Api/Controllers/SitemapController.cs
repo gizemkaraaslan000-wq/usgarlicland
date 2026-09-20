@@ -100,14 +100,33 @@ public class SitemapController(AppDbContext db) : ControllerBase
             .Select(p => new SitemapEntryDto(p.Slug, p.ContentUpdatedAt ?? p.UpdatedAt ?? p.CreatedAt))
             .ToListAsync(ct);
 
+        /*
+         * Videolar — yayında VE başlığı onaylı olanlar. Küçük resim şartı
+         * public listedekiyle aynı değil: haritaya girmesi için görselin
+         * olması gerekmiyor, sayfa yine açılıyor.
+         */
+        var videosWithTitle = db.TranslationValues.AsNoTracking()
+            .Where(v => v.TranslationKey.EntityType == "Video"
+                     && v.TranslationKey.FieldName == "Title"
+                     && v.TranslationKey.EntityId != null
+                     && v.Value != null
+                     && v.Status == TranslationStatus.Approved)
+            .Select(v => v.TranslationKey.EntityId!.Value);
+
+        var videos = await db.Videos.AsNoTracking()
+            .Where(v => v.IsPublished && videosWithTitle.Contains(v.Id))
+            .Select(v => new SitemapEntryDto(v.Slug, v.UpdatedAt ?? v.CreatedAt))
+            .ToListAsync(ct);
+
         var sections = new SitemapSectionDatesDto(
             Products: Latest(products),
             Albums: Latest(albums),
             Faq: await LatestOfAsync(db.FaqItems.Where(x => x.IsPublished), ct),
-            Catalogs: await LatestOfAsync(db.Catalogs.Where(x => x.IsPublished), ct));
+            Catalogs: await LatestOfAsync(db.Catalogs.Where(x => x.IsPublished), ct),
+            Videos: Latest(videos));
 
         return Ok(new SitemapDataDto(
-            AsUtc(products), AsUtc(albums), AsUtc(pages), sections));
+            AsUtc(products), AsUtc(albums), AsUtc(pages), AsUtc(videos), sections));
     }
 
     private static DateTime? Latest(IReadOnlyList<SitemapEntryDto> entries) =>

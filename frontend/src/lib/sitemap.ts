@@ -56,6 +56,7 @@ const STATIC_ROUTES: { path: string; section?: SectionKey | "all" }[] = [
   { path: "/", section: "all" },
   { path: "/products", section: "products" },
   { path: "/foto-galeri", section: "albums" },
+  { path: "/video-galeri", section: "videos" },
   { path: "/sss", section: "faq" },
   { path: "/e-katalog", section: "catalogs" },
   { path: "/about" },
@@ -67,7 +68,7 @@ const STATIC_ROUTES: { path: string; section?: SectionKey | "all" }[] = [
   { path: "/quote" },
 ];
 
-type SectionKey = "products" | "albums" | "faq" | "catalogs";
+type SectionKey = "products" | "albums" | "faq" | "catalogs" | "videos";
 
 interface SitemapEntry {
   slug: string;
@@ -79,6 +80,7 @@ interface SitemapData {
   albums: SitemapEntry[];
   /** Serbest içerik sayfaları; `ExcludeFromSearch` olanlar backend'de eleniyor. */
   pages: SitemapEntry[];
+  videos: SitemapEntry[];
   sections: Record<SectionKey, string | null>;
 }
 
@@ -189,6 +191,7 @@ export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
     // Serbest sayfalar sitenin KÖKÜNDE: /gizlilik, /kvkk … Adres deseni
     // kasa HTML-Sayfalar §9'un tercih ettiği temiz desen.
     ...data.pages.map((p) => entry(`/${p.slug}`, p.lastModified)),
+    ...data.videos.map((v) => entry(`/video/${v.slug}`, v.lastModified)),
   ];
 }
 
@@ -203,6 +206,7 @@ export interface SitemapSummary {
   productCount: number;
   albumCount: number;
   pageCount: number;
+  videoCount: number;
   /** Veri ucuna ulaşılamadı; sayılar eksik. */
   degraded: boolean;
 }
@@ -217,13 +221,15 @@ export async function readSitemapSummary(): Promise<SitemapSummary> {
     productCount: data?.products.length ?? 0,
     albumCount: data?.albums.length ?? 0,
     pageCount: data?.pages.length ?? 0,
+    videoCount: data?.videos.length ?? 0,
     totalUrls:
       base === null
         ? 0
         : STATIC_ROUTES.length +
           (data?.products.length ?? 0) +
           (data?.albums.length ?? 0) +
-          (data?.pages.length ?? 0),
+          (data?.pages.length ?? 0) +
+          (data?.videos.length ?? 0),
     degraded: data === null,
   };
 }

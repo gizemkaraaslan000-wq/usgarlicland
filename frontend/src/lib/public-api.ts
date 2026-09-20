@@ -620,3 +620,45 @@ export interface PublicMenus {
 export function getPublicMenus(lang: LocaleCode): Promise<PublicMenus | null> {
   return publicGet<PublicMenus>(`/api/public/menus?lang=${lang}`);
 }
+
+/* ── Videolar (kasa: Videolar) ───────────────────────────────────────────── */
+
+export type VideoProvider = "YouTube" | "Vimeo";
+
+/**
+ * Kasa §8: HAM HTML DÖNMEZ — sağlayıcı + kimlik döner, oynatıcıyı istemci
+ * kurar. Gömme adresi `lib/videoEmbed.ts` içinde üretiliyor.
+ */
+export interface PublicVideo {
+  slug: string;
+  title: string;
+  summary: string | null;
+  provider: VideoProvider;
+  videoKey: string;
+  thumbnailUrl: string;
+  /** Oynatıcı yüklenmeden önce gösterilen "platformda aç" adresi (§4.5). */
+  watchUrl: string;
+  sortOrder: number;
+}
+
+export interface PublicVideoDetail extends Omit<PublicVideo, "sortOrder"> {
+  metaDescription: string | null;
+  viewCount: number;
+  others: PublicVideo[];
+}
+
+export function getPublicVideos(
+  lang: LocaleCode,
+  onlyHome = false,
+): Promise<PublicVideo[] | null> {
+  return publicGet<PublicVideo[]>(`/api/public/videos?lang=${lang}&onlyHome=${onlyHome}`);
+}
+
+export function getPublicVideo(
+  slug: string,
+  lang: LocaleCode,
+): Promise<PublicVideoDetail | null> {
+  return publicGet<PublicVideoDetail>(
+    `/api/public/videos/${encodeURIComponent(slug)}?lang=${lang}`,
+  );
+}

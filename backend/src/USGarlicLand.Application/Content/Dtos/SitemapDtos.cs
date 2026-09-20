@@ -19,11 +19,13 @@ public record SitemapSectionDatesDto(
     DateTime? Products,
     DateTime? Albums,
     DateTime? Faq,
-    DateTime? Catalogs);
+    DateTime? Catalogs,
+    DateTime? Videos);
 
 public record SitemapDataDto(
     IReadOnlyList<SitemapEntryDto> Products,
     IReadOnlyList<SitemapEntryDto> Albums,
     /// <summary>Serbest içerik sayfaları; `ExcludeFromSearch` olanlar dışarıda.</summary>
     IReadOnlyList<SitemapEntryDto> Pages,
+    IReadOnlyList<SitemapEntryDto> Videos,
     SitemapSectionDatesDto Sections);

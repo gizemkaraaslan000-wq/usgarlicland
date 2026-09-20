@@ -1028,3 +1028,83 @@ export interface UpsertMenuItemBody {
   isPublished: boolean;
   texts: { languageId: number; title: string | null }[];
 }
+
+/* ── Videolar (kasa: Videolar) ───────────────────────────────────────────── */
+
+/** Kapalı küme — kasa §4.2: tanınmayan sağlayıcı reddedilir. */
+export type VideoProvider = "YouTube" | "Vimeo";
+
+export interface VideoListItem {
+  id: number;
+  slug: string;
+  provider: VideoProvider;
+  videoKey: string;
+  title: string | null;
+  thumbnailUrl: string;
+  /** Küçük resim platformdan mı türetildi (kasa §4.3). */
+  thumbnailIsDerived: boolean;
+  sortOrder: number;
+  showOnHome: boolean;
+  isPublished: boolean;
+  viewCount: number;
+  lastCheckedAt: string | null;
+  watchUrl: string;
+  filledLanguageCount: number;
+  languageCount: number;
+}
+
+export interface VideoText {
+  languageId: number;
+  languageCode: string;
+  languageName: string;
+  title: string;
+  summary: string | null;
+  metaDescription: string | null;
+}
+
+export interface VideoDetail {
+  id: number;
+  slug: string;
+  provider: VideoProvider;
+  videoKey: string;
+  thumbnailMediaAssetId: number | null;
+  thumbnailUrl: string;
+  thumbnailIsDerived: boolean;
+  sortOrder: number;
+  showOnHome: boolean;
+  isPublished: boolean;
+  viewCount: number;
+  lastCheckedAt: string | null;
+  watchUrl: string;
+  texts: VideoText[];
+}
+
+/** Bağlantı yapıştırılır yapıştırılmaz gösterilen önizleme (kasa §6). */
+export interface VideoLinkPreview {
+  provider: VideoProvider;
+  videoKey: string;
+  watchUrl: string;
+  derivedThumbnailUrl: string | null;
+  requiresOwnThumbnail: boolean;
+  existingVideoId: number | null;
+}
+
+export interface UpsertVideoBody {
+  /** BAĞLANTI — ham gömme kodu değil (kasa §4.2). */
+  link: string;
+  slug: string | null;
+  thumbnailMediaAssetId: number | null;
+  showOnHome: boolean;
+  isPublished: boolean;
+  markChecked: boolean;
+  texts: {
+    languageId: number;
+    title: string | null;
+    summary: string | null;
+    metaDescription: string | null;
+  }[];
+  /*
+   * `viewCount` YOK — kasa §5: "goruntulenme değerini elle değiştirmek:
+   * hiç kimse." Alanın tipte bulunmaması, yazma yolunun hiç olmaması demek.
+   */
+}
