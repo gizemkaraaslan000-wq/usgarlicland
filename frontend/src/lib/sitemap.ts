@@ -46,6 +46,11 @@ export function siteUrl(): string | null {
  *
  * `section`: sayfanın tarihini hangi içerikten alacağı. Yoksa `lastModified`
  * HİÇ YAZILMAZ — kasa §4.3, bugünün tarihini uydurmaktansa alanı boş bırak.
+ *
+ * ⚠ Sitenin sabit sayfaları ÜÇ yerde sayılı: burası,
+ * Application/Content/ReservedSlugs.cs (serbest sayfa bu adresleri alamaz) ve
+ * Application/Content/MenuRoutes.cs (menü hedefi). Yeni bir sabit sayfa
+ * eklendiğinde üçüne de eklenmeli.
  */
 const STATIC_ROUTES: { path: string; section?: SectionKey | "all" }[] = [
   { path: "/", section: "all" },

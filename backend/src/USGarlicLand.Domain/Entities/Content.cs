@@ -322,3 +322,66 @@ public class AlbumPhoto : BaseEntity
     public PhotoAlbum PhotoAlbum { get; set; } = null!;
     public MediaAsset MediaAsset { get; set; } = null!;
 }
+
+/// <summary>
+/// Menü öğesi — kasa: Header-Menu, Footer-Menu.
+///
+/// ── İKİ MODÜL, TEK TABLO ─────────────────────────────────────────────────
+/// Kasa ikisini ayrı modül olarak yazıyor ama alanların neredeyse tamamı
+/// ortak; Footer-Menu §10 da "Header ile aynı istekte okunuyorsa tek sorguyla
+/// alınabilir" diyor. `Location` ayırıyor.
+///
+/// Footer'ın "sütun"u ayrı bir alan DEĞİL: üst seviye bir öğe bir sütundur,
+/// alt öğeleri o sütunun bağlantılarıdır. Kasa Footer-Menu §2 "sutunBasligi"
+/// alanı öneriyordu; hiyerarşi bunu zaten veriyor ve sütun başlığı böylece
+/// panelden yönetilebilir oluyor (§14).
+///
+/// ── ADRES SAKLANMAZ ──────────────────────────────────────────────────────
+/// Header-Menu §4.2, bu modülün en kritik maddesi. Öğe hedef TİPİ + KİMLİĞİ
+/// taşır; URL üretim anında hesaplanır. Böylece sayfanın slug'ı değişince
+/// menü kendiliğinden güncel kalır ve hedef silinmek istendiğinde "bu sayfaya
+/// menüden bağlantı var" uyarısı verilebilir.
+///
+/// ── BAŞLIK BU TABLODA DEĞİL ──────────────────────────────────────────────
+/// Dört dilde TranslationKey üzerinden (EntityType = "MenuItem"). Kasa §11
+/// kaynak projedeki satır kopyasını — her dil için ayrı menü ağacı — §15'te
+/// düzeltilecek madde sayıyor. Burada ağaç TEK, başlık dört dilli.
+/// </summary>
+public class MenuItem : BaseEntity
+{
+    public MenuLocation Location { get; set; }
+
+    /// <summary>
+    /// Üst öğe. Boşsa üst seviye. Kasa §4.3 derinliği 2-3 seviyeyle
+    /// sınırlıyor; burada sınır 2 ve üst öğenin kendisi üst seviye olmak
+    /// zorunda — böylece döngü (§3) yapısal olarak imkânsız, ayrı bir
+    /// döngü kontrolüne gerek kalmıyor.
+    /// </summary>
+    public int? ParentId { get; set; }
+
+    public MenuTargetType TargetType { get; set; }
+
+    /// <summary>TargetType = Page ise dolu.</summary>
+    public int? PageId { get; set; }
+
+    /// <summary>TargetType = Route ise dolu; MenuRoutes'taki kapalı kümeden.</summary>
+    public string? RouteKey { get; set; }
+
+    /// <summary>TargetType = External ise dolu; http/https şart.</summary>
+    public string? ExternalUrl { get; set; }
+
+    public bool OpenInNewTab { get; set; }
+
+    /// <summary>
+    /// Geniş açılır panel — kasa §4.5. Yeterli alt öğe yoksa sunum tarafı
+    /// normal açılır menüye düşer; bayrak "istek", sonuç değil.
+    /// </summary>
+    public bool IsMegaMenu { get; set; }
+
+    public int SortOrder { get; set; }
+    public bool IsPublished { get; set; } = true;
+
+    public MenuItem? Parent { get; set; }
+    public ICollection<MenuItem> Children { get; set; } = new List<MenuItem>();
+    public Page? Page { get; set; }
+}

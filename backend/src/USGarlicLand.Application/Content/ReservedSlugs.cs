@@ -18,6 +18,10 @@ namespace USGarlicLand.Application.Content;
 ///
 /// Kontrol yalnızca uyarı değil, KAYDETMEYİ ENGELLER: "dikkat et" diyen bir
 /// uyarı, acelesi olan içerikçi tarafından geçilir.
+///
+/// ⚠ Sitenin sabit sayfaları ÜÇ yerde sayılı: burası, <see cref="MenuRoutes"/>
+/// (menü hedefi) ve frontend/src/lib/sitemap.ts (STATIC_ROUTES). Yeni bir
+/// sabit sayfa eklendiğinde üçüne de eklenmeli.
 /// </summary>
 public static class ReservedSlugs
 {

@@ -1163,6 +1163,73 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.ToTable("MediaTags", (string)null);
                 });
 
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.MenuItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ExternalUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsMegaMenu")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<bool>("OpenInNewTab")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("PageId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RouteKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PageId");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("Location", "IsPublished", "ParentId", "SortOrder");
+
+                    b.ToTable("MenuItems", (string)null);
+                });
+
             modelBuilder.Entity("USGarlicLand.Domain.Entities.NotificationSetting", b =>
                 {
                     b.Property<int>("Id")
@@ -3250,6 +3317,23 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.Navigation("MediaTag");
                 });
 
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.MenuItem", b =>
+                {
+                    b.HasOne("USGarlicLand.Domain.Entities.Page", "Page")
+                        .WithMany()
+                        .HasForeignKey("PageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("USGarlicLand.Domain.Entities.MenuItem", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Page");
+
+                    b.Navigation("Parent");
+                });
+
             modelBuilder.Entity("USGarlicLand.Domain.Entities.NotificationSetting", b =>
                 {
                     b.HasOne("USGarlicLand.Domain.Entities.User", "User")
@@ -3749,6 +3833,11 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
             modelBuilder.Entity("USGarlicLand.Domain.Entities.MediaTag", b =>
                 {
                     b.Navigation("MediaAssets");
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.MenuItem", b =>
+                {
+                    b.Navigation("Children");
                 });
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.Page", b =>

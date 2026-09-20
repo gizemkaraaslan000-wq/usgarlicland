@@ -40,6 +40,10 @@ public class DbSeeder(AppDbContext db, ILogger<DbSeeder> logger)
         // Dillere bağımlı: ReferenceDataSeeder'dan SONRA çalışmalıdır.
         await TranslationDataSeeder.SeedAsync(db, ct);
 
+        // Menü: koda gömülü navigasyonun tabloya taşınmış hâli. Dillere
+        // bağımlı ve kendi çeviri satırlarını yazdığı için en sonda.
+        await MenuSeeder.SeedAsync(db, ct);
+
         if (string.IsNullOrWhiteSpace(adminPassword))
         {
             logger.LogWarning(

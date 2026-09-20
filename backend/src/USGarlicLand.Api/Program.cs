@@ -257,6 +257,15 @@ builder.Services.AddScoped<DbSeeder>();
 builder.Services.AddScoped<TranslationBundleBuilder>();
 builder.Services.AddScoped<EntityTranslationService>();
 
+/*
+ * Menü önbelleği — kasa Header-Menu §10, Footer-Menu §10.
+ *
+ * Singleton: sürüm sayacı süreç ömrü boyunca yaşamalı. Scoped olsaydı her
+ * istek kendi sayacıyla başlar ve geçersiz kılma hiçbir şeyi etkilemezdi.
+ */
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.MenuCache>();
+
 // ─────────────────────────────── Dosya deposu ───────────────────────────────
 
 builder.Services.Configure<LocalStorageOptions>(

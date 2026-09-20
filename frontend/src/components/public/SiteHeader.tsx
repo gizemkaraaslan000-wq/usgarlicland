@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { chrome, withLang, type LocaleCode } from "@/lib/locale";
+import type { PublicMenuItem } from "@/lib/public-api";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
 /**
@@ -57,7 +58,22 @@ function isCurrentPath(pathname: string, path: string): boolean {
  * tıklanamaz, çünkü alıcıyı 404'e göndermek menüde sönük görünmekten kötüdür.
  */
 
-export function SiteHeader({ lang }: { lang: LocaleCode }) {
+export function SiteHeader({
+  lang,
+  menu,
+}: {
+  lang: LocaleCode;
+  /**
+   * Panelden yönetilen menü (kasa: Header-Menu). `null` ya da boşsa aşağıdaki
+   * KODDAKİ yedek kullanılır.
+   *
+   * Yedek bilinçli: menü modülünden önce navigasyon buradaydı ve çalışıyordu.
+   * Uç yanıt vermediğinde siteyi menüsüz bırakmak, gezilemez bir site demek.
+   * Veritabanı menüyü zaten taşıyor (MenuSeeder), yani normal koşulda bu dal
+   * hiç çalışmaz.
+   */
+  menu?: PublicMenuItem[] | null;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const t = chrome(lang);
 
@@ -68,7 +84,8 @@ export function SiteHeader({ lang }: { lang: LocaleCode }) {
    */
   const pathname = usePathname() ?? "/";
 
-  const nav: NavItem[] = [
+  /** Koddaki yedek — menü ucu yanıt vermezse kullanılır (bkz. `menu` propu). */
+  const fallback: NavItem[] = [
     { key: "home", label: t.nav.home, href: withLang("/", lang), path: "/" },
     { key: "products", label: t.nav.products, href: withLang("/products", lang), path: "/products" },
     { key: "difference", label: t.nav.difference, href: withLang("/taskopru", lang), path: "/taskopru" },
@@ -76,6 +93,37 @@ export function SiteHeader({ lang }: { lang: LocaleCode }) {
     { key: "quality", label: t.nav.quality, href: withLang("/quality", lang), path: "/quality" },
     { key: "contact", label: t.nav.contact, href: withLang("/contact", lang), path: "/contact" },
   ];
+
+  /*
+   * Alt menü sunumu HENÜZ YOK — açılır panel ve mega menü çizilmiyor.
+   *
+   * Veri modeli ikisini de taşıyor (kasa §4.3 iki seviye, §4.5 mega menü) ve
+   * public uç alt öğeleri döndürüyor; eksik olan yalnızca bu bileşendeki
+   * sunum. Şu an bu sitede hiç alt öğe yok, olmayan bir şey için açılır panel
+   * yazmak yerine düzleştirilmiyor da GİZLENMİYOR: alt öğeler üst seviyeye
+   * çıkarılıp gösteriliyor, yani panelden eklenen bir öğe sitede KAYBOLMUYOR.
+   * Eksik §12 raporunda.
+   */
+  const nav: NavItem[] =
+    menu && menu.length > 0
+      ? menu.flatMap((item) =>
+          [item, ...item.children].flatMap<NavItem>((entry) =>
+            entry.url === null
+              ? [] // başlık öğesi: üst menüde tıklanacak bir şey yok
+              : [
+                  {
+                    key: `${entry.url}|${entry.title}`,
+                    label: entry.title,
+                    // Dil parametresi yalnızca KENDİ adreslerimize eklenir;
+                    // dış bağlantıya eklemek onun sorgu dizesini bozardı.
+                    href: entry.url.startsWith("/") ? withLang(entry.url, lang) : entry.url,
+                    // Vurgu karşılaştırması yalnızca iç yollar için anlamlı.
+                    path: entry.url.startsWith("/") ? entry.url : null,
+                  },
+                ],
+          ),
+        )
+      : fallback;
 
   return (
     <header className="sticky top-0 z-40 border-b border-border-light bg-card">

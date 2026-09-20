@@ -7,7 +7,7 @@ import {
   withLang,
   type LocaleCode,
 } from "@/lib/locale";
-import type { PublicCompany } from "@/lib/public-api";
+import type { PublicCompany, PublicMenuItem } from "@/lib/public-api";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
 /**
@@ -20,12 +20,28 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
  *
  * Sunucu bileşenidir; veriyi çağıran sayfa çeker ve prop olarak geçer.
  */
+interface FooterLink {
+  key: string;
+  label: string;
+  href: string | null;
+  newTab: boolean;
+}
+
+interface FooterColumn {
+  key: string;
+  title: string;
+  links: FooterLink[];
+}
+
 export function SiteFooter({
   lang,
   company,
+  menu,
 }: {
   lang: LocaleCode;
   company: PublicCompany | null;
+  /** Panelden yonetilen alt menu (kasa: Footer-Menu). Bossa koddaki yedek. */
+  menu?: PublicMenuItem[] | null;
 }) {
   const t = chrome(lang);
   const gi = company?.geographicalIndication ?? null;
@@ -48,7 +64,7 @@ export function SiteFooter({
    * Çerez) henüz yazılmadı ve listeye girdiklerinde sönük etiket olarak
    * görünecekler — alıcı 404'e gönderilmez.
    */
-  const sitemap: { key: string; label: string; href: string | null }[] = [
+  const fallbackSitemap: { key: string; label: string; href: string | null }[] = [
     { key: "home", label: t.nav.home, href: withLang("/", lang) },
     { key: "products", label: t.nav.products, href: withLang("/products", lang) },
     { key: "quote", label: t.requestQuote, href: withLang("/quote", lang) },
@@ -62,6 +78,39 @@ export function SiteFooter({
     { key: "catalog", label: t.nav.catalog, href: withLang("/e-katalog", lang) },
     { key: "gallery", label: t.nav.gallery, href: withLang("/foto-galeri", lang) },
   ];
+
+  /*
+   * Sütunlar. Panelden gelen menü varsa o, yoksa yukarıdaki KODDAKİ yedek
+   * tek sütun olarak çizilir (SiteHeader ile aynı gerekçe: uç yanıt
+   * vermediğinde altbilgiyi bağlantısız bırakmak siteyi gezilemez yapar).
+   *
+   * Kasa §3: bağlantısı olmayan sütun HİÇ BASILMAZ.
+   */
+  const columns: FooterColumn[] =
+    menu && menu.length > 0
+      ? menu
+          .map((column) => ({
+            key: column.title,
+            title: column.title,
+            links: column.children
+              .filter((child) => child.url !== null)
+              .map((child) => ({
+                key: `${child.url}|${child.title}`,
+                label: child.title,
+                href: child.url!.startsWith("/")
+                  ? withLang(child.url!, lang)
+                  : child.url!,
+                newTab: child.openInNewTab,
+              })),
+          }))
+          .filter((column) => column.links.length > 0)
+      : [
+          {
+            key: "sitemap",
+            title: t.footer.sitemap,
+            links: fallbackSitemap.map((item) => ({ ...item, newTab: false })),
+          },
+        ];
 
   return (
     <footer className="mt-auto bg-sage-dark text-canvas">
@@ -147,28 +196,38 @@ export function SiteFooter({
             )}
           </div>
 
-          {/* ── Site haritası ── */}
-          <div>
-            <FooterHeading>{t.footer.sitemap}</FooterHeading>
-            <ul className="mt-3 space-y-2 text-[13px] leading-6">
-              {sitemap.map((item) => (
-                <li key={item.key}>
-                  {item.href ? (
-                    <Link
-                      href={item.href}
-                      className="text-canvas/85 underline-offset-4 hover:underline"
-                    >
-                      {item.label}
-                    </Link>
-                  ) : (
-                    <span aria-disabled="true" className="cursor-default text-canvas/45">
-                      {item.label}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
+          {/*
+            ── Menü sütunları (kasa: Footer-Menu) ──
+            Panelden gelen her üst seviye öğe BİR SÜTUNDUR; başlığı sütun
+            başlığı, alt öğeleri bağlantılarıdır. Kasa §3: BOŞ SÜTUN
+            BASILMAZ — başlığı olup bağlantısı olmayan bir sütun ziyaretçiye
+            anlamsız bir kelime gösterirdi.
+          */}
+          {columns.map((column) => (
+            <div key={column.key}>
+              <FooterHeading>{column.title}</FooterHeading>
+              <ul className="mt-3 space-y-2 text-[13px] leading-6">
+                {column.links.map((item) => (
+                  <li key={item.key}>
+                    {item.href ? (
+                      <Link
+                        href={item.href}
+                        target={item.newTab ? "_blank" : undefined}
+                        rel={item.newTab ? "noopener noreferrer" : undefined}
+                        className="text-canvas/85 underline-offset-4 hover:underline"
+                      >
+                        {item.label}
+                      </Link>
+                    ) : (
+                      <span aria-disabled="true" className="cursor-default text-canvas/45">
+                        {item.label}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
 
           {/* ── Dil ── */}
           <div>

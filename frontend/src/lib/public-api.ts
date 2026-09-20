@@ -591,3 +591,30 @@ export async function getPublicPage(slug: string, lang: LocaleCode): Promise<Pag
 export function getPublicPages(lang: LocaleCode): Promise<PublicPageSummary[] | null> {
   return publicGet<PublicPageSummary[]>(`/api/public/pages?lang=${lang}`);
 }
+
+/* ── Menüler (kasa: Header-Menu, Footer-Menu) ────────────────────────────── */
+
+export interface PublicMenuItem {
+  title: string;
+  /** Başlık öğesi (footer sütun başlığı) ise null. */
+  url: string | null;
+  openInNewTab: boolean;
+  isMegaMenu: boolean;
+  children: PublicMenuItem[];
+}
+
+export interface PublicMenus {
+  header: PublicMenuItem[];
+  footer: PublicMenuItem[];
+}
+
+/**
+ * İki menü TEK ÇAĞRIDA — kasa Footer-Menu §10. Sitenin her sayfası ikisini de
+ * çiziyor; iki ayrı istek her sayfaya bir gidiş-dönüş daha eklerdi.
+ *
+ * Uç yanıt vermezse `null`: çağıran taraf koddaki yedek navigasyona düşer.
+ * Menüsüz bir site gezilemez, bu yüzden burada "boş" kabul edilemez.
+ */
+export function getPublicMenus(lang: LocaleCode): Promise<PublicMenus | null> {
+  return publicGet<PublicMenus>(`/api/public/menus?lang=${lang}`);
+}

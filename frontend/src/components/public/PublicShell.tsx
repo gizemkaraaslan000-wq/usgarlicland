@@ -3,7 +3,7 @@ import { SiteHeader } from "./SiteHeader";
 import { CookieConsent } from "./CookieConsent";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { GoogleTagManagerScript } from "@/components/analytics/GoogleTagManager";
-import { getPublicCompany, getPublicCookieConsent } from "@/lib/public-api";
+import { getPublicCompany, getPublicCookieConsent, getPublicMenus } from "@/lib/public-api";
 import { isRtl, type LocaleCode } from "@/lib/locale";
 import { getTranslations, translator } from "@/lib/translations";
 
@@ -39,10 +39,13 @@ export async function PublicShell({
 }) {
   // Altbilgi iletişim bilgilerini ve CI kaydını API'den alır; ulaşılamazsa
   // null döner ve SiteFooter kendi indirgenmiş halini gösterir.
-  const [company, consent, bundle] = await Promise.all([
+  const [company, consent, bundle, menus] = await Promise.all([
     getPublicCompany(),
     getPublicCookieConsent(),
     getTranslations(lang),
+    // Kasa Footer-Menu §10: iki menü TEK çağrıda. Uç yanıt vermezse `null`
+    // döner ve bileşenler koddaki yedek navigasyona düşer.
+    getPublicMenus(lang),
   ]);
 
   const tr = translator(bundle);
@@ -57,9 +60,9 @@ export async function PublicShell({
       lang={lang}
       className="flex min-h-screen flex-col"
     >
-      <SiteHeader lang={lang} />
+      <SiteHeader lang={lang} menu={menus?.header} />
       <main className="flex-1">{children}</main>
-      <SiteFooter lang={lang} company={company} />
+      <SiteFooter lang={lang} company={company} menu={menus?.footer} />
 
       {/*
         Metinler BURADA çözülür ve düz nesne olarak geçer. `tr` işlevini

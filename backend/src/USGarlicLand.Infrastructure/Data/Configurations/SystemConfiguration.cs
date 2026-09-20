@@ -233,6 +233,50 @@ public class PageConfiguration : IEntityTypeConfiguration<Page>
     }
 }
 
+public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
+{
+    public void Configure(EntityTypeBuilder<MenuItem> e)
+    {
+        e.ToTable("MenuItems");
+        e.Property(x => x.RouteKey).HasMaxLength(40);
+        e.Property(x => x.ExternalUrl).HasMaxLength(500);
+
+        // Kasa Header-Menu §10 / Footer-Menu §10: menü HER SAYFADA okunuyor.
+        // Dil bu projede menüde değil çeviride; kalan alanlar bunlar.
+        e.HasIndex(x => new { x.Location, x.IsPublished, x.ParentId, x.SortOrder });
+
+        /*
+         * Üst öğe silinince alt ağaç da gider — ama CASCADE DEĞİL, KODDAN.
+         *
+         * SQL Server kendine başvuran bir yabancı anahtarda cascade'i
+         * reddediyor (hata 1785: "may cause cycles or multiple cascade
+         * paths"). Bu yüzden Restrict; MenusController.Delete önce alt
+         * öğeleri, sonra öğenin kendisini siliyor. Derinlik 2 olduğu için
+         * tek seviye yetiyor.
+         *
+         * Alternatif ("alt öğeleri üst seviyeye taşı") kasa §3'te seçenek
+         * olarak duruyor; silmeyi seçtik çünkü taşınan öğe bağlamını
+         * kaybedip menüde anlamsız bir madde olarak kalıyor. Panel silmeden
+         * önce kaç alt öğenin gideceğini söylüyor.
+         */
+        e.HasOne(x => x.Parent).WithMany(x => x.Children)
+            .HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+
+        /*
+         * Hedef sayfa GERÇEK yabancı anahtar — kasa §4.2, §15 "Düzelt".
+         * Restrict: sayfa silinmeden önce menü bağlantısı kaldırılmalı.
+         * Uyarı PagesController'da, engel burada.
+         *
+         * Page soft-delete edildiği için eşleşen sorgu filtresi gerekiyor;
+         * PageSection ve Catalog ile aynı kalıp (EF uyarısı 10622).
+         */
+        e.HasQueryFilter(x => x.Page == null || !x.Page.IsDeleted);
+
+        e.HasOne(x => x.Page).WithMany()
+            .HasForeignKey(x => x.PageId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public class PageSlugHistoryConfiguration : IEntityTypeConfiguration<PageSlugHistory>
 {
     public void Configure(EntityTypeBuilder<PageSlugHistory> e)

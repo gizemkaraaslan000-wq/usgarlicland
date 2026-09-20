@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using USGarlicLand.Api.Infrastructure;
 using USGarlicLand.Application.Common;
 using USGarlicLand.Application.Content;
 using USGarlicLand.Domain.Common;
@@ -38,7 +39,8 @@ namespace USGarlicLand.Api.Controllers;
 public class PagesController(
     AppDbContext db,
     EntityTranslationService translations,
-    ICurrentUserProvider currentUser) : ControllerBase
+    ICurrentUserProvider currentUser,
+    MenuCache menuCache) : ControllerBase
 {
     private const string PageEntity = "Page";
 
@@ -192,6 +194,22 @@ public class PagesController(
         if (changed) page.ContentUpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
+
+        /*
+         * MENÜ ÖNBELLEĞİ GEÇERSİZ KILINIR.
+         *
+         * Menü öğesi sayfanın ADRESİNİ saklamıyor, kimliğini saklıyor ve
+         * adresi her gösterimde üretiyor (kasa Header-Menu §4.2). Ama üretilen
+         * adres önbellekte duruyor: sayfanın slug'ı değişince menü on dakika
+         * boyunca ESKİ adresi göstermeye devam ediyordu — ölçüldü, kasanın
+         * "hedefin adresi değişince menü otomatik güncel kalıyor" kriteri
+         * (§14) önbellek yüzünden sağlanmıyordu.
+         *
+         * Yayın durumu değişikliği de aynı kapıya çıkıyor: yayından kaldırılan
+         * sayfanın menü bağlantısı hemen düşmeli.
+         */
+        menuCache.Invalidate();
+
         return NoContent();
     }
 
@@ -259,6 +277,11 @@ public class PagesController(
         page.DeletedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
+
+        // Silinen sayfaya bağlantı kalmamış olmalı (yukarıda 409 verdik),
+        // yine de menü önbelleği tazelenir: ucuz ve yanlış olamaz.
+        menuCache.Invalidate();
+
         return NoContent();
     }
 
@@ -270,6 +293,27 @@ public class PagesController(
 
         if (await db.CookieConsentSettings.AnyAsync(s => s.PolicyPageId == id, ct))
             references.Add(new PageReferenceDto("Çerez bandı", "Çerez politikası sayfası olarak seçili."));
+
+        /*
+         * Menü bağlantıları — kasa Header-Menu §14, Footer-Menu §14:
+         * "Hedef silinmek istendiğinde menü bağlantısı uyarısı çıkıyor."
+         *
+         * Bu uyarı ancak menü öğesi hedefi KİMLİKLE tuttuğu için mümkün.
+         * Kaynak projede adres serbest metindi ve kasa §4.2 tam bunu, sessizce
+         * kırılan bağlantıyı, düzeltilecek madde sayıyor.
+         */
+        var menuLocations = await db.MenuItems.AsNoTracking()
+            .Where(m => m.PageId == id)
+            .Select(m => m.Location)
+            .Distinct()
+            .ToListAsync(ct);
+
+        foreach (var location in menuLocations)
+        {
+            references.Add(new PageReferenceDto(
+                location == MenuLocation.Header ? "Üst menü" : "Alt menü",
+                "Menüde bu sayfaya bağlantı var."));
+        }
 
         return references;
     }

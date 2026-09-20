@@ -957,3 +957,70 @@ export interface PageReference {
   surface: string;
   description: string;
 }
+
+/* ── Menüler (kasa: Header-Menu, Footer-Menu) ────────────────────────────── */
+
+export type MenuLocation = "Header" | "Footer";
+
+/** Kasa Header-Menu §4.2: adres saklanmaz, hedef tipi + kimlik saklanır. */
+export type MenuTargetType = "Page" | "Route" | "External" | "Heading";
+
+export interface MenuItemText {
+  languageId: number;
+  languageCode: string;
+  languageName: string;
+  title: string;
+}
+
+export interface MenuItemNode {
+  id: number;
+  targetType: MenuTargetType;
+  pageId: number | null;
+  routeKey: string | null;
+  externalUrl: string | null;
+  openInNewTab: boolean;
+  isMegaMenu: boolean;
+  sortOrder: number;
+  isPublished: boolean;
+  /** Üretilmiş adres. `null` ise hedef çözülemiyor — panelde kırık gösterilir. */
+  url: string | null;
+  targetLabel: string;
+  texts: MenuItemText[];
+  children: MenuItemNode[];
+}
+
+export interface MenuTree {
+  location: MenuLocation;
+  items: MenuItemNode[];
+}
+
+export interface MenuRouteOption {
+  key: string;
+  path: string;
+  label: string;
+}
+
+export interface MenuPageOption {
+  id: number;
+  slug: string;
+  internalName: string;
+  isPublished: boolean;
+}
+
+export interface MenuTargetCatalog {
+  routes: MenuRouteOption[];
+  pages: MenuPageOption[];
+}
+
+export interface UpsertMenuItemBody {
+  location: MenuLocation;
+  parentId: number | null;
+  targetType: MenuTargetType;
+  pageId: number | null;
+  routeKey: string | null;
+  externalUrl: string | null;
+  openInNewTab: boolean;
+  isMegaMenu: boolean;
+  isPublished: boolean;
+  texts: { languageId: number; title: string | null }[];
+}

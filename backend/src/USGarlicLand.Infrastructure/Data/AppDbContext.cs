@@ -68,6 +68,7 @@ public class AppDbContext : DbContext
     public DbSet<Page> Pages => Set<Page>();
     public DbSet<PageSection> PageSections => Set<PageSection>();
     public DbSet<PageSlugHistory> PageSlugHistory => Set<PageSlugHistory>();
+    public DbSet<MenuItem> MenuItems => Set<MenuItem>();
     public DbSet<ProcessStep> ProcessSteps => Set<ProcessStep>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
 

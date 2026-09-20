@@ -147,11 +147,25 @@ public class EntityTranslationService(AppDbContext db)
         int? currentUserId,
         CancellationToken ct)
     {
-        var key = await db.TranslationKeys
-            .Include(k => k.Values)
-            .FirstOrDefaultAsync(k => k.EntityType == entityType
-                                   && k.EntityId == entityId
-                                   && k.FieldName == fieldName, ct);
+        /*
+         * ÖNCE DEĞİŞİKLİK İZLEYİCİSİNE BAK, SONRA VERİTABANINA.
+         *
+         * Bu metot dil başına bir kez çağrılıyor ve arada SaveChanges YOK.
+         * Yalnızca veritabanına sorsaydık ikinci dilde anahtar henüz
+         * yazılmamış olduğu için bulunamaz ve AYNI KeyName ile ikinci bir
+         * anahtar eklenirdi — KeyName benzersiz olduğu için kaydetme 500
+         * veriyordu. Ölçüldü: menü öğesi eklerken "Cannot insert duplicate
+         * key row ... (menu.item.19.title)".
+         */
+        var key = db.TranslationKeys.Local.FirstOrDefault(
+                      k => k.EntityType == entityType
+                        && k.EntityId == entityId
+                        && k.FieldName == fieldName)
+                  ?? await db.TranslationKeys
+                      .Include(k => k.Values)
+                      .FirstOrDefaultAsync(k => k.EntityType == entityType
+                                             && k.EntityId == entityId
+                                             && k.FieldName == fieldName, ct);
 
         if (key is null)
         {

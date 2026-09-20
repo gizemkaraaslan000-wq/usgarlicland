@@ -197,6 +197,39 @@ public enum PageStatus
     Archived
 }
 
+/// <summary>Menünün bulunduğu yer — kasa: Header-Menu, Footer-Menu.</summary>
+public enum MenuLocation
+{
+    Header,
+    Footer
+}
+
+/// <summary>
+/// Menü öğesinin hedefi — kasa Header-Menu §4.2, bu modülün EN KRİTİK maddesi.
+///
+/// Kaynak projede menü öğesinin adresi serbest metindi: hedef sayfa silinince
+/// bağlantı kırılıyor, slug değişince eski adrese gidiyor, yazım hatası sessizce
+/// 404 üretiyordu. Burada adres SAKLANMAZ, üretim anında hesaplanır.
+/// </summary>
+public enum MenuTargetType
+{
+    /// <summary>Serbest içerik sayfası; adres o sayfanın güncel slug'ından üretilir.</summary>
+    Page,
+
+    /// <summary>Koddaki sabit sayfalardan biri — kapalı küme (bkz. MenuRoutes).</summary>
+    Route,
+
+    /// <summary>Dış bağlantı; tek serbest URL hâli.</summary>
+    External,
+
+    /// <summary>
+    /// Hedefi olmayan başlık. Footer sütun başlıkları ve tıklanmayan üst
+    /// menü öğeleri için — kasa Footer-Menu §2'nin "sutunBasligi" önerisi
+    /// ayrı bir alan yerine böyle karşılanıyor.
+    /// </summary>
+    Heading
+}
+
 /// <summary>Katalog hedefi: yüklenen dosya ya da dış bağlantı (kasa Kataloglar §4.1).</summary>
 public enum CatalogTargetType
 {
