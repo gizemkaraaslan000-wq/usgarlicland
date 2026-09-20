@@ -48,3 +48,6 @@ appsettings.Secrets.json
 *.tmp
 /tmp/
 /scratch/
+
+# Önizleme sunucularını başlatmak için geçici olarak üretilen dosya.
+.claude/
