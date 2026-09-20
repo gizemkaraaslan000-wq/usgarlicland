@@ -259,6 +259,25 @@ public class VideoConfiguration : IEntityTypeConfiguration<Video>
     }
 }
 
+public class OutboundEmailConfiguration : IEntityTypeConfiguration<OutboundEmail>
+{
+    public void Configure(EntityTypeBuilder<OutboundEmail> e)
+    {
+        e.ToTable("OutboundEmails");
+        e.Property(x => x.To).HasMaxLength(255).IsRequired();
+        e.Property(x => x.Subject).HasMaxLength(300).IsRequired();
+        e.Property(x => x.ReplyTo).HasMaxLength(255);
+        e.Property(x => x.LastError).HasMaxLength(500);
+
+        // Gövde uzun metin: bülten içeriği birkaç KB olabilir.
+        e.Property(x => x.TextBody).IsRequired();
+
+        // Dağıtıcının her turda attığı sorgu tam olarak bu: bekleyen ya da
+        // başarısız, zamanı gelmiş satırlar, eskiden yeniye.
+        e.HasIndex(x => new { x.Status, x.NotBefore });
+    }
+}
+
 public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
 {
     public void Configure(EntityTypeBuilder<MenuItem> e)

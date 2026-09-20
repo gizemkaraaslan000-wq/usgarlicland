@@ -82,7 +82,29 @@ public record ConfigurationInfoDto(
     bool ForwardedHeadersEnabled,
     int TrustedProxyCount,
     string? StorageRootPath,
-    string? StoragePublicUrlPrefix);
+    string? StoragePublicUrlPrefix,
+    /// <summary>E-posta gönderim durumu — kasa E-Bulten §12.</summary>
+    EmailStatusDto Email);
+
+/// <summary>
+/// Giden e-posta kuyruğunun durumu.
+///
+/// Panelde GÖRÜNMESİ şart: SMTP yapılandırılmamışken e-postalar kuyruğa
+/// yazılıp gönderilmiyor. Bu ekranda görünmeseydi yönetici teklif
+/// bildirimlerinin gittiğini sanardı.
+/// </summary>
+/// <param name="MarketingSeparate">Pazarlama için ayrı SMTP profili var mı (§4.7).</param>
+public record EmailStatusDto(
+    bool IsConfigured,
+    string? SmtpHost,
+    string? FromAddress,
+    bool MarketingSeparate,
+    int PendingCount,
+    int FailedCount,
+    int AbandonedCount,
+    int SentCount,
+    DateTime? LastSentAt,
+    string? LastError);
 
 /// <param name="ValueCount">Bu dilde girilmiş çeviri satırı sayısı.</param>
 /// <param name="ApprovedCount">Public sitede GERÇEKTEN yayınlanan satır sayısı.</param>

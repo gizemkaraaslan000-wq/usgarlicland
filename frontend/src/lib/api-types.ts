@@ -539,6 +539,29 @@ export interface ConfigurationInfo {
   trustedProxyCount: number;
   storageRootPath: string | null;
   storagePublicUrlPrefix: string | null;
+  /** E-posta gönderim durumu — kasa E-Bulten §12. */
+  email: EmailStatus;
+}
+
+/**
+ * Giden e-posta kuyruğunun durumu.
+ *
+ * Panelde görünmesi şart: SMTP yapılandırılmamışken e-postalar kuyruğa
+ * yazılıp GÖNDERİLMİYOR. Görünmeseydi yönetici bildirimlerin gittiğini
+ * sanardı.
+ */
+export interface EmailStatus {
+  isConfigured: boolean;
+  smtpHost: string | null;
+  fromAddress: string | null;
+  /** Pazarlama için ayrı SMTP profili var mı (kasa §4.7). */
+  marketingSeparate: boolean;
+  pendingCount: number;
+  failedCount: number;
+  abandonedCount: number;
+  sentCount: number;
+  lastSentAt: string | null;
+  lastError: string | null;
 }
 
 export interface CompanyInfo {

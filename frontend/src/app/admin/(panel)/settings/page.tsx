@@ -327,6 +327,102 @@ export default async function SettingsPage() {
           )}
         </SectionCard>
 
+        {/* ── E-posta gönderimi ── */}
+        <SectionCard
+          id="eposta"
+          title="E-posta gönderimi"
+          description="Giden e-postalar kuyruğa yazılır ve arka planda gönderilir; istek içinde SMTP beklenmez."
+        >
+          {!configuration.email.isConfigured ? (
+            /*
+             * Kasa E-Bulten §12 ve bu projenin yerleşik kuralı: panel yalan
+             * söylemez. SMTP yoksa "gönderildi" izlenimi HİÇBİR yerde
+             * oluşmamalı; kuyruktaki satırlar da gizlenmemeli.
+             */
+            <p
+              role="alert"
+              className="rounded border border-status-warning-fg/40 bg-status-warning-bg px-3 py-2.5 text-[12px] leading-6 text-status-warning-fg"
+            >
+              <span className="font-semibold">SMTP yapılandırılmamış — hiçbir e-posta
+              gönderilmiyor.</span>{" "}
+              Teklif bildirimi, iletişim formu otomatik yanıtı ve geçici şifre e-postaları
+              kuyruğa yazılıyor ama yola çıkmıyor. Sunucunun ortam değişkenlerine{" "}
+              <span className="font-mono">Email__Smtp__Host</span>,{" "}
+              <span className="font-mono">Email__Smtp__FromAddress</span> ve{" "}
+              <span className="font-mono">Email__Smtp__Password</span> eklenmeli.
+              {configuration.email.pendingCount > 0 && (
+                <>
+                  {" "}Kuyrukta{" "}
+                  <span className="font-semibold">
+                    {numberFormat.format(configuration.email.pendingCount)}
+                  </span>{" "}
+                  e-posta bekliyor; yapılandırma yapılınca süresi dolmamış olanlar gider.
+                </>
+              )}
+            </p>
+          ) : (
+            <dl className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
+              <Row term="SMTP sunucusu" mono>
+                {configuration.email.smtpHost}
+              </Row>
+              <Row term="Gönderen adresi" mono>
+                {configuration.email.fromAddress}
+              </Row>
+              <Row
+                term="Kuyruk"
+                note="Bekleyen ve başarısız satırlar arka plan işi tarafından yeniden denenir."
+              >
+                {numberFormat.format(configuration.email.pendingCount)} bekliyor ·{" "}
+                {numberFormat.format(configuration.email.failedCount)} yeniden denenecek
+              </Row>
+              <Row term="Gönderilen">
+                {numberFormat.format(configuration.email.sentCount)}
+                {configuration.email.lastSentAt && (
+                  <span className="ms-2 text-text-muted">
+                    son: {formatDateTime(configuration.email.lastSentAt)}
+                  </span>
+                )}
+              </Row>
+              <Row
+                term="Pazarlama yolu"
+                note="Toplu gönderim işlem e-postasının teslimat itibarını etkilememeli."
+                className="md:col-span-2"
+              >
+                {configuration.email.marketingSeparate ? (
+                  "Ayrı SMTP profili tanımlı"
+                ) : (
+                  <span className="text-status-warning-fg">
+                    Ayrı profil yok — bülten ve duyurular işlem e-postasıyla aynı sunucudan
+                    gider. Toplu gönderime başlamadan önce{" "}
+                    <span className="font-mono">Email__MarketingSmtp__Host</span> tanımlanmalı.
+                  </span>
+                )}
+              </Row>
+            </dl>
+          )}
+
+          {configuration.email.abandonedCount > 0 && (
+            <p
+              role="alert"
+              className="mt-3 rounded border border-status-danger-fg/30 bg-status-danger-bg px-3 py-2 text-[12px] leading-5 text-status-danger-fg"
+            >
+              <span className="font-semibold">
+                {numberFormat.format(configuration.email.abandonedCount)} e-posta
+                gönderilemedi.
+              </span>{" "}
+              Deneme hakkı bitti ya da geçerlilik süresi doldu. Kayıtlar silinmedi;
+              hangi e-postanın ulaşmadığı veritabanındaki{" "}
+              <span className="font-mono">OutboundEmails</span> tablosundan görülebilir.
+            </p>
+          )}
+
+          {configuration.email.lastError && (
+            <p className="mt-3 rounded border border-border-light bg-surface-subtle px-3 py-2 font-mono text-[11px] leading-5 text-text-muted">
+              Son hata: {configuration.email.lastError}
+            </p>
+          )}
+        </SectionCard>
+
         {/* ── Site haritası ── */}
         <SectionCard
           id="site-haritasi"

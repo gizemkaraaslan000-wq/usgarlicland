@@ -232,3 +232,59 @@ public class MaintenanceMessage : BaseEntity
     public MaintenanceSettings MaintenanceSettings { get; set; } = null!;
     public Language Language { get; set; } = null!;
 }
+
+/// <summary>
+/// Giden e-posta kuyruğu (outbox) — kasa E-Bulten §4.4, §12; Videolar dışı
+/// her e-posta isteyen modülün ortak altyapısı.
+///
+/// ── NEDEN KUYRUK ─────────────────────────────────────────────────────────
+/// Kasa §4.4: "5.000 kişilik listeye TEK İSTEKTE e-posta gönderilemez —
+/// sunucu zaman aşımına uğrar, yarısı gider yarısı gitmez ve kimlere gittiği
+/// bilinmez." Kasa §13 (ASP.NET) da açık: "SmtpClient ile döngüde gönderim
+/// YAPMA", `IHostedService` kullan.
+///
+/// ── NEDEN VERİTABANINDA, BELLEKTE DEĞİL ──────────────────────────────────
+/// Bellekteki kuyruk uygulama yeniden başlayınca kaybolur ve kimseye
+/// gitmeyen e-postalar sessizce yok olur. Satır, gönderilene kadar diskte
+/// durur ve gitmediyse panelde görünür.
+///
+/// ── HER ALICIYA AYRI SATIR ───────────────────────────────────────────────
+/// Kasa §4.6: "Toplu gönderimde her alıcıya AYRI e-posta gider. Tüm listeyi
+/// To veya Cc alanına koymak, tüm abonelerin adresini birbirine sızdırır —
+/// klasik ve ağır bir veri ihlali." Bu tabloda çoklu alıcı alanı YOKTUR;
+/// toplu gönderim N satır açar.
+/// </summary>
+public class OutboundEmail : BaseEntity
+{
+    public string To { get; set; } = null!;
+    public string Subject { get; set; } = null!;
+    public string TextBody { get; set; } = null!;
+    public string? ReplyTo { get; set; }
+
+    public EmailKind Kind { get; set; }
+    public EmailStatus Status { get; set; } = EmailStatus.Pending;
+
+    public int AttemptCount { get; set; }
+    public DateTime? LastAttemptAt { get; set; }
+
+    /// <summary>Son hatanın kısa açıklaması; panelde gösterilir.</summary>
+    public string? LastError { get; set; }
+
+    public DateTime? SentAt { get; set; }
+
+    /// <summary>
+    /// Bu andan önce denenmez — üstel geri çekilme (backoff).
+    /// Sunucu kapalıyken saniyede bir denemek ne bize ne karşı tarafa fayda.
+    /// </summary>
+    public DateTime NotBefore { get; set; }
+
+    /// <summary>
+    /// Bu andan sonra gönderilmez, vazgeçilir.
+    ///
+    /// SMTP haftalar sonra yapılandırılırsa, kuyrukta bekleyen eski şifre
+    /// sıfırlama e-postalarının aniden yola çıkması ZARARLIDIR: geçersiz bir
+    /// geçici şifreyi taşır ve alıcıyı şaşırtır. İşlem e-postası kısa,
+    /// pazarlama e-postası uzun ömürlüdür.
+    /// </summary>
+    public DateTime ExpiresAt { get; set; }
+}

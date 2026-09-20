@@ -189,7 +189,7 @@ public class UsersController(
 
         // Bildirim: gerçek gönderici yok, günlüğe düşer. Geçici şifre e-postaya
         // YAZILMAZ (kasa §6: "şifreyi e-postayla düz metin gönderme").
-        await emailSender.SendAsync(new EmailMessage(
+        await emailSender.QueueAsync(new EmailMessage(
             To: email,
             Subject: "US Garlic Land paneline hesabınız açıldı",
             TextBody: $"Merhaba {fullName},\n\nPanel hesabınız oluşturuldu. Geçici şifrenizi yöneticinizden alın; ilk girişte değiştirmeniz istenecek."), ct);

@@ -286,3 +286,46 @@ public enum VideoProvider
     YouTube,
     Vimeo
 }
+
+// ─────────────────────────────── E-posta ───────────────────────────────
+
+/// <summary>
+/// E-postanın türü — kasa E-Bulten §4.7: "Pazarlama e-postası ile işlem
+/// e-postası FARKLI YOLLARDAN gitmeli."
+///
+/// Sebebi somut: toplu pazarlama gönderimi adresin spam listesine düşmesine
+/// yol açabilir ve o zaman şifre sıfırlama, teklif bildirimi gibi KRİTİK
+/// e-postalar da ulaşmaz. Tür ayrımı, ileride iki ayrı SMTP profili
+/// tanımlanabilmesi için var.
+/// </summary>
+public enum EmailKind
+{
+    /// <summary>Şifre sıfırlama, teklif bildirimi, otomatik yanıt.</summary>
+    Transactional,
+
+    /// <summary>Bülten ve duyuru.</summary>
+    Marketing
+}
+
+/// <summary>Kuyruktaki e-postanın durumu.</summary>
+public enum EmailStatus
+{
+    /// <summary>Kuyrukta, gönderilmeyi bekliyor.</summary>
+    Pending,
+
+    /// <summary>Gönderildi.</summary>
+    Sent,
+
+    /// <summary>
+    /// Son deneme başarısız; yeniden denenecek. Kalıcı hata (geçersiz adres)
+    /// ile geçici hata (sunucu kapalı) ayrımı yapılmaz — ikisi de yeniden
+    /// denenir, deneme hakkı bitince Abandoned olur.
+    /// </summary>
+    Failed,
+
+    /// <summary>
+    /// Vazgeçildi: deneme hakkı bitti ya da geçerlilik süresi doldu.
+    /// SİLİNMEZ — neyin gitmediği panelde görünmeli.
+    /// </summary>
+    Abandoned
+}

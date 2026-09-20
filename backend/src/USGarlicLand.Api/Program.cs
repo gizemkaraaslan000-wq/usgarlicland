@@ -160,9 +160,23 @@ if (string.IsNullOrWhiteSpace(jwt.SigningKey) || Encoding.UTF8.GetByteCount(jwt.
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<AuthService>();
 
-// E-posta: SMTP kimlik bilgisi gelene kadar günlüğe yazan uygulama.
-// Gerçek gönderici geldiğinde YALNIZCA bu satır değişir (bkz. IEmailSender).
-builder.Services.AddSingleton<IEmailSender, LoggingEmailSender>();
+/*
+ * ── E-POSTA: KUYRUK + ARKA PLAN DAĞITICI ─────────────────────────────────
+ * Kasa E-Bulten §4.4 ve §13: gönderim istek iş parçacığında YAPILMAZ.
+ * Çağıran kod kuyruğa yazar (QueuedEmailSender), dağıtıcı SMTP ile gönderir.
+ *
+ * Kuyruğa yazan SCOPED: AppDbContext'e bağlı, istek ömrüyle çalışır.
+ * Dağıtıcı kendi kapsamını açar (IServiceScopeFactory) çünkü barındırılan
+ * iş singleton'dır ve scoped bir DbContext'i doğrudan tutamaz.
+ *
+ * SMTP yapılandırılmamışsa dağıtıcı hiç başlamaz; e-postalar kuyrukta
+ * görünür kalır ve panel "gönderilemedi" diyebilir — uydurma bir
+ * "gönderildi" hiçbir yerde oluşmaz.
+ */
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+builder.Services.AddScoped<IEmailSender, QueuedEmailSender>();
+builder.Services.AddSingleton<SmtpEmailTransport>();
+builder.Services.AddHostedService<EmailDispatcher>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

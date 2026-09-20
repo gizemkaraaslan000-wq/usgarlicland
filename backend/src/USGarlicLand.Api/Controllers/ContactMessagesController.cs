@@ -356,14 +356,14 @@ public class ContactMessagesController(
             }
             else
             {
-                await emailSender.SendAsync(new EmailMessage(
+                await emailSender.QueueAsync(new EmailMessage(
                     To: recipient,
                     Subject: $"[Site] Yeni iletişim mesajı — {entity.FullName}",
                     TextBody: $"Gönderen: {entity.FullName} <{entity.Email}>\nKonu: {entity.Subject}\n\n{entity.Message}",
                     ReplyTo: entity.Email), ct);
             }
 
-            await emailSender.SendAsync(new EmailMessage(
+            await emailSender.QueueAsync(new EmailMessage(
                 To: entity.Email,
                 Subject: "Mesajınız alındı / We received your message",
                 TextBody: "Mesajınız bize ulaştı; en kısa sürede dönüş yapacağız.\n" +

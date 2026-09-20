@@ -10,6 +10,7 @@ using USGarlicLand.Application.SystemStatus;
 using USGarlicLand.Domain.Enums;
 using USGarlicLand.Infrastructure.Data;
 using USGarlicLand.Infrastructure.Identity;
+using USGarlicLand.Infrastructure.Notifications;
 using USGarlicLand.Infrastructure.Storage;
 
 namespace USGarlicLand.Api.Controllers;
@@ -40,7 +41,8 @@ public class SystemController(
     AppDbContext db,
     IWebHostEnvironment environment,
     IConfiguration configuration,
-    IOptions<LocalStorageOptions> storageOptions) : ControllerBase
+    IOptions<LocalStorageOptions> storageOptions,
+    IOptions<EmailOptions> emailOptions) : ControllerBase
 {
     /// <summary>
     /// Süreç başlangıcı. Her istekte Process nesnesi açmamak için bir kez okunur;
@@ -237,7 +239,53 @@ public class SystemController(
             ForwardedHeadersEnabled: proxyCount > 0,
             TrustedProxyCount: proxyCount,
             StorageRootPath: storageOptions.Value.RootPath,
-            StoragePublicUrlPrefix: storageOptions.Value.PublicUrlPrefix);
+            StoragePublicUrlPrefix: storageOptions.Value.PublicUrlPrefix,
+            Email: await BuildEmailStatusAsync(ct));
+    }
+
+    /// <summary>
+    /// Giden e-posta kuyruğunun durumu — kasa E-Bulten §12.
+    ///
+    /// Sayılar UYDURULMAZ: hepsi tablodan sayılır. SMTP yapılandırılmamışsa
+    /// `IsConfigured` false döner ve panel "gönderim kapalı" der; kuyruktaki
+    /// satırlar yine görünür, çünkü gitmeyen e-posta gizlenmemeli.
+    /// </summary>
+    private async Task<EmailStatusDto> BuildEmailStatusAsync(CancellationToken ct)
+    {
+        var options = emailOptions.Value;
+
+        var counts = await db.OutboundEmails.AsNoTracking()
+            .GroupBy(e => e.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        int CountOf(EmailStatus status) =>
+            counts.FirstOrDefault(c => c.Status == status)?.Count ?? 0;
+
+        var lastSent = await db.OutboundEmails.AsNoTracking()
+            .Where(e => e.SentAt != null)
+            .OrderByDescending(e => e.SentAt)
+            .Select(e => e.SentAt)
+            .FirstOrDefaultAsync(ct);
+
+        // En son hata: operatörün ilk soracağı şey "neden gitmiyor".
+        var lastError = await db.OutboundEmails.AsNoTracking()
+            .Where(e => e.LastError != null)
+            .OrderByDescending(e => e.LastAttemptAt)
+            .Select(e => e.LastError)
+            .FirstOrDefaultAsync(ct);
+
+        return new EmailStatusDto(
+            IsConfigured: options.Smtp.IsConfigured,
+            SmtpHost: string.IsNullOrWhiteSpace(options.Smtp.Host) ? null : options.Smtp.Host,
+            FromAddress: string.IsNullOrWhiteSpace(options.Smtp.FromAddress) ? null : options.Smtp.FromAddress,
+            MarketingSeparate: options.MarketingSmtp?.IsConfigured == true,
+            PendingCount: CountOf(EmailStatus.Pending),
+            FailedCount: CountOf(EmailStatus.Failed),
+            AbandonedCount: CountOf(EmailStatus.Abandoned),
+            SentCount: CountOf(EmailStatus.Sent),
+            LastSentAt: lastSent is null ? null : DateTime.SpecifyKind(lastSent.Value, DateTimeKind.Utc),
+            LastError: lastError);
     }
 
     /* ── Firma ────────────────────────────────────────────────────────── */
