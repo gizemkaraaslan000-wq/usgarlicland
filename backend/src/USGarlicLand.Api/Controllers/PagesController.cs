@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using USGarlicLand.Api.Infrastructure;
 using USGarlicLand.Application.Common;
 using USGarlicLand.Application.Content;
+using USGarlicLand.Application.Storage;
 using USGarlicLand.Domain.Common;
 using USGarlicLand.Domain.Entities;
 using USGarlicLand.Domain.Enums;
@@ -40,6 +41,7 @@ public class PagesController(
     AppDbContext db,
     EntityTranslationService translations,
     ICurrentUserProvider currentUser,
+    IStorageService storage,
     MenuCache menuCache) : ControllerBase
 {
     private const string PageEntity = "Page";
@@ -93,6 +95,8 @@ public class PagesController(
         return Ok(new PageDetailDto(
             page.Id, page.Slug, page.InternalName, page.Status,
             page.ExcludeFromSearch, page.SortOrder, AsUtc(page.ContentUpdatedAt),
+            page.HeroMediaAssetId,
+            page.HeroMediaAssetId is null ? null : await HeroUrlAsync(page.HeroMediaAssetId.Value, ct),
             previous,
             await ReadTextsAsync(id, ct)));
     }
@@ -116,6 +120,8 @@ public class PagesController(
         var texts = await ValidateTextsAsync(request, ct);
         if (texts is null) return ValidationProblem(ModelState);
 
+        if (!await ValidateHeroAsync(request.HeroMediaAssetId, ct)) return ValidationProblem(ModelState);
+
         var page = new Page
         {
             Slug = slug,
@@ -123,6 +129,7 @@ public class PagesController(
             Status = request.Status,
             ExcludeFromSearch = request.ExcludeFromSearch,
             SortOrder = request.SortOrder,
+            HeroMediaAssetId = request.HeroMediaAssetId,
             PublishedAt = request.Status == PageStatus.Published ? DateTime.UtcNow : null,
             ContentUpdatedAt = DateTime.UtcNow,
         };
@@ -154,6 +161,8 @@ public class PagesController(
         var texts = await ValidateTextsAsync(request, ct);
         if (texts is null) return ValidationProblem(ModelState);
 
+        if (!await ValidateHeroAsync(request.HeroMediaAssetId, ct)) return ValidationProblem(ModelState);
+
         /*
          * Slug DEĞİŞTİYSE eski adres yönlendirme olarak saklanır (kasa §4.2).
          *
@@ -183,6 +192,7 @@ public class PagesController(
         page.Status = request.Status;
         page.ExcludeFromSearch = request.ExcludeFromSearch;
         page.SortOrder = request.SortOrder;
+        page.HeroMediaAssetId = request.HeroMediaAssetId;
 
         if (!wasPublished && request.Status == PageStatus.Published)
             page.PublishedAt = DateTime.UtcNow;
@@ -481,4 +491,50 @@ public class PagesController(
     /// </summary>
     private static DateTime? AsUtc(DateTime? value) =>
         value is null ? null : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
+
+    /// <summary>Şerit görselinin public adresi; kayıt yoksa null.</summary>
+    private async Task<string?> HeroUrlAsync(int mediaAssetId, CancellationToken ct)
+    {
+        var path = await db.MediaAssets.AsNoTracking()
+            .Where(m => m.Id == mediaAssetId)
+            .Select(m => m.StoragePath)
+            .FirstOrDefaultAsync(ct);
+
+        return path is null ? null : storage.GetPublicUrl(path);
+    }
+
+    /// <summary>
+    /// Şerit görselini doğrular; sorun varsa ModelState'e yazıp `false` döner.
+    ///
+    /// Kasa Sayfa-Basliklari §9: "Arka plan görseli için Gorsel-Yukleme
+    /// kuralları geçerli." Bu modül dosya YÜKLEMEZ; kitaplıktaki bir kayda
+    /// bağlanır ve imza doğrulaması, tekilleştirme, boyut sınırı orada
+    /// çalışır. Burada tek kontrol türün GÖRSEL olması — PDF seçilmiş bir
+    /// şerit arka planı sessizce bozuk bir sayfa üretirdi.
+    /// </summary>
+    private async Task<bool> ValidateHeroAsync(int? mediaAssetId, CancellationToken ct)
+    {
+        if (mediaAssetId is null) return true;
+
+        var kind = await db.MediaAssets.AsNoTracking()
+            .Where(m => m.Id == mediaAssetId)
+            .Select(m => (MediaType?)m.MediaType)
+            .FirstOrDefaultAsync(ct);
+
+        if (kind is null)
+        {
+            ModelState.AddModelError(nameof(UpsertPageRequest.HeroMediaAssetId),
+                "Seçilen medya kaydı bulunamadı.");
+            return false;
+        }
+
+        if (kind != MediaType.Image)
+        {
+            ModelState.AddModelError(nameof(UpsertPageRequest.HeroMediaAssetId),
+                "Şerit arka planı yalnızca görsel olabilir.");
+            return false;
+        }
+
+        return true;
+    }
 }

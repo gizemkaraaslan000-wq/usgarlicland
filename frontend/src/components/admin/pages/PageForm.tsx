@@ -10,6 +10,7 @@ import type {
   PageStatus,
   UpsertPageBody,
 } from "@/lib/api-types";
+import { MediaPicker } from "../library/MediaPicker";
 import { readProblem } from "../rfq/readProblem";
 
 /**
@@ -78,6 +79,7 @@ export function PageForm({
       status: form.status,
       excludeFromSearch: form.excludeFromSearch,
       sortOrder: Number.parseInt(form.sortOrder, 10) || 0,
+      heroMediaAssetId: form.heroMediaAssetId,
       texts: form.texts.map((t) => ({
         languageId: t.languageId,
         title: t.title.trim() || null,
@@ -260,6 +262,33 @@ export function PageForm({
               }}
               className={`${inputClass} text-right tabular-nums`}
             />
+          </div>
+
+          <div className="md:col-span-3">
+            {/*
+              Şerit arka planı — kasa: Sayfa-Basliklari §2 "arkaPlanGorsel",
+              §9 "Gorsel-Yukleme kuralları geçerli".
+
+              Bu form dosya YÜKLEMEZ; kitaplıktaki bir kayda bağlanır. İmza
+              doğrulaması, tekilleştirme ve boyut sınırı Medya ekranında
+              çalışıyor; ikinci bir yükleme hattı o korumaları baştan yazmak
+              olurdu. Sunucu ayrıca türün görsel olduğunu doğruluyor.
+            */}
+            <MediaPicker
+              kind="Image"
+              label="Başlık şeridi arka planı"
+              value={form.heroMediaAssetId}
+              disabled={anyBusy}
+              onChange={(id) => {
+                setForm({ ...form, heroMediaAssetId: id });
+                setMessage(null);
+              }}
+            />
+            <p className="mt-1 text-[11px] leading-5 text-text-muted">
+              İsteğe bağlı. Seçilirse sayfa başlığının arkasında görünür.
+              Görsel DEKORATİFTİR — ekran okuyucuya okunmaz, bu yüzden metnin
+              taşıdığı bir bilgiyi görselin içine koymayın.
+            </p>
           </div>
 
           <div className="flex items-end">
@@ -483,6 +512,7 @@ interface FormState {
   status: PageStatus;
   excludeFromSearch: boolean;
   sortOrder: string;
+  heroMediaAssetId: number | null;
   texts: TextRow[];
 }
 
@@ -513,6 +543,7 @@ function buildForm(page: PageDetail | null, languages: LanguageDto[]): FormState
     status: page?.status ?? "Draft",
     excludeFromSearch: page?.excludeFromSearch ?? false,
     sortOrder: String(page?.sortOrder ?? 0),
+    heroMediaAssetId: page?.heroMediaAssetId ?? null,
     texts,
   };
 }

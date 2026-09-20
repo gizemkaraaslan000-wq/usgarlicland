@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
+import { Breadcrumbs } from "@/components/public/Breadcrumbs";
 import {
   giTypeLabel,
   resolveLocale,
@@ -292,25 +293,20 @@ export default async function ProductDetailPage({
       {/* ── Üst bölüm ─────────────────────────────────────────────────── */}
       <section className="bg-canvas">
         <div className="mx-auto max-w-[1440px] px-6 py-16 md:py-20">
-          <nav
-            aria-label={tr("products.detail.breadcrumb.label", "Sayfa yolu")}
-            className="text-[13px] text-text-muted"
-          >
-            <Link
-              href={`/products?lang=${lang}`}
-              className="transition-colors duration-[120ms] ease-out hover:text-text-main"
-            >
-              <bdi>{tr("products.detail.breadcrumb.catalog", "Katalog")}</bdi>
-            </Link>
-            <span className="mx-2 text-text-faint" aria-hidden="true">
-              /
-            </span>
-            {/* Başlık sunucudan gelen ad ya da yapısal etiket olabilir; <bdi>
-                onu kendi yön hesabına kapatır. */}
-            <span className="text-text-main">
-              <bdi>{title}</bdi>
-            </span>
-          </nav>
+          {/*
+            Elle yazılmış kırıntı yerine ORTAK bileşen (kasa:
+            Sayfa-Basliklari §4.4). Sitedeki tek kırıntı buydu ve `<nav>`
+            içinde liste yoktu; diğer detay sayfalarında ise hiç yoktu.
+            Tek bileşen, üç sayfada aynı yapı ve aynı erişilebilirlik.
+          */}
+          <Breadcrumbs
+            lang={lang}
+            label={tr("breadcrumb.label", "Sayfa yolu")}
+            items={[
+              { label: tr("products.detail.breadcrumb.catalog", "Katalog"), href: "/products" },
+              { label: title, href: null },
+            ]}
+          />
 
           <div className="mt-10 grid gap-12 lg:grid-cols-2 lg:gap-16">
             {/* Görsel alanı */}

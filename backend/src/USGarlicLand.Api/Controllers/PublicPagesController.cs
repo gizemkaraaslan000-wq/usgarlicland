@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using USGarlicLand.Application.Content;
+using USGarlicLand.Application.Storage;
 using USGarlicLand.Domain.Enums;
 using USGarlicLand.Infrastructure.Data;
 using USGarlicLand.Infrastructure.Localization;
@@ -24,7 +25,10 @@ namespace USGarlicLand.Api.Controllers;
 [ApiController]
 [Route("api/public/pages")]
 [AllowAnonymous]
-public class PublicPagesController(AppDbContext db, EntityTranslationService translations) : ControllerBase
+public class PublicPagesController(
+    AppDbContext db,
+    EntityTranslationService translations,
+    IStorageService storage) : ControllerBase
 {
     private const string PageEntity = "Page";
 
@@ -85,7 +89,11 @@ public class PublicPagesController(AppDbContext db, EntityTranslationService tra
 
         var page = await db.Pages.AsNoTracking()
             .Where(p => p.Slug == slug && p.Status == PageStatus.Published)
-            .Select(p => new { p.Id, p.Slug, p.ExcludeFromSearch, p.ContentUpdatedAt })
+            .Select(p => new
+            {
+                p.Id, p.Slug, p.ExcludeFromSearch, p.ContentUpdatedAt,
+                HeroPath = p.HeroMediaAsset != null ? p.HeroMediaAsset.StoragePath : null,
+            })
             .FirstOrDefaultAsync(ct);
 
         if (page is null)
@@ -122,7 +130,10 @@ public class PublicPagesController(AppDbContext db, EntityTranslationService tra
             page.ExcludeFromSearch,
             page.ContentUpdatedAt is { } updated
                 ? DateTime.SpecifyKind(updated, DateTimeKind.Utc)
-                : null));
+                : null,
+            // Kasa Sayfa-Basliklari §9: şerit görseli DEKORATİFTİR — alt metni
+            // yok, <img> yerine CSS arka planı olarak basılır.
+            page.HeroPath is null ? null : storage.GetPublicUrl(page.HeroPath)));
     }
 
     private async Task<(int LanguageId, int FallbackId)> ResolveLanguagesAsync(string lang, CancellationToken ct)

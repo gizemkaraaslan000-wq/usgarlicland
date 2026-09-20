@@ -37,6 +37,9 @@ public record PageDetailDto(
     bool ExcludeFromSearch,
     int SortOrder,
     DateTime? ContentUpdatedAt,
+    /// <summary>Şerit arka planı — kasa Sayfa-Basliklari §2 "arkaPlanGorsel".</summary>
+    int? HeroMediaAssetId,
+    string? HeroImageUrl,
     IReadOnlyList<string> PreviousSlugs,
     IReadOnlyList<PageTextDto> Texts);
 
@@ -56,6 +59,13 @@ public record UpsertPageRequest
     public PageStatus Status { get; init; } = PageStatus.Draft;
     public bool ExcludeFromSearch { get; init; }
     public int SortOrder { get; init; }
+
+    /// <summary>
+    /// Şeridin arka plan görseli — kasa Sayfa-Basliklari §2 "arkaPlanGorsel".
+    /// Medya kitaplığından seçilir; yükleme Medya ekranında yapılır ve imza
+    /// doğrulaması orada çalışır. Yalnızca GÖRSEL kabul edilir.
+    /// </summary>
+    public int? HeroMediaAssetId { get; init; }
 
     public UpsertPageText[] Texts { get; init; } = [];
 }
@@ -90,7 +100,9 @@ public record PublicPageDto(
     string Body,
     string? MetaDescription,
     bool ExcludeFromSearch,
-    DateTime? ContentUpdatedAt);
+    DateTime? ContentUpdatedAt,
+    /// <summary>Dekoratif şerit görseli; kasa §9 gereği CSS arka planı olarak basılır.</summary>
+    string? HeroImageUrl);
 
 /// <summary>Kasa §8 `sayfalariListele`: menü kurmak için.</summary>
 public record PublicPageSummaryDto(string Slug, string Title);

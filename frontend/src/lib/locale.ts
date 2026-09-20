@@ -116,6 +116,8 @@ export interface ChromeStrings {
   fallbackNotice: string;
   /** Serbest sayfalardaki "son güncelleme" etiketi (kasa: HTML-Sayfalar §2). */
   lastUpdated: string;
+  /** Kırıntı navigasyonunun aria-label'ı (kasa: Sayfa-Basliklari §1). */
+  breadcrumbLabel: string;
   soonLabel: string;
 }
 
@@ -153,6 +155,7 @@ const TR: ChromeStrings = {
   fallbackNotice:
     "Bu sayfanın anlatı metninin onaylı çevirisi henüz yayınlanmadı. İçerik Türkçe gösteriliyor.",
   lastUpdated: "Son güncelleme:",
+  breadcrumbLabel: "Sayfa yolu",
   soonLabel: "yakında",
 };
 
@@ -190,6 +193,7 @@ const EN: ChromeStrings = {
   fallbackNotice:
     "An approved translation of this page's narrative text has not been published yet. The content is shown in Turkish.",
   lastUpdated: "Last updated:",
+  breadcrumbLabel: "Breadcrumb",
   soonLabel: "soon",
 };
 
@@ -227,6 +231,7 @@ const DE: ChromeStrings = {
   fallbackNotice:
     "Eine freigegebene Übersetzung des Fließtextes dieser Seite ist noch nicht veröffentlicht. Der Inhalt wird auf Türkisch angezeigt.",
   lastUpdated: "Zuletzt aktualisiert:",
+  breadcrumbLabel: "Brotkrumen-Navigation",
   soonLabel: "bald",
 };
 
@@ -264,6 +269,7 @@ const AR: ChromeStrings = {
   fallbackNotice:
     "لم تُنشر بعد ترجمة معتمدة للنص السردي في هذه الصفحة. يُعرض المحتوى باللغة التركية.",
   lastUpdated: "آخر تحديث:",
+  breadcrumbLabel: "مسار التنقل",
   soonLabel: "قريبًا",
 };
 

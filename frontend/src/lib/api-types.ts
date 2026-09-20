@@ -933,6 +933,9 @@ export interface PageDetail {
   excludeFromSearch: boolean;
   sortOrder: number;
   contentUpdatedAt: string | null;
+  /** Şerit arka planı — kasa Sayfa-Basliklari §2 "arkaPlanGorsel". */
+  heroMediaAssetId: number | null;
+  heroImageUrl: string | null;
   /** Bu sayfaya 301 ile yönlenen eski adresler. */
   previousSlugs: string[];
   texts: PageText[];
@@ -944,6 +947,7 @@ export interface UpsertPageBody {
   status: PageStatus;
   excludeFromSearch: boolean;
   sortOrder: number;
+  heroMediaAssetId: number | null;
   texts: {
     languageId: number;
     title: string | null;

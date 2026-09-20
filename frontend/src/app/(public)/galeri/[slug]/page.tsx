@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PublicShell } from "@/components/public/PublicShell";
 import { AlbumGallery } from "@/components/public/Lightbox";
+import { Breadcrumbs } from "@/components/public/Breadcrumbs";
 import { chrome, resolveLocale, withLang, type LocaleCode } from "@/lib/locale";
 import { assetUrl, getPublicAlbum } from "@/lib/public-api";
 import { getTranslations, translator } from "@/lib/translations";
@@ -62,12 +63,20 @@ export default async function AlbumPage({
     <PublicShell lang={lang}>
       <section className="bg-canvas px-6 pt-12 pb-8 md:pt-16">
         <div className="mx-auto max-w-[1440px]">
-          <Link
-            href={withLang("/foto-galeri", lang)}
-            className="text-[13px] text-text-muted underline-offset-4 hover:text-text-main hover:underline"
-          >
-            <bdi>← {tr("gallery.back", "Tüm albümler")}</bdi>
-          </Link>
+          {/*
+            Geri bağlantısı yerine KIRINTI (kasa: Sayfa-Basliklari §1, §4.4).
+            "← Tüm albümler" nereden gelindiğini söylüyordu, nerede
+            olunduğunu değil; kırıntı ikisini birden söyler ve ürün detayıyla
+            aynı yapıyı kullanır.
+          */}
+          <Breadcrumbs
+            lang={lang}
+            label={tr("breadcrumb.label", "Sayfa yolu")}
+            items={[
+              { label: tr("gallery.back", "Tüm albümler"), href: "/foto-galeri" },
+              { label: album.title, href: null },
+            ]}
+          />
 
           <h1 className="mt-6 max-w-[24ch] text-[32px] leading-[1.1] font-semibold text-text-main md:text-[44px]">
             <bdi>{album.title}</bdi>

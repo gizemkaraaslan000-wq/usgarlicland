@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { PublicShell } from "@/components/public/PublicShell";
+import { Breadcrumbs } from "@/components/public/Breadcrumbs";
 import { chrome, resolveLocale, withLang, type LocaleCode } from "@/lib/locale";
-import { getPublicPage, type PublicPage } from "@/lib/public-api";
+import { assetUrl, getPublicPage, type PublicPage } from "@/lib/public-api";
 
 /**
  * Serbest içerik sayfası — kasa: HTML-Sayfalar.
@@ -80,28 +81,83 @@ export default async function FreeFormPage({
 
 function Article({ page, lang }: { page: PublicPage; lang: LocaleCode }) {
   const t = chrome(lang);
+  const hero = page.heroImageUrl ? assetUrl(page.heroImageUrl) : null;
 
   return (
-    <article className="bg-canvas px-6 pt-16 pb-20 md:pt-20 md:pb-24">
-      <div className="mx-auto max-w-[760px]">
-        <h1 className="max-w-[24ch] text-[34px] leading-[1.12] font-semibold text-text-main md:text-[46px]">
-          <bdi>{page.title}</bdi>
-        </h1>
+    <article className="bg-canvas pb-20 md:pb-24">
+      {/*
+        ── Başlık şeridi (kasa: Sayfa-Basliklari) ──
+        Görsel seçilmişse koyu bir şerit, seçilmemişse sayfanın normal
+        zemini. İkisi de aynı bileşende; ayrı bir "varsayılan şerit" dalı
+        yazmak §4.2'nin ("anahtar bulunamazsa varsayılanla render et")
+        karşılığıdır ama burada koşul görselin varlığı.
 
-        {/*
-          Kasa §2: "yasal metinlerde 'son güncelleme' göstermek gerekir."
-          Tarih yoksa satır HİÇ ÇİZİLMEZ — uydurma bir tarih, hukuki bir
-          metinde en kötü yalandır.
-        */}
-        {page.contentUpdatedAt && (
-          <p className="mt-4 text-[13px] text-text-muted">
-            {t.lastUpdated}{" "}
-            <time dateTime={page.contentUpdatedAt}>{formatDate(page.contentUpdatedAt, lang)}</time>
-          </p>
+        Görsel `<img>` DEĞİL, CSS arka planı — kasa §9: şerit görseli
+        dekoratiftir, `alt` metni yoktur ve içerik akışına girmez.
+      */}
+      <header
+        className={
+          hero
+            ? "relative isolate overflow-hidden bg-sage-dark px-6 pt-16 pb-14 md:pt-20 md:pb-16"
+            : "px-6 pt-16 md:pt-20"
+        }
+      >
+        {hero && (
+          <>
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 -z-10 bg-cover bg-center"
+              style={{ backgroundImage: `url(${JSON.stringify(hero)})` }}
+            />
+            {/*
+              Okunabilirlik perdesi. Görsel panelden geliyor ve açık da
+              koyu da olabilir; perde olmadan başlığın kontrastı garanti
+              edilemez (DESIGN_SYSTEM: metin kontrastı rastlantıya
+              bırakılmaz).
+            */}
+            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-sage-dark/70" />
+          </>
         )}
 
-        <div aria-hidden="true" className="mt-8 h-px w-16 bg-gold-accent" />
+        <div className="mx-auto max-w-[760px]">
+          {/* Kasa: Sayfa-Basliklari §1 — iç sayfanın tepesinde sayfa yolu. */}
+          <Breadcrumbs
+            lang={lang}
+            label={t.breadcrumbLabel}
+            items={[
+              { label: t.nav.home, href: "/" },
+              { label: page.title, href: null },
+            ]}
+            className={`mb-8 text-[13px] ${hero ? "text-canvas/75" : "text-text-muted"}`}
+          />
 
+          <h1
+            className={`max-w-[24ch] text-[34px] leading-[1.12] font-semibold md:text-[46px] ${
+              hero ? "text-canvas" : "text-text-main"
+            }`}
+          >
+            <bdi>{page.title}</bdi>
+          </h1>
+
+          {/*
+            Kasa §2: "yasal metinlerde 'son güncelleme' göstermek gerekir."
+            Tarih yoksa satır HİÇ ÇİZİLMEZ — uydurma bir tarih, hukuki bir
+            metinde en kötü yalandır.
+          */}
+          {page.contentUpdatedAt && (
+            <p className={`mt-4 text-[13px] ${hero ? "text-canvas/75" : "text-text-muted"}`}>
+              {t.lastUpdated}{" "}
+              <time dateTime={page.contentUpdatedAt}>
+                {formatDate(page.contentUpdatedAt, lang)}
+              </time>
+            </p>
+          )}
+
+          {!hero && <div aria-hidden="true" className="mt-8 h-px w-16 bg-gold-accent" />}
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-[760px] px-6">
         <div
           className="page-prose mt-10"
           // Güvence sunucudaki temizleyici; bkz. dosya başı.

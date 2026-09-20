@@ -538,6 +538,8 @@ export interface PublicPage {
   metaDescription: string | null;
   excludeFromSearch: boolean;
   contentUpdatedAt: string | null;
+  /** Dekoratif şerit görseli; CSS arka planı olarak basılır (kasa §9). */
+  heroImageUrl: string | null;
 }
 
 export interface PublicPageSummary {
