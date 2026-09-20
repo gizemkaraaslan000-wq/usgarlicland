@@ -527,3 +527,67 @@ export interface PublicCookieConsent {
 export function getPublicCookieConsent(): Promise<PublicCookieConsent | null> {
   return publicGet<PublicCookieConsent>("/api/public/cookie-consent");
 }
+
+/* ── Serbest içerik sayfaları (kasa: HTML-Sayfalar) ───────────────────── */
+
+export interface PublicPage {
+  slug: string;
+  title: string;
+  /** SUNUCUDA TEMİZLENMİŞ HTML — bkz. PageHtmlSanitizer. */
+  body: string;
+  metaDescription: string | null;
+  excludeFromSearch: boolean;
+  contentUpdatedAt: string | null;
+}
+
+export interface PublicPageSummary {
+  slug: string;
+  title: string;
+}
+
+/**
+ * Sayfa getirme sonucu.
+ *
+ * `publicGet` her hatayı `null`'a indirger; burada bu YETMEZ, çünkü "sayfa
+ * yok" ile "sayfa taşındı" ayrı davranışlar gerektiriyor (kasa §4.2: eski
+ * adres yeni adrese YÖNLENMELİ, 404 vermemeli).
+ */
+export type PageResult =
+  | { kind: "page"; page: PublicPage }
+  | { kind: "moved"; slug: string }
+  | { kind: "missing" };
+
+export async function getPublicPage(slug: string, lang: LocaleCode): Promise<PageResult> {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/public/pages/${encodeURIComponent(slug)}?lang=${lang}`,
+      {
+        headers: { Accept: "application/json", ...(await maintenanceBypassHeader()) },
+        cache: "no-store",
+      },
+    );
+
+    if (response.status === 301) {
+      const moved = (await response.json()) as { movedTo?: string };
+      return moved.movedTo ? { kind: "moved", slug: moved.movedTo } : { kind: "missing" };
+    }
+
+    if (!response.ok) return { kind: "missing" };
+
+    return { kind: "page", page: (await response.json()) as PublicPage };
+  } catch (error) {
+    /*
+     * Ağ hatası "sayfa yok" DEĞİLDİR ama ziyaretçiye gösterilebilecek başka
+     * bir şey de yok. Günlüğe adresle birlikte yazılır ki backend kapalıyken
+     * 404 sanılmasın.
+     */
+    const reason = error instanceof Error ? error.message : "bilinmeyen hata";
+    console.warn(`[public-api] /api/public/pages/${slug} → ${reason}`);
+    return { kind: "missing" };
+  }
+}
+
+/** Yayındaki sayfaların listesi — menü kurmak için (kasa §8). */
+export function getPublicPages(lang: LocaleCode): Promise<PublicPageSummary[] | null> {
+  return publicGet<PublicPageSummary[]>(`/api/public/pages?lang=${lang}`);
+}

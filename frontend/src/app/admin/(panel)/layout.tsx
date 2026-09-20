@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { apiGet } from "@/lib/api";
 import { LOGIN_PATH } from "@/lib/auth";
@@ -101,12 +102,12 @@ function MaintenanceRibbon() {
         <span className="font-semibold">Site bakım modunda.</span> Ziyaretçiler bakım
         sayfasını görüyor; siz oturumunuz olduğu için siteyi normal görüyorsunuz.
       </p>
-      <a
+      <Link
         href="/admin/settings#bakim"
         className="font-semibold underline underline-offset-2"
       >
         Ayarlar&apos;dan kapat
-      </a>
+      </Link>
     </div>
   );
 }

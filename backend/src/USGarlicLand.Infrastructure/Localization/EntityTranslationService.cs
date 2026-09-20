@@ -112,6 +112,120 @@ public class EntityTranslationService(AppDbContext db)
     }
 
     /// <summary>
+    /// Tek bir dildeki değeri doğrudan yazar ve ONAYLI işaretler.
+    ///
+    /// ── NEDEN UpsertAsync YETMEDİ ────────────────────────────────────────
+    /// <see cref="UpsertAsync"/> yalnızca KAYNAK dile yazar; diğer diller
+    /// Çeviriler ekranından, onay kuyruğundan geçerek doldurulur. Bu kalıp
+    /// kısa metinler için doğru: ürün adı, katalog başlığı, SSS sorusu.
+    ///
+    /// Serbest sayfalarda (kasa: HTML-Sayfalar) çalışmıyor. İki sebep:
+    ///  1. Gövde 60 KB'lık bir hukuk metni; 200 karakterlik çeviri ızgarasında
+    ///     düzenlenemez. Sayfanın kendi formunda düzenlenmeli.
+    ///  2. Kasa §11: yasal metinler dilden dile BİREBİR ÇEVİRİ DEĞİLDİR
+    ///     (farklı ülke mevzuatı). Yani bunlar "çeviri" değil, ayrı ayrı
+    ///     yazılmış içeriklerdir.
+    ///
+    /// ── NEDEN DOĞRUDAN ONAYLI ────────────────────────────────────────────
+    /// Sınıf başındaki kuralın aynısı, bir dil ileri taşınmış hâli: "metni
+    /// panele yazan kişi zaten yetkili içerik sahibidir." Almanca gizlilik
+    /// politikasını panele yazan yönetici, onu kendine onaylatmak için
+    /// beklemez; beklerse panel "kaydettim" derken sayfa boş yayınlanır.
+    ///
+    /// ⚠ Çeviriler ekranı bu değerleri yine görür ve düzenleyebilir; burada
+    /// atlanan tek şey onay KUYRUĞUdur, denetim değil.
+    /// </summary>
+    public async Task WriteForLanguageAsync(
+        string keyName,
+        string entityType,
+        int entityId,
+        string fieldName,
+        int languageId,
+        string? value,
+        TranslationModule module,
+        string? contextNote,
+        int? currentUserId,
+        CancellationToken ct)
+    {
+        var key = await db.TranslationKeys
+            .Include(k => k.Values)
+            .FirstOrDefaultAsync(k => k.EntityType == entityType
+                                   && k.EntityId == entityId
+                                   && k.FieldName == fieldName, ct);
+
+        if (key is null)
+        {
+            key = new TranslationKey
+            {
+                KeyName = keyName,
+                Module = module,
+                ContextNote = contextNote,
+                EntityType = entityType,
+                EntityId = entityId,
+                FieldName = fieldName,
+            };
+            db.TranslationKeys.Add(key);
+        }
+        else
+        {
+            key.ContextNote = contextNote;
+        }
+
+        var trimmed = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        var existing = key.Values.FirstOrDefault(v => v.LanguageId == languageId);
+
+        var status = trimmed is null ? TranslationStatus.Missing : TranslationStatus.Approved;
+        var approvedAt = trimmed is null ? (DateTime?)null : DateTime.UtcNow;
+        var approvedBy = trimmed is null ? null : currentUserId;
+
+        if (existing is null)
+        {
+            key.Values.Add(new TranslationValue
+            {
+                LanguageId = languageId,
+                Value = trimmed,
+                Status = status,
+                ApprovedAt = approvedAt,
+                ApprovedByUserId = approvedBy,
+            });
+        }
+        else
+        {
+            existing.Value = trimmed;
+            existing.Status = status;
+            existing.ApprovedAt = approvedAt;
+            existing.ApprovedByUserId = approvedBy;
+        }
+    }
+
+    /// <summary>
+    /// Bir varlığın TÜM dillerdeki değerleri: (EntityId, FieldName, LanguageId) → değer.
+    /// Panel formu hangi dilde ne yazdığını böyle gösterir.
+    /// </summary>
+    public async Task<Dictionary<(int EntityId, string FieldName, int LanguageId), string>> GetAllValuesAsync(
+        string entityType, IReadOnlyCollection<int> entityIds, CancellationToken ct)
+    {
+        if (entityIds.Count == 0) return [];
+
+        var rows = await db.TranslationValues.AsNoTracking()
+            .Where(v => v.TranslationKey.EntityType == entityType
+                     && v.TranslationKey.EntityId != null
+                     && entityIds.Contains(v.TranslationKey.EntityId!.Value)
+                     && v.TranslationKey.FieldName != null
+                     && v.Value != null)
+            .Select(v => new
+            {
+                EntityId = v.TranslationKey.EntityId!.Value,
+                FieldName = v.TranslationKey.FieldName!,
+                v.LanguageId,
+                Value = v.Value!,
+            })
+            .ToListAsync(ct);
+
+        return rows.ToDictionary(r => (r.EntityId, r.FieldName, r.LanguageId), r => r.Value);
+    }
+
+    /// <summary>
     /// Varlık silindiğinde ona bağlı anahtarları ve değerlerini kaldırır.
     /// Yetim çeviri anahtarı bırakmak, çeviri editöründe hiçbir yerde
     /// görünmeyen bir metnin onay beklemesi demek olurdu.

@@ -212,10 +212,44 @@ public class PageConfiguration : IEntityTypeConfiguration<Page>
         e.Property(x => x.InternalName).HasMaxLength(150).IsRequired();
         e.Property(x => x.Template).HasMaxLength(60);
 
-        e.HasIndex(x => x.Slug).IsUnique();
+        /*
+         * Benzersizlik SİLİNMEMİŞ sayfalar arasında.
+         *
+         * Filtresiz bırakılsaydı silinen bir sayfanın adresi sonsuza dek
+         * rezerve kalırdı — üstelik SESSİZCE: sorgular soft-delete filtresi
+         * yüzünden o satırı görmez, çakışma kontrolü "boşta" der, kaydetme
+         * ise veritabanı indeksinden 500 alırdı. MediaAsset.Hash ile aynı
+         * kalıp.
+         */
+        e.HasIndex(x => x.Slug).IsUnique().HasFilter("[IsDeleted] = 0");
+
+        // Kasa HTML-Sayfalar §10: "(yayinda, dil)" indeksi. Bu projede dil
+        // sayfada değil çeviride; kalan ayırt edici alan yayın durumu.
+        // Public liste ucunun tek sorgusu tam olarak bunu filtreliyor.
+        e.HasIndex(x => new { x.Status, x.SortOrder });
 
         e.HasOne(x => x.HeroMediaAsset).WithMany()
             .HasForeignKey(x => x.HeroMediaAssetId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class PageSlugHistoryConfiguration : IEntityTypeConfiguration<PageSlugHistory>
+{
+    public void Configure(EntityTypeBuilder<PageSlugHistory> e)
+    {
+        e.ToTable("PageSlugHistory");
+        e.Property(x => x.Slug).HasMaxLength(120).IsRequired();
+
+        // PageSection ile ayni kalip: principal soft-delete edilince
+        // yonlendirme kaydi da sorgulardan duser. Silinmis bir sayfaya
+        // yonlendirmek 404 yerine 301+404 zinciri yaratirdi.
+        e.HasQueryFilter(x => !x.Page.IsDeleted);
+
+        // Eski adresler de yeni slug'larla ayni benzersizlik havuzunda.
+        e.HasIndex(x => x.Slug).IsUnique();
+
+        e.HasOne(x => x.Page).WithMany(x => x.SlugHistory)
+            .HasForeignKey(x => x.PageId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

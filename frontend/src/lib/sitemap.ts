@@ -72,6 +72,8 @@ interface SitemapEntry {
 interface SitemapData {
   products: SitemapEntry[];
   albums: SitemapEntry[];
+  /** Serbest içerik sayfaları; `ExcludeFromSearch` olanlar backend'de eleniyor. */
+  pages: SitemapEntry[];
   sections: Record<SectionKey, string | null>;
 }
 
@@ -179,6 +181,9 @@ export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
     ...STATIC_ROUTES.map((route) => entry(route.path, sectionDate(route.section))),
     ...data.products.map((p) => entry(`/products/${p.slug}`, p.lastModified)),
     ...data.albums.map((a) => entry(`/galeri/${a.slug}`, a.lastModified)),
+    // Serbest sayfalar sitenin KÖKÜNDE: /gizlilik, /kvkk … Adres deseni
+    // kasa HTML-Sayfalar §9'un tercih ettiği temiz desen.
+    ...data.pages.map((p) => entry(`/${p.slug}`, p.lastModified)),
   ];
 }
 
@@ -192,6 +197,7 @@ export interface SitemapSummary {
   staticCount: number;
   productCount: number;
   albumCount: number;
+  pageCount: number;
   /** Veri ucuna ulaşılamadı; sayılar eksik. */
   degraded: boolean;
 }
@@ -205,10 +211,14 @@ export async function readSitemapSummary(): Promise<SitemapSummary> {
     staticCount: STATIC_ROUTES.length,
     productCount: data?.products.length ?? 0,
     albumCount: data?.albums.length ?? 0,
+    pageCount: data?.pages.length ?? 0,
     totalUrls:
       base === null
         ? 0
-        : STATIC_ROUTES.length + (data?.products.length ?? 0) + (data?.albums.length ?? 0),
+        : STATIC_ROUTES.length +
+          (data?.products.length ?? 0) +
+          (data?.albums.length ?? 0) +
+          (data?.pages.length ?? 0),
     degraded: data === null,
   };
 }

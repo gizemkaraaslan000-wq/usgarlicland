@@ -24,4 +24,6 @@ public record SitemapSectionDatesDto(
 public record SitemapDataDto(
     IReadOnlyList<SitemapEntryDto> Products,
     IReadOnlyList<SitemapEntryDto> Albums,
+    /// <summary>Serbest içerik sayfaları; `ExcludeFromSearch` olanlar dışarıda.</summary>
+    IReadOnlyList<SitemapEntryDto> Pages,
     SitemapSectionDatesDto Sections);

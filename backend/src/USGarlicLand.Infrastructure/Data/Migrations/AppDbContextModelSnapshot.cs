@@ -1218,6 +1218,9 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("ContentUpdatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -1226,6 +1229,9 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("ExcludeFromSearch")
+                        .HasColumnType("bit");
 
                     b.Property<int?>("HeroMediaAssetId")
                         .HasColumnType("int");
@@ -1272,7 +1278,10 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.HasIndex("HeroMediaAssetId");
 
                     b.HasIndex("Slug")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("Status", "SortOrder");
 
                     b.ToTable("Pages", (string)null);
                 });
@@ -1324,6 +1333,44 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.HasIndex("PageId", "SortOrder");
 
                     b.ToTable("PageSections", (string)null);
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.PageSlugHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PageId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PageId");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("PageSlugHistory", (string)null);
                 });
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.PhotoAlbum", b =>
@@ -3241,6 +3288,17 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.Navigation("Page");
                 });
 
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.PageSlugHistory", b =>
+                {
+                    b.HasOne("USGarlicLand.Domain.Entities.Page", "Page")
+                        .WithMany("SlugHistory")
+                        .HasForeignKey("PageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Page");
+                });
+
             modelBuilder.Entity("USGarlicLand.Domain.Entities.PhotoAlbum", b =>
                 {
                     b.HasOne("USGarlicLand.Domain.Entities.MediaAsset", "CoverMediaAsset")
@@ -3696,6 +3754,8 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
             modelBuilder.Entity("USGarlicLand.Domain.Entities.Page", b =>
                 {
                     b.Navigation("Sections");
+
+                    b.Navigation("SlugHistory");
                 });
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.PhotoAlbum", b =>

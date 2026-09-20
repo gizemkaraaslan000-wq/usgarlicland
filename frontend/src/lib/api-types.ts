@@ -895,3 +895,65 @@ export interface UpdateMaintenanceBody {
   showBrand: boolean;
   messages: { languageId: number; title: string; body: string | null }[];
 }
+
+/* ── Serbest içerik sayfaları (kasa: HTML-Sayfalar) ──────────────────────── */
+
+export type PageStatus = "Draft" | "Published" | "Archived";
+
+export interface PageListItem {
+  id: number;
+  slug: string;
+  internalName: string;
+  status: PageStatus;
+  excludeFromSearch: boolean;
+  sortOrder: number;
+  contentUpdatedAt: string | null;
+  /** Kaynak dildeki başlık; girilmemişse null. */
+  title: string | null;
+  /** GÖVDESİ girilmiş dil sayısı — başlık tek başına sayılmaz. */
+  filledLanguageCount: number;
+  languageCount: number;
+}
+
+export interface PageText {
+  languageId: number;
+  languageCode: string;
+  languageName: string;
+  title: string;
+  /** Temizlenmiş HTML. */
+  body: string;
+  metaDescription: string | null;
+}
+
+export interface PageDetail {
+  id: number;
+  slug: string;
+  internalName: string;
+  status: PageStatus;
+  excludeFromSearch: boolean;
+  sortOrder: number;
+  contentUpdatedAt: string | null;
+  /** Bu sayfaya 301 ile yönlenen eski adresler. */
+  previousSlugs: string[];
+  texts: PageText[];
+}
+
+export interface UpsertPageBody {
+  internalName: string;
+  slug: string | null;
+  status: PageStatus;
+  excludeFromSearch: boolean;
+  sortOrder: number;
+  texts: {
+    languageId: number;
+    title: string | null;
+    body: string | null;
+    metaDescription: string | null;
+  }[];
+}
+
+/** Silme engeli — kasa §3: "bu sayfaya şu yerlerden bağlantı var". */
+export interface PageReference {
+  surface: string;
+  description: string;
+}

@@ -74,6 +74,32 @@ public class SitemapController(AppDbContext db) : ControllerBase
          * gerçekten değişti. Hiç kayıt yoksa null döner ve Next tarafı
          * `lastModified` alanını HİÇ yazmaz.
          */
+        /*
+         * Serbest sayfalar — yayında VE arama motoruna kapalı olmayanlar.
+         *
+         * `ExcludeFromSearch` kasa HTML-Sayfalar §2'nin "aramaMotoruDisinda"
+         * önerisi: teşekkür/ara sayfalar indekslenmemeli. Haritada olup
+         * indekslenmemesi istenen bir sayfa çelişkili sinyal verirdi
+         * (Sitemap §4.2).
+         *
+         * Başlık ve gövde şartı public uçtakiyle AYNI: metni çözülemeyen
+         * sayfa 404 döner, haritaya koymak erişilemeyen adres bildirmek olurdu.
+         */
+        var pagesWithText = db.TranslationValues.AsNoTracking()
+            .Where(v => v.TranslationKey.EntityType == "Page"
+                     && v.TranslationKey.FieldName == "Body"
+                     && v.TranslationKey.EntityId != null
+                     && v.Value != null
+                     && v.Status == TranslationStatus.Approved)
+            .Select(v => v.TranslationKey.EntityId!.Value);
+
+        var pages = await db.Pages.AsNoTracking()
+            .Where(p => p.Status == PageStatus.Published
+                     && !p.ExcludeFromSearch
+                     && pagesWithText.Contains(p.Id))
+            .Select(p => new SitemapEntryDto(p.Slug, p.ContentUpdatedAt ?? p.UpdatedAt ?? p.CreatedAt))
+            .ToListAsync(ct);
+
         var sections = new SitemapSectionDatesDto(
             Products: Latest(products),
             Albums: Latest(albums),
@@ -81,7 +107,7 @@ public class SitemapController(AppDbContext db) : ControllerBase
             Catalogs: await LatestOfAsync(db.Catalogs.Where(x => x.IsPublished), ct));
 
         return Ok(new SitemapDataDto(
-            AsUtc(products), AsUtc(albums), sections));
+            AsUtc(products), AsUtc(albums), AsUtc(pages), sections));
     }
 
     private static DateTime? Latest(IReadOnlyList<SitemapEntryDto> entries) =>

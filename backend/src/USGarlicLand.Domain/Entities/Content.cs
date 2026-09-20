@@ -22,11 +22,67 @@ public class Page : BaseEntity, ISoftDeletable
     public int? HeroMediaAssetId { get; set; }
     public DateTime? PublishedAt { get; set; }
 
+    /*
+     * ── SERBEST İÇERİK SAYFALARI (kasa: HTML-Sayfalar) ────────────────────
+     *
+     * Bu tablo modülden ÖNCE de vardı ama hiçbir yerden yazılmıyordu: yapısal
+     * (bölümlü) sayfalar için tasarlanmıştı, iki kayıt bile yoktu. İkinci bir
+     * "sayfa" varlığı açmak yerine bu genişletildi — kasa §15 kaynak projede
+     * tam bunu, "iki farklı adres deseni"ni, düzeltilecek madde olarak
+     * gösteriyor.
+     *
+     * Başlık, gövde ve meta açıklama BU TABLODA DEĞİL: dört dilde
+     * TranslationKey üzerinden tutulur (EntityType = "Page"). Projedeki her
+     * içerik modülü böyle; metni buraya koymak ikinci bir çeviri mekanizması
+     * doğururdu.
+     */
+
+    /// <summary>
+    /// Arama motoru dışında tutulsun mu — kasa §2'nin "aramaMotoruDisinda"
+    /// önerisi. Teşekkür/ara sayfalar için; yasal sayfalar indekslenmeli.
+    /// Site haritası da bu bayrağa bakar (Sitemap §4.2).
+    /// </summary>
+    public bool ExcludeFromSearch { get; set; }
+
+    /// <summary>
+    /// Metnin son değiştiği an — kasa §2: "yasal metinlerde 'son güncelleme'
+    /// göstermek gerekir."
+    ///
+    /// <see cref="BaseEntity.UpdatedAt"/> bu iş için YETMEZ: sıralamayı
+    /// değiştirmek ya da sayfayı yayından kaldırmak da onu tazeler. Ziyaretçiye
+    /// "gizlilik politikası 12.09'da güncellendi" derken kastedilen METNİN
+    /// değişmesidir; yalnızca gövde ya da başlık değişince yazılır.
+    /// </summary>
+    public DateTime? ContentUpdatedAt { get; set; }
+
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }
 
     public MediaAsset? HeroMediaAsset { get; set; }
     public ICollection<PageSection> Sections { get; set; } = new List<PageSection>();
+    public ICollection<PageSlugHistory> SlugHistory { get; set; } = new List<PageSlugHistory>();
+}
+
+/// <summary>
+/// Sayfanın ESKİ adresleri — kasa: HTML-Sayfalar §4.2, §15 "Düzelt: slug
+/// değişiminde yönlendirme yok".
+///
+/// ── NEDEN GEREKLİ ────────────────────────────────────────────────────────
+/// Yasal sayfanın adresi e-postalarda, sözleşmelerde ve dış sitelerde geçer.
+/// Slug değişince eski adres 404 verirse o bağlantıların hepsi kırılır.
+/// Buradaki her satır kalıcı bir 301 yönlendirmesidir.
+///
+/// ── BENZERSİZLİK TEK HAVUZDA ─────────────────────────────────────────────
+/// Eski adresler de yeni slug'larla aynı benzersizlik havuzunu paylaşır:
+/// bir sayfanın bıraktığı adres başka bir sayfaya verilemez, yoksa yönlendirme
+/// hangi sayfaya gideceğini bilemezdi.
+/// </summary>
+public class PageSlugHistory : BaseEntity
+{
+    public int PageId { get; set; }
+    public string Slug { get; set; } = null!;
+
+    public Page Page { get; set; } = null!;
 }
 
 /// <summary>

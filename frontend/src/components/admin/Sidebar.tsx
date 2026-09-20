@@ -39,6 +39,9 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/messages", label: "Mesajlar" },
   { href: "/admin/products", label: "Ürünler" },
   { href: "/admin/content", label: "İçerik ve Sayfalar" },
+  // Kendi modülü olmayan metin sayfaları: yasal metinler, "neden biz" …
+  // "İçerik ve Sayfalar"dan farkı: orası bir DİZİN, burası bir EDİTÖR.
+  { href: "/admin/pages", label: "Serbest Sayfalar" },
   { href: "/admin/showcase", label: "Vitrin İçeriği" },
   { href: "/admin/library", label: "Katalog ve Galeri" },
   { href: "/admin/translations", label: "Çeviriler" },

@@ -161,3 +161,87 @@
     max-width: 100%;
   }
 }
+
+/* ============================================================================
+   Serbest sayfa gövdesi (kasa: HTML-Sayfalar)
+   ============================================================================
+   İçerik panelden gelen TEMİZLENMİŞ HTML'dir ve `class` özniteliği taşımaz —
+   temizleyici onu atıyor (Application/Content/PageHtmlSanitizer.cs). Yani
+   biçimi yalnızca buradaki kurallar belirler; içerikçi sayfanın tasarımını
+   yanlışlıkla bozamaz.
+
+   Tailwind'in typography eklentisi KULLANILMADI: tek bir sayfa tipi için
+   projeye yeni bir bağımlılık eklemek, otuz satırlık CSS'ten pahalı.
+   ========================================================================= */
+
+.page-prose {
+  color: var(--color-text-muted);
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.page-prose > :first-child { margin-top: 0; }
+.page-prose > :last-child { margin-bottom: 0; }
+
+.page-prose p { margin: 0 0 1.25em; }
+
+.page-prose h2,
+.page-prose h3,
+.page-prose h4 {
+  color: var(--color-text-main);
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 2em 0 0.75em;
+}
+
+.page-prose h2 { font-size: 24px; }
+.page-prose h3 { font-size: 19px; }
+.page-prose h4 { font-size: 16px; }
+
+.page-prose strong,
+.page-prose b { color: var(--color-text-main); font-weight: 600; }
+
+.page-prose ul,
+.page-prose ol { margin: 0 0 1.25em; padding-inline-start: 1.5em; }
+.page-prose li { margin: 0.35em 0; }
+.page-prose ul { list-style: disc; }
+.page-prose ol { list-style: decimal; }
+
+.page-prose a {
+  color: var(--color-sage-deep);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.page-prose blockquote {
+  margin: 1.5em 0;
+  padding-inline-start: 1.25em;
+  border-inline-start: 2px solid var(--color-gold-accent);
+  color: var(--color-text-main);
+}
+
+.page-prose hr {
+  margin: 2.5em 0;
+  border: 0;
+  border-top: 1px solid var(--color-border-light);
+}
+
+/* Geniş tablo sayfayı yatay kaydırmasın diye kendi kabında kayar. */
+.page-prose table {
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 1.5em;
+  font-size: 14px;
+}
+
+.page-prose th,
+.page-prose td {
+  border: 1px solid var(--color-border-light);
+  padding: 8px 12px;
+  text-align: start;
+  vertical-align: top;
+}
+
+.page-prose th { color: var(--color-text-main); font-weight: 600; }
