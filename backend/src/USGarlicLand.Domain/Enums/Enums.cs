@@ -329,3 +329,33 @@ public enum EmailStatus
     /// </summary>
     Abandoned
 }
+
+/// <summary>
+/// Bülten aboneliğinin durumu — kasa: E-Bulten §2, §3.
+///
+/// Kaynak projede bu alan HİÇ YOK: tabloda yalnızca e-posta adresi var,
+/// yani kimin onay verdiği, kimin çıktığı ayırt edilemiyor.
+/// </summary>
+public enum SubscriberStatus
+{
+    /// <summary>Adres girildi, doğrulama e-postası gitti, tıklanmadı (§4.1 çift onay).</summary>
+    PendingConfirmation,
+
+    /// <summary>Doğrulandı; yalnızca bu duruma gönderim yapılır.</summary>
+    Active,
+
+    /// <summary>
+    /// Çıktı. Kasa §3: çıkan abone SİLİNMEZ, işaretlenir — aksi halde aynı
+    /// adres yeniden eklenebilir ve çıkış talebi unutulmuş olur.
+    /// </summary>
+    Unsubscribed
+}
+
+/// <summary>Bülten gönderiminin durumu.</summary>
+public enum CampaignStatus
+{
+    Draft,
+
+    /// <summary>Kuyruğa alındı; alıcı başına satır açıldı.</summary>
+    Queued
+}

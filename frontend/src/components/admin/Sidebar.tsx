@@ -20,6 +20,8 @@ interface NavItem {
   label: string;
   /** İleride yazılacak ekranlar; tıklanabilir değil. */
   disabled?: boolean;
+  /** Yalnızca Admin rolüne çizilir (uçları SettingsWrite altında). */
+  adminOnly?: boolean;
   badge?: number;
 }
 
@@ -44,6 +46,9 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/pages", label: "Serbest Sayfalar" },
   { href: "/admin/menus", label: "Menüler" },
   { href: "/admin/videos", label: "Videolar" },
+  // Abone listesi SAF KİŞİSEL VERİ (kasa E-Bulten §5): uçlar SettingsWrite
+  // altında, yani yalnızca Admin. Öğe de yalnızca Admin'e çizilir.
+  { href: "/admin/newsletter", label: "Bülten", adminOnly: true },
   { href: "/admin/showcase", label: "Vitrin İçeriği" },
   { href: "/admin/library", label: "Katalog ve Galeri" },
   { href: "/admin/translations", label: "Çeviriler" },
@@ -77,7 +82,8 @@ export function Sidebar({
   const pathname = usePathname();
 
   const navItems = NAV_ITEMS.flatMap<NavItem>((item) => {
-    if (item.href === "/admin/users") return canManageUsers ? [item] : [];
+    // Admin'e özel öğeler: yetkisi olmayana 403 alacak bir bağlantı sunulmaz.
+    if (item.href === "/admin/users" || item.adminOnly) return canManageUsers ? [item] : [];
     if (item.href !== "/admin/messages") return [item];
     if (inboxNewCount === null) return [];
     return [{ ...item, badge: inboxNewCount && inboxNewCount > 0 ? inboxNewCount : undefined }];

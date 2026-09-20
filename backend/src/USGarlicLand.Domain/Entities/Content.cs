@@ -437,3 +437,116 @@ public class Video : BaseEntity
 
     public MediaAsset? ThumbnailMediaAsset { get; set; }
 }
+
+/// <summary>
+/// Bülten abonesi — kasa: E-Bulten.
+///
+/// ── RIZA KAYDI BU SINIFIN VARLIK SEBEBİ (§4.1) ───────────────────────────
+/// Kasa: "Pazarlama e-postası göndermek için kişinin izni gerekir ve İZNİ
+/// İSPATLAMAK GÖNDERENİN YÜKÜMLÜLÜĞÜDÜR. İspat şu bilgileri gerektirir:
+/// HANGİ ADRES, NE ZAMAN, HANGİ FORMDAN, HANGİ METNİ ONAYLAYARAK."
+///
+/// Kaynak projede tabloda TEK alan vardı: e-posta. Tarih yok, onay yok,
+/// kaynak yok, çıkış yolu yok. Bir şikâyette izin gösterilemezdi.
+/// Aşağıdaki dört alan o dört soruyu tek tek cevaplıyor.
+///
+/// ── ONAY METNİ NEDEN KOPYALANIYOR ────────────────────────────────────────
+/// <see cref="ConsentText"/> çeviri anahtarına referans DEĞİL, metnin
+/// kendisi. Çeviri yarın değişirse, dün onay veren kişinin neyi onayladığı
+/// değişmemeli; ispat ancak o günkü metinle yapılır.
+/// </summary>
+public class NewsletterSubscriber : BaseEntity
+{
+    public string Email { get; set; } = null!;
+
+    public SubscriberStatus Status { get; set; } = SubscriberStatus.PendingConfirmation;
+
+    /// <summary>Rıza kanıtı: NE ZAMAN.</summary>
+    public DateTime SubscribedAt { get; set; }
+
+    /// <summary>Çift onay tamamlandığı an.</summary>
+    public DateTime? ConfirmedAt { get; set; }
+
+    /// <summary>
+    /// Rıza kanıtı: hangi IP. Kasa §2 "süreli saklanır" diyor; temizleme işi
+    /// kurulmadı, eksik raporda.
+    /// </summary>
+    public string? SignupIp { get; set; }
+
+    /// <summary>Rıza kanıtı: HANGİ FORMDAN ("public-form:/", "public-form:/sss" …).</summary>
+    public string? SignupSource { get; set; }
+
+    /// <summary>Rıza kanıtı: HANGİ METNİ onaylayarak. Bkz. sınıf notu.</summary>
+    public string? ConsentText { get; set; }
+
+    /// <summary>
+    /// Çift onay bağlantısının belirteci. Onaylandıktan sonra TEMİZLENİR:
+    /// kullanılmış bir belirtecin veritabanında durmasının bir faydası yok.
+    /// </summary>
+    public string? ConfirmToken { get; set; }
+
+    public DateTime? ConfirmTokenExpiresAt { get; set; }
+
+    /// <summary>
+    /// Çıkış belirteci — kasa §4.3: "tek tıkla, giriş yapmadan, ek soru
+    /// sormadan" ve "TAHMİN EDİLEMEZ olmalı, aksi hâlde başkası senin adına
+    /// çıkış yaptırabilir".
+    ///
+    /// Abone kaydı boyunca SABİT kalır: her e-postanın altındaki bağlantı
+    /// aynı olmalı, yoksa eski bir bültendeki çıkış bağlantısı çalışmazdı.
+    /// </summary>
+    public string UnsubscribeToken { get; set; } = null!;
+
+    public DateTime? UnsubscribedAt { get; set; }
+
+    /// <summary>
+    /// Hangi dilde gönderileceği — kasa §11. Kaynak projede bu alan yoktu ve
+    /// çok dilli sitede herkese aynı dilde gönderiliyordu.
+    /// </summary>
+    public string LanguageCode { get; set; } = "tr";
+}
+
+/// <summary>
+/// Bülten gönderimi — kasa: E-Bulten §6, §4.4, §4.5.
+///
+/// Gönderim BU TABLODAN yapılmaz: "kuyruğa al" denince aktif abone başına
+/// bir <see cref="OutboundEmail"/> satırı açılır (§4.4, §4.6). Bu kayıt
+/// yalnızca neyin ne zaman kuyruğa alındığının geçmişidir.
+/// </summary>
+public class NewsletterCampaign : BaseEntity
+{
+    /// <summary>Panelde ayırt etmek için; ziyaretçi görmez.</summary>
+    public string InternalName { get; set; } = null!;
+
+    public CampaignStatus Status { get; set; } = CampaignStatus.Draft;
+
+    public DateTime? QueuedAt { get; set; }
+
+    /// <summary>Kuyruğa alındığında kaç alıcı için satır açıldı.</summary>
+    public int RecipientCount { get; set; }
+
+    public ICollection<NewsletterCampaignText> Texts { get; set; } = new List<NewsletterCampaignText>();
+}
+
+/// <summary>
+/// Bültenin dil başına metni — kasa §11: "Bülten içeriği DİL BAŞINA
+/// hazırlanır." Abonenin dili yoksa varsayılan dile düşülür.
+/// </summary>
+public class NewsletterCampaignText : BaseEntity
+{
+    public int NewsletterCampaignId { get; set; }
+    public int LanguageId { get; set; }
+
+    public string Subject { get; set; } = null!;
+
+    /// <summary>
+    /// Düz metin gövde. HTML YOK: e-posta HTML'i ayrı bir uzmanlık alanı
+    /// (istemci uyumu, karanlık mod, resim engelleme) ve bu projede gönderilen
+    /// her şey düz metinle yeterli. Ayrıca kullanıcı girdisini HTML'e gömme
+    /// riski hiç doğmuyor.
+    /// </summary>
+    public string Body { get; set; } = null!;
+
+    public NewsletterCampaign Campaign { get; set; } = null!;
+    public Language Language { get; set; } = null!;
+}

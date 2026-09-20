@@ -259,6 +259,57 @@ public class VideoConfiguration : IEntityTypeConfiguration<Video>
     }
 }
 
+public class NewsletterSubscriberConfiguration : IEntityTypeConfiguration<NewsletterSubscriber>
+{
+    public void Configure(EntityTypeBuilder<NewsletterSubscriber> e)
+    {
+        e.ToTable("NewsletterSubscribers");
+        e.Property(x => x.Email).HasMaxLength(255).IsRequired();
+        e.Property(x => x.SignupIp).HasMaxLength(45);
+        e.Property(x => x.SignupSource).HasMaxLength(100);
+        e.Property(x => x.ConsentText).HasMaxLength(500);
+        e.Property(x => x.ConfirmToken).HasMaxLength(64);
+        e.Property(x => x.UnsubscribeToken).HasMaxLength(64).IsRequired();
+        e.Property(x => x.LanguageCode).HasMaxLength(5).IsRequired();
+
+        // Kasa E-Bulten §10.
+        e.HasIndex(x => x.Email).IsUnique();
+        e.HasIndex(x => new { x.Status, x.SubscribedAt });
+        e.HasIndex(x => x.UnsubscribeToken).IsUnique();
+
+        // Onay belirteci kullanıldıktan sonra null olur; filtreli benzersizlik.
+        e.HasIndex(x => x.ConfirmToken).IsUnique().HasFilter("[ConfirmToken] IS NOT NULL");
+    }
+}
+
+public class NewsletterCampaignConfiguration : IEntityTypeConfiguration<NewsletterCampaign>
+{
+    public void Configure(EntityTypeBuilder<NewsletterCampaign> e)
+    {
+        e.ToTable("NewsletterCampaigns");
+        e.Property(x => x.InternalName).HasMaxLength(150).IsRequired();
+        e.HasIndex(x => new { x.Status, x.CreatedAt });
+    }
+}
+
+public class NewsletterCampaignTextConfiguration : IEntityTypeConfiguration<NewsletterCampaignText>
+{
+    public void Configure(EntityTypeBuilder<NewsletterCampaignText> e)
+    {
+        e.ToTable("NewsletterCampaignTexts");
+        e.Property(x => x.Subject).HasMaxLength(300).IsRequired();
+        e.Property(x => x.Body).IsRequired();
+
+        e.HasIndex(x => new { x.NewsletterCampaignId, x.LanguageId }).IsUnique();
+
+        e.HasOne(x => x.Campaign).WithMany(x => x.Texts)
+            .HasForeignKey(x => x.NewsletterCampaignId).OnDelete(DeleteBehavior.Cascade);
+
+        e.HasOne(x => x.Language).WithMany()
+            .HasForeignKey(x => x.LanguageId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public class OutboundEmailConfiguration : IEntityTypeConfiguration<OutboundEmail>
 {
     public void Configure(EntityTypeBuilder<OutboundEmail> e)

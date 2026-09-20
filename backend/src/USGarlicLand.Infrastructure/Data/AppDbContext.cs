@@ -93,6 +93,9 @@ public class AppDbContext : DbContext
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<OutboundEmail> OutboundEmails => Set<OutboundEmail>();
+    public DbSet<NewsletterSubscriber> NewsletterSubscribers => Set<NewsletterSubscriber>();
+    public DbSet<NewsletterCampaign> NewsletterCampaigns => Set<NewsletterCampaign>();
+    public DbSet<NewsletterCampaignText> NewsletterCampaignTexts => Set<NewsletterCampaignText>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -142,7 +145,7 @@ public class AppDbContext : DbContext
             name is "Value" or "Message" or "InternalNotes" or "SpecialRequirements"
                  or "ContextNote" or "SettingsJson" or "OldValues" or "NewValues"
                  or "Description" or "Caption" or "AddressLine" or "Reason"
-                 or "AltText" or "SourceNote" or "Note" or "UserAgent" or "TextBody";
+                 or "AltText" or "SourceNote" or "Note" or "UserAgent" or "TextBody" or "Body";
     }
 
     /// <summary>

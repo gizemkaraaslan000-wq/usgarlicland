@@ -38,6 +38,7 @@ public static class ReservedSlugs
         "e-katalog", "katalog", "catalogs",
         "foto-galeri", "galeri", "gallery",
         "video-galeri", "video", "videolar", "videos",
+        "bulten", "newsletter",
 
         // Uygulama yolları — sayfa buralara yazılamaz
         "admin", "api", "_next", "uploads",

@@ -16,6 +16,7 @@ import {
   getPublicCounters,
   getPublicFaq,
   getPublicFeatures,
+  getNewsletterAvailability,
   type PublicGeographicalIndication,
 } from "@/lib/public-api";
 import {
@@ -23,11 +24,23 @@ import {
   FaqTeaser,
   FeatureGrid,
 } from "@/components/public/ShowcaseSections";
+import { NewsletterForm } from "@/components/public/NewsletterForm";
+import { API_BASE_URL } from "@/lib/auth";
 import {
   getTranslations,
   hasUntranslated,
   translator,
 } from "@/lib/translations";
+
+/** Tarayıcının gördüğü backend kökü; ziyaretçinin oturumu yok. */
+const BROWSER_API_ORIGIN = process.env.NEXT_PUBLIC_API_BASE_URL ?? API_BASE_URL;
+
+/**
+ * Sitenin kendi kökü — doğrulama ve çıkış bağlantısı bununla kurulur.
+ * Backend yayın adresini bilmez; istemci bildirir ve backend yalnızca
+ * CORS listesindeki kökenleri kabul eder.
+ */
+const SITE_ORIGIN = process.env.SITE_URL ?? "http://localhost:3000";
 
 /**
  * react cache(): `generateMetadata` ve sayfa gövdesi aynı istekte aynı paketi
@@ -87,12 +100,15 @@ export default async function HomePage({
    * birbirini beklemez. Biri yanıt vermezse `null` döner ve o bölüm hiç
    * basılmaz — sayfanın geri kalanı ayakta kalır.
    */
-  const [company, bundle, features, counters, faq] = await Promise.all([
+  const [company, bundle, features, counters, faq, newsletterAvailable] = await Promise.all([
     getPublicCompany(),
     loadBundle(lang),
     getPublicFeatures(lang, true),
     getPublicCounters(lang),
     getPublicFaq(lang, true),
+    // Kasa E-Bulten §4.1: çift onay e-posta gerektiriyor. Gönderim
+    // yapılandırılmamışsa blok hiç çizilmez.
+    getNewsletterAvailability(),
   ]);
 
   const gi = company?.geographicalIndication ?? null;
@@ -128,6 +144,17 @@ export default async function HomePage({
         <WhyUsSection steps={steps} tr={tr} />
         <CounterStrip items={counters ?? []} lang={lang} tr={tr} />
         <FaqTeaser items={faq ?? []} lang={lang} tr={tr} />
+
+        {/*
+          Bülten bloğu — kasa E-Bulten §7 ("Ana sayfada blok"), §15 "Al"
+          ("dönüşüm için doğru yer").
+
+          E-posta gönderimi yapılandırılmamışsa blok HİÇ ÇİZİLMEZ: çift onay
+          doğrulama e-postası gerektiriyor ve gitmeyecek bir e-posta için
+          "adresinize doğrulama gönderdik" demek ziyaretçiye tutulamayacak
+          bir söz vermek olurdu. Panel bloğun neden gizlendiğini söylüyor.
+        */}
+        {newsletterAvailable && <NewsletterSection lang={lang} tr={tr} />}
       </>
     </PublicShell>
   );
@@ -618,5 +645,70 @@ function SealMark({ size = 16 }: { size?: number }) {
       <circle cx="8" cy="8" r="4.6" stroke="currentColor" strokeWidth="0.6" strokeDasharray="1 2" />
       <path d="M5.6 8.2l1.7 1.7 3.1-3.4" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" />
     </svg>
+  );
+}
+
+/* ═══════════════════════════ 7 · BÜLTEN ═══════════════════════════ */
+
+/**
+ * Bülten bloğu — kasa: E-Bulten §7, §15 "Al".
+ *
+ * Kasa §7: "Form yanında NEYE ABONE OLUNDUĞU yazmalı: 'ayda 1–2 duyuru'
+ * gibi." Belirsiz bir 'haberdar olun' cümlesi, ne sıklıkta ne geleceğini
+ * söylemediği için hem dönüşümü düşürür hem rızayı zayıflatır.
+ */
+function NewsletterSection({ lang, tr }: { lang: LocaleCode; tr: Tr }) {
+  return (
+    <section className="bg-canvas px-6 pb-20 md:pb-24">
+      <div className="mx-auto max-w-[1440px]">
+        <div className="rounded-lg bg-sage-dark px-6 py-12 text-canvas md:px-12 md:py-14">
+          <div className="max-w-[62ch]">
+            <h2 className="font-display text-[26px] leading-[1.2] font-semibold md:text-[32px]">
+              <bdi>{tr("newsletter.heading", "İhracat duyurularımızı e-postayla alın.")}</bdi>
+            </h2>
+
+            <p className="mt-4 text-[15px] leading-7 text-canvas/80">
+              <bdi>
+                {tr(
+                  "newsletter.body",
+                  "Hasat dönemi, yeni ürün ve belge güncellemeleri için ayda 1–2 duyuru gönderiyoruz. İstediğiniz an tek tıkla çıkabilirsiniz.",
+                )}
+              </bdi>
+            </p>
+
+            <NewsletterForm
+              apiOrigin={BROWSER_API_ORIGIN}
+              siteUrl={SITE_ORIGIN}
+              lang={lang}
+              source="home"
+              texts={{
+                heading: tr("newsletter.heading", "İhracat duyurularımızı e-postayla alın."),
+                body: tr("newsletter.body", ""),
+                emailLabel: tr("newsletter.emailLabel", "E-posta adresiniz"),
+                emailPlaceholder: tr("newsletter.emailPlaceholder", "ornek@firma.com"),
+                consent: tr(
+                  "newsletter.consent",
+                  "US Garlic Land'in bana ihracat duyuruları göndermesini kabul ediyorum. Bu onayı istediğim zaman geri alabilirim.",
+                ),
+                submit: tr("newsletter.submit", "Abone ol"),
+                sending: tr("newsletter.sending", "Gönderiliyor…"),
+                receipt: tr(
+                  "newsletter.receipt",
+                  "Adresinize bir doğrulama e-postası gönderdik. Aboneliğiniz, o e-postadaki bağlantıya tıkladığınızda başlar.",
+                ),
+                consentRequired: tr(
+                  "newsletter.consentRequired",
+                  "Devam etmek için onay kutusunu işaretlemeniz gerekiyor.",
+                ),
+                failed: tr(
+                  "newsletter.failed",
+                  "Şu an kaydedemedik. Lütfen biraz sonra tekrar deneyin.",
+                ),
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

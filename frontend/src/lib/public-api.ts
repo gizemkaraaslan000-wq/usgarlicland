@@ -662,3 +662,17 @@ export function getPublicVideo(
     `/api/public/videos/${encodeURIComponent(slug)}?lang=${lang}`,
   );
 }
+
+/* ── Bülten (kasa: E-Bulten) ─────────────────────────────────────────────── */
+
+/**
+ * Abonelik formu gösterilebilir mi.
+ *
+ * Çift onay (§4.1) doğrulama e-postası göndermeyi gerektiriyor; SMTP yoksa
+ * form ziyaretçiye tutulamayacak bir söz verirdi. Uç yanıt vermezse
+ * `false` varsayılır — görünmeyen bir form, çalışmayan bir formdan iyi.
+ */
+export async function getNewsletterAvailability(): Promise<boolean> {
+  const result = await publicGet<{ isAvailable: boolean }>("/api/public/newsletter/status");
+  return result?.isAvailable ?? false;
+}

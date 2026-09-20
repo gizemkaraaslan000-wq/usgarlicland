@@ -1131,3 +1131,51 @@ export interface UpsertVideoBody {
    * hiç kimse." Alanın tipte bulunmaması, yazma yolunun hiç olmaması demek.
    */
 }
+
+/* ── Bülten (kasa: E-Bulten) ─────────────────────────────────────────────── */
+
+export type SubscriberStatus = "PendingConfirmation" | "Active" | "Unsubscribed";
+export type CampaignStatus = "Draft" | "Queued";
+
+export interface SubscriberListItem {
+  id: number;
+  email: string;
+  status: SubscriberStatus;
+  /** Rıza kanıtı: NE ZAMAN (kasa §4.1). */
+  subscribedAt: string;
+  confirmedAt: string | null;
+  unsubscribedAt: string | null;
+  languageCode: string;
+  /** Rıza kanıtı: HANGİ FORMDAN. */
+  signupSource: string | null;
+  /** Rıza kanıtı: HANGİ METNİ onaylayarak. */
+  consentText: string | null;
+}
+
+export interface SubscriberSummary {
+  activeCount: number;
+  pendingCount: number;
+  unsubscribedCount: number;
+}
+
+export interface NewsletterCampaignText {
+  languageId: number;
+  languageCode: string;
+  languageName: string;
+  subject: string;
+  body: string;
+}
+
+export interface NewsletterCampaign {
+  id: number;
+  internalName: string;
+  status: CampaignStatus;
+  queuedAt: string | null;
+  recipientCount: number;
+  texts: NewsletterCampaignText[];
+}
+
+export interface UpsertCampaignBody {
+  internalName: string;
+  texts: { languageId: number; subject: string | null; body: string | null }[];
+}
