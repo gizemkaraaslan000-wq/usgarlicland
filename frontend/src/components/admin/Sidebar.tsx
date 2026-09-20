@@ -46,6 +46,7 @@ const NAV_ITEMS: NavItem[] = [
   // "İçerik ve Sayfalar"dan farkı: orası bir DİZİN, burası bir EDİTÖR.
   { href: "/admin/pages", label: "Serbest Sayfalar" },
   { href: "/admin/menus", label: "Menüler" },
+  { href: "/admin/team", label: "Ekip" },
   { href: "/admin/videos", label: "Videolar" },
   // Abone listesi SAF KİŞİSEL VERİ (kasa E-Bulten §5): uçlar SettingsWrite
   // altında, yani yalnızca Admin. Öğe de yalnızca Admin'e çizilir.

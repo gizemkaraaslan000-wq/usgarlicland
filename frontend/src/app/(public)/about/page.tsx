@@ -14,6 +14,7 @@ import {
   hasUntranslated,
   translator,
 } from "@/lib/translations";
+import { getPublicTeam, type PublicTeamMember } from "@/lib/public-api";
 
 /**
  * Hikayemiz — /about
@@ -80,6 +81,14 @@ export default async function AboutPage({
   const bundle = await loadBundle(lang);
   const tr = translator(bundle);
 
+  /*
+   * Ekip kartları (kasa: Ekipler §8). `null` veya boş dizi gelirse bölüm HİÇ
+   * çizilmez — boş bir "Ekip" başlığı, eksik olduğunu gizlemekten başka bir
+   * işe yaramaz. Uç yalnızca yayında olan ve o dilde pozisyonu girilmiş
+   * kişileri döndürüyor; e-posta/telefon sözleşmede yok.
+   */
+  const team = await getPublicTeam(lang);
+
   return (
     <PublicShell lang={lang}>
       {/*
@@ -99,6 +108,7 @@ export default async function AboutPage({
       <RootsSection tr={tr} />
       <ChainSection tr={tr} />
       <MethodSection tr={tr} />
+      {team && team.length > 0 && <TeamSection team={team} tr={tr} />}
       <ClosingCta lang={lang} t={t} tr={tr} />
     </PublicShell>
   );
@@ -258,6 +268,8 @@ const ABOUT_KEYS = [
   "about.method.body1",
   "about.method.body2",
   "about.method.note",
+  "about.team.eyebrow",
+  "about.team.heading",
   "about.cta.heading",
   "about.cta.body",
 ];
@@ -359,6 +371,104 @@ function MethodSection({ tr }: { tr: Tr }) {
             )}
           </bdi>
         </p>
+      </div>
+    </section>
+  );
+}
+
+/* ═══════════════════════════ 4 · Ekip ═══════════════════════════ */
+
+/**
+ * Ekip kartları — kasa: Ekipler §8.
+ *
+ * ── İLETİŞİM BİLGİSİ YOK ─────────────────────────────────────────────────
+ * Kartta e-posta/telefon ÇİZİLMİYOR çünkü sözleşmede de yok (§4.3 kararı).
+ * Ziyaretçi iletişim için altbilgiyi ya da Teklif formunu kullanır.
+ *
+ * ── SOSYAL BAĞLANTI: MARKA LOGOSU DEĞİL, PLATFORM ADI ────────────────────
+ * Kasa §4.2 bağlantının hangi platforma gittiğinin anlaşılmasını istiyor.
+ * Bunu platformun ADIYLA karşılıyoruz; tescilli logoları elle yeniden
+ * çizmek hem yanlış hem gereksiz olurdu. `rel="noopener"` zorunlu: hedef
+ * sayfa `window.opener` üzerinden bu sekmeyi yönlendirebilir.
+ *
+ * ── FOTOĞRAFSIZ KİŞİ ─────────────────────────────────────────────────────
+ * Kasa §4.5: kart düşmez, baş harfleri çizilir. Yüzü olmayan bir kart,
+ * olmayan bir kişiden iyidir.
+ */
+function TeamSection({ team, tr }: { team: PublicTeamMember[]; tr: Tr }) {
+  return (
+    <section className="bg-canvas px-6 py-20 md:py-24">
+      <div className="mx-auto max-w-[1440px]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
+          <bdi>{tr("about.team.eyebrow", "Ekip")}</bdi>
+        </p>
+        <span aria-hidden="true" className="mt-3 block h-px w-16 bg-gold-accent" />
+
+        <h2 className="mt-6 max-w-[22ch] text-[26px] leading-tight font-semibold text-text-main md:text-[34px]">
+          <bdi>{tr("about.team.heading", "İşin arkasındaki insanlar.")}</bdi>
+        </h2>
+
+        <ul className="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          {team.map((member) => (
+            <li key={`${member.fullName}-${member.jobTitle}`}>
+              {member.photoUrl ? (
+                /*
+                 * next/image kullanılmıyor: görseller backend depo alanından
+                 * mutlak URL ile geliyor (aynı gerekçe ProductCard'da).
+                 */
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={member.photoUrl}
+                  alt=""
+                  loading="lazy"
+                  className="aspect-square w-full rounded-lg object-cover"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-subtle text-[32px] font-semibold text-text-muted"
+                >
+                  {member.fullName
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((part) => part[0]?.toLocaleUpperCase("tr-TR") ?? "")
+                    .join("")}
+                </span>
+              )}
+
+              <p className="mt-4 text-[16px] font-semibold text-text-main">
+                <bdi>{member.fullName}</bdi>
+              </p>
+              <p className="mt-0.5 text-[13px] text-text-muted">
+                <bdi>{member.jobTitle}</bdi>
+              </p>
+
+              {member.biography && (
+                <p className="mt-3 text-[14px] leading-6 text-text-muted">
+                  <bdi>{member.biography}</bdi>
+                </p>
+              )}
+
+              {member.social.length > 0 && (
+                <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+                  {member.social.map((link) => (
+                    <li key={link.platform}>
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[12px] font-medium text-sage-deep underline underline-offset-2 hover:text-sage-secondary"
+                      >
+                        <bdi>{link.platform}</bdi>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

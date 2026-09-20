@@ -101,11 +101,7 @@ const PAGES: PageEntry[] = [
     summary: "Kuruluş anlatısı, ekip kartları ve değerler bölümü.",
     sources: [
       { label: "Metinler (about.*)", href: translationsHref("about.") },
-      {
-        label: "Ekip kartları",
-        href: null,
-        note: "TeamMembers tablosu — panelden düzenleme ucu henüz yok",
-      },
+      { label: "Ekip kartları", href: "/admin/team" },
     ],
   },
   {

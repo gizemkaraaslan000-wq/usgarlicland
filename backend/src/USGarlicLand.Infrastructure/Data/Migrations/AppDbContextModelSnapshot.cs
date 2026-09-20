@@ -2931,7 +2931,55 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
 
                     b.HasIndex("PhotoMediaAssetId");
 
+                    b.HasIndex("IsActive", "SortOrder");
+
                     b.ToTable("TeamMembers", (string)null);
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.TeamMemberSocialLink", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TeamMemberId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeamMemberId", "Platform")
+                        .IsUnique();
+
+                    b.HasIndex("TeamMemberId", "SortOrder");
+
+                    b.ToTable("TeamMemberSocialLinks", (string)null);
                 });
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.TranslationGlossary", b =>
@@ -4041,6 +4089,17 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.Navigation("PhotoMediaAsset");
                 });
 
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.TeamMemberSocialLink", b =>
+                {
+                    b.HasOne("USGarlicLand.Domain.Entities.TeamMember", "TeamMember")
+                        .WithMany("SocialLinks")
+                        .HasForeignKey("TeamMemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TeamMember");
+                });
+
             modelBuilder.Entity("USGarlicLand.Domain.Entities.TranslationGlossary", b =>
                 {
                     b.HasOne("USGarlicLand.Domain.Entities.Language", "Language")
@@ -4247,6 +4306,11 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
             modelBuilder.Entity("USGarlicLand.Domain.Entities.Role", b =>
                 {
                     b.Navigation("UserRoles");
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.TeamMember", b =>
+                {
+                    b.Navigation("SocialLinks");
                 });
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.TranslationKey", b =>

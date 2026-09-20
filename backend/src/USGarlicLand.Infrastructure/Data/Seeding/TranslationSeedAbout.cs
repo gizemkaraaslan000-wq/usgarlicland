@@ -196,6 +196,18 @@ internal static class TranslationSeedAbout
             Ar: "ثوم طاشكوپرو مسجَّل كمؤشر جغرافي: لا يجوز أن يحمل هذا الاسم إلا منتج يُنتَج في المنطقة المحدَّدة وبالطرق المحدَّدة. أما ماهية التسجيل وتفاصيل القيد فمعروضة في صفحة «ما يميّز طاشكوپرو».",
             De: "Taşköprü-Knoblauch ist als geografische Angabe eingetragen: Diesen Namen darf nur ein Erzeugnis tragen, das im festgelegten Gebiet nach den festgelegten Verfahren erzeugt wird. Was die Registrierung bedeutet und welche Einzelheiten der Eintrag enthält, steht auf der Seite „Der Taşköprü-Unterschied“."),
 
+        new("about.team.eyebrow", TranslationModule.Marketing,
+            "'Ekip' bölümünün versal üst etiketi.",
+            Tr: "Ekip", En: "Our People", Ar: "فريقنا",
+            De: "Unser Team"),
+
+        new("about.team.heading", TranslationModule.Marketing,
+            "Ekip bölümü başlığı. SAYI VERİLMEZ (çalışan sayısı doğrulanabilir bir veridir ve bu sayfada yazılmaz); kartların kendisi kaç kişi olduğunu zaten gösteriyor.",
+            Tr: "İşin arkasındaki insanlar.",
+            En: "The people behind the work.",
+            Ar: "الأشخاص الذين يقفون خلف هذا العمل.",
+            De: "Die Menschen hinter der Arbeit."),
+
         new("about.cta.heading", TranslationModule.Marketing,
             "Kapanış çağrısı başlığı — soru cümlesi, siz kipi (nazik/kurumsal).",
             Tr: "Ürettiğimizi görmek ister misiniz?",

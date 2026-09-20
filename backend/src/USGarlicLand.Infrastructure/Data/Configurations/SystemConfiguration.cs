@@ -433,8 +433,31 @@ public class TeamMemberConfiguration : IEntityTypeConfiguration<TeamMember>
         e.Property(x => x.Email).HasMaxLength(200);
         e.Property(x => x.PhoneNumber).HasMaxLength(30);
 
+        // Kasa Ekipler §10.
+        e.HasIndex(x => new { x.IsActive, x.SortOrder });
+
         e.HasOne(x => x.PhotoMediaAsset).WithMany()
             .HasForeignKey(x => x.PhotoMediaAssetId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class TeamMemberSocialLinkConfiguration : IEntityTypeConfiguration<TeamMemberSocialLink>
+{
+    public void Configure(EntityTypeBuilder<TeamMemberSocialLink> e)
+    {
+        e.ToTable("TeamMemberSocialLinks");
+        e.Property(x => x.Url).HasMaxLength(500).IsRequired();
+
+        // Kasa §10.
+        e.HasIndex(x => new { x.TeamMemberId, x.SortOrder });
+
+        // Kasa §3: "Aynı kişi + aynı platform İKİ KEZ EKLENEMEZ."
+        e.HasIndex(x => new { x.TeamMemberId, x.Platform }).IsUnique();
+
+        // Kasa §3: kişi silinince sosyal bağlantıları da gider. Gerçek FK +
+        // cascade; kaynak projedeki yetim kayıt sorunu yapısal olarak yok.
+        e.HasOne(x => x.TeamMember).WithMany(x => x.SocialLinks)
+            .HasForeignKey(x => x.TeamMemberId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

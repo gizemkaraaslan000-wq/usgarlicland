@@ -1244,3 +1244,79 @@ export interface CategoryDeleteBlock {
   childCount: number;
   productCount: number;
 }
+
+/* ── Ekip (kasa: Ekipler) ────────────────────────────────────────────────── */
+
+/**
+ * Kapalı küme: backend `SocialPlatform` enum'u. Serbest metin kabul edilmiyor
+ * çünkü panelde ikon bu değerden türetiliyor (kasa §4.2).
+ */
+export const SOCIAL_PLATFORMS = [
+  "LinkedIn",
+  "Instagram",
+  "X",
+  "Facebook",
+  "YouTube",
+] as const;
+
+export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
+
+export interface TeamMemberText {
+  languageId: number;
+  languageCode: string;
+  languageName: string;
+  jobTitle: string;
+  biography: string | null;
+}
+
+export interface TeamSocialLink {
+  id: number;
+  platform: SocialPlatform;
+  url: string;
+  sortOrder: number;
+}
+
+export interface TeamMemberListItem {
+  id: number;
+  fullName: string;
+  jobTitle: string | null;
+  photoUrl: string | null;
+  /** Yalnızca panelde görünür — public sözleşmede YOK (kasa §4.3, §8). */
+  email: string | null;
+  phoneNumber: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  socialLinkCount: number;
+  filledLanguageCount: number;
+  languageCount: number;
+}
+
+export interface TeamMemberDetail {
+  id: number;
+  fullName: string;
+  photoMediaAssetId: number | null;
+  photoUrl: string | null;
+  email: string | null;
+  phoneNumber: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  socialLinks: TeamSocialLink[];
+  texts: TeamMemberText[];
+}
+
+/** Silme sonucu: portrenin gerçekten silinip silinmediğini uç söyler. */
+export interface TeamDeleteResult {
+  hadPhoto: boolean;
+  photoDeleted: boolean;
+}
+
+export interface UpsertTeamMemberBody {
+  fullName: string;
+  photoMediaAssetId: number | null;
+  email: string | null;
+  phoneNumber: string | null;
+  isActive: boolean;
+  texts: { languageId: number; jobTitle: string | null; biography: string | null }[];
+  /** Kasa §6: sosyal bağlantılar kişi formunun İÇİNDE, aynı istekte. */
+  socialLinks: { platform: SocialPlatform; url: string | null }[];
+}

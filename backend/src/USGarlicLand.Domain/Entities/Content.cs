@@ -121,6 +121,27 @@ public class ProcessStep : BaseEntity
 }
 
 /// <summary>Ekip üyeleri: Uğur Sönmez, Sefa Özel. Ünvan TranslationKey ile 4 dilde.</summary>
+/// <summary>
+/// Ekip üyesi — kasa: Ekipler.
+///
+/// ── KİŞİSEL VERİ ─────────────────────────────────────────────────────────
+/// Kasa §5: "bu modüldeki kayıtlar GERÇEK KİŞİLERE ait. Kişi ayrıldığında
+/// kaydın kaldırılması operasyonel bir yükümlülüktür; SİLME TALEBİ gelirse
+/// fotoğraf dosyası da dahil tamamen silinmelidir."
+///
+/// ── E-POSTA VE TELEFON YAYINLANMIYOR (§4.3 KARARI) ───────────────────────
+/// Kasa üç seçenek sunup "notta KARAR OLARAK kaydedilmeli" diyor. SEÇİLEN:
+/// HİÇ YAYINLAMA. Alanlar panelde duruyor (iç rehber), ama public sözleşme
+/// onları DÖNDÜRMEZ — kasa §8 zaten bunu şart koşuyor. Gerekçe: firmanın
+/// iletişim e-postası ve telefonu altbilgide zaten var; kişi başına adres
+/// yayınlamak spam toplayıcılarına yem vermekten başka bir şey katmıyor.
+///
+/// ── POZİSYON VE BİYOGRAFİ BU TABLODA DEĞİL ───────────────────────────────
+/// Kasa §11: isim, fotoğraf, sosyal bağlantı ve sıra DİLDEN BAĞIMSIZ;
+/// yalnızca pozisyon (ve biyografi) dile bağlı. Bu yüzden çeviri tablosu
+/// (EntityType = "TeamMember") — satır kopyası olsaydı aynı kişiyi dört kez
+/// kurup fotoğrafını dört kez yüklemek gerekirdi.
+/// </summary>
 public class TeamMember : BaseEntity
 {
     public string FullName { get; set; } = null!;
@@ -131,6 +152,7 @@ public class TeamMember : BaseEntity
     public bool IsActive { get; set; } = true;
 
     public MediaAsset? PhotoMediaAsset { get; set; }
+    public ICollection<TeamMemberSocialLink> SocialLinks { get; set; } = new List<TeamMemberSocialLink>();
 }
 
 // ═══════════════════ Vitrin içerik modülleri (kasa: SSS, Ozellikler, Sayaclar) ═══════════════════
@@ -549,4 +571,23 @@ public class NewsletterCampaignText : BaseEntity
 
     public NewsletterCampaign Campaign { get; set; } = null!;
     public Language Language { get; set; } = null!;
+}
+
+/// <summary>
+/// Ekip üyesinin sosyal medya bağlantısı — kasa: Ekipler §2, §3.
+///
+/// ── GERÇEK YABANCI ANAHTAR ───────────────────────────────────────────────
+/// Kasa §3, §15 "Düzelt": kaynak projede `ekip_sosyal.ekip_id` bir `varchar`
+/// ve yabancı anahtar YOK; Foto Galeri modülünde aynı hata yüzünden 15 yetim
+/// kayıt oluşmuş. Burada gerçek FK + cascade: kişi silinince bağlantıları da
+/// gider, yetim satır YAPISAL OLARAK imkânsız.
+/// </summary>
+public class TeamMemberSocialLink : BaseEntity
+{
+    public int TeamMemberId { get; set; }
+    public SocialPlatform Platform { get; set; }
+    public string Url { get; set; } = null!;
+    public int SortOrder { get; set; }
+
+    public TeamMember TeamMember { get; set; } = null!;
 }

@@ -676,3 +676,35 @@ export async function getNewsletterAvailability(): Promise<boolean> {
   const result = await publicGet<{ isAvailable: boolean }>("/api/public/newsletter/status");
   return result?.isAvailable ?? false;
 }
+
+/* ── Ekip (kasa: Ekipler) ────────────────────────────────────────────────── */
+
+export type PublicSocialPlatform =
+  | "LinkedIn"
+  | "Instagram"
+  | "X"
+  | "Facebook"
+  | "YouTube";
+
+export interface PublicTeamSocial {
+  platform: PublicSocialPlatform;
+  url: string;
+}
+
+/**
+ * Kasa §8: bu sözleşmede E-POSTA VE TELEFON YOKTUR. Kişi başına iletişim
+ * bilgisi yayınlamak spam toplayıcılarına doğrudan yem olur; firmanın
+ * iletişim bilgisi zaten altbilgide duruyor. Backend DTO'sunda da o alanlar
+ * bulunmuyor, yani yanlışlıkla sızmalarının bir yolu yok.
+ */
+export interface PublicTeamMember {
+  fullName: string;
+  jobTitle: string;
+  biography: string | null;
+  photoUrl: string | null;
+  social: PublicTeamSocial[];
+}
+
+export function getPublicTeam(lang: LocaleCode): Promise<PublicTeamMember[] | null> {
+  return publicGet<PublicTeamMember[]>(`/api/public/team?lang=${lang}`);
+}

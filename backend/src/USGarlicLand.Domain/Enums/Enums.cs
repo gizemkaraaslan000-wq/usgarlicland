@@ -359,3 +359,20 @@ public enum CampaignStatus
     /// <summary>Kuyruğa alındı; alıcı başına satır açıldı.</summary>
     Queued
 }
+
+/// <summary>
+/// Ekip kartındaki sosyal bağlantının platformu — kasa Ekipler §4.2.
+///
+/// KAPALI KÜME. Kaynak projede `ekip_sosyal.icon` serbest metindi ve
+/// DOĞRUDAN CSS SINIFI olarak basılıyordu — yani panele erişen biri sayfaya
+/// istediği sınıfı enjekte edebiliyordu. Burada platform bir enum; ikon ve
+/// etiket ondan türetilir.
+/// </summary>
+public enum SocialPlatform
+{
+    LinkedIn,
+    Instagram,
+    X,
+    Facebook,
+    YouTube
+}
