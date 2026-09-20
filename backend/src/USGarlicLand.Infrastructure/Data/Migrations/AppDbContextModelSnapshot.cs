@@ -246,6 +246,13 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("GroupSortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IconName")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -254,6 +261,12 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
 
                     b.Property<int?>("ParentCategoryId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("ShowAsGroup")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ShowOnHome")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -277,6 +290,8 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
 
                     b.HasIndex("Slug")
                         .IsUnique();
+
+                    b.HasIndex("IsActive", "ParentCategoryId", "SortOrder");
 
                     b.ToTable("Categories", (string)null);
                 });

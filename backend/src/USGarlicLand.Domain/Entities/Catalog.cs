@@ -76,6 +76,37 @@ public class Category : BaseEntity, ISoftDeletable
     public bool IsActive { get; set; } = true;
     public int? CoverMediaAssetId { get; set; }
 
+    /*
+     * ── AŞAĞIDAKİLER ÜRÜN KATEGORİLERİ MODÜLÜYLE EKLENDİ (kasa: §2) ───────
+     * Tablo daha önce vardı ama panelden yönetilmiyordu: ad bile yoktu,
+     * kategoriler yalnızca sayısal kimlikle anılıyordu.
+     *
+     * Başlık ve meta açıklama BU TABLODA DEĞİL: TranslationKey üzerinden
+     * dört dilde (EntityType = "Category"). Kasa §11: "Ağaç yapısının dilden
+     * bağımsız olması ÖNEMLİDİR — satır kopyası kullanırsan her dil için ayrı
+     * bir ağaç kurman ve senkron tutman gerekir."
+     */
+
+    /// <summary>Menüde kullanılacak ikon — kapalı kümeden (frontend IconSet).</summary>
+    public string? IconName { get; set; }
+
+    /// <summary>
+    /// Ana sayfada KART olarak görünsün mü — kasa §4.5.
+    /// <see cref="ShowAsGroup"/> ile karıştırılmamalı: bu kategoriyi gösterir.
+    /// </summary>
+    public bool ShowOnHome { get; set; }
+
+    /// <summary>
+    /// Ana sayfada bu kategorinin ÜRÜNLERİ bir blok olarak görünsün mü —
+    /// kasa §4.5. Kaynak projede iki bayrağın adı (`anasayfa`,
+    /// `anasayfa_grup`) ne yaptıklarını anlatmıyordu; burada ayrımı isim
+    /// taşıyor.
+    /// </summary>
+    public bool ShowAsGroup { get; set; }
+
+    /// <summary>Ana sayfadaki ürün grubu bloklarının kendi arasındaki sırası.</summary>
+    public int GroupSortOrder { get; set; }
+
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }
 

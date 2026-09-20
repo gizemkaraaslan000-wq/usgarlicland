@@ -23,6 +23,11 @@ public sealed class SmtpEmailTransport
         OutboundEmail email,
         CancellationToken ct)
     {
+        // Dağıtıcı bu metodu yalnızca IsConfigured true iken çağırıyor; yine de
+        // sözleşme burada da duruyor — ileride başka bir çağıran olabilir.
+        if (string.IsNullOrWhiteSpace(options.Host) || string.IsNullOrWhiteSpace(options.FromAddress))
+            return "SMTP yapılandırması eksik (Host veya FromAddress).";
+
         try
         {
             var mime = new MimeMessage();

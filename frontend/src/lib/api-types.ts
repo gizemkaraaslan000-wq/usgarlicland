@@ -1179,3 +1179,68 @@ export interface UpsertCampaignBody {
   internalName: string;
   texts: { languageId: number; subject: string | null; body: string | null }[];
 }
+
+/* ── Ürün kategorileri (kasa: Urun-Kategorileri) ─────────────────────────── */
+
+export interface CategoryText {
+  languageId: number;
+  languageCode: string;
+  languageName: string;
+  title: string;
+  metaDescription: string | null;
+}
+
+export interface CategoryNode {
+  id: number;
+  slug: string;
+  title: string | null;
+  iconName: string | null;
+  coverMediaAssetId: number | null;
+  coverUrl: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  /** Ana sayfada KART olarak (kasa §4.5). */
+  showOnHome: boolean;
+  /** Ana sayfada bu kategorinin ÜRÜNLERİ blok olarak (kasa §4.5). */
+  showAsGroup: boolean;
+  groupSortOrder: number;
+  directProductCount: number;
+  /** Alt ağaç dahil (kasa §7 kararı). */
+  totalProductCount: number;
+  /** Üst zincirde pasif bir kategori var mı (kasa §4.3). */
+  hiddenByParent: boolean;
+  filledLanguageCount: number;
+  languageCount: number;
+  children: CategoryNode[];
+}
+
+export interface CategoryDetail {
+  id: number;
+  slug: string;
+  parentCategoryId: number | null;
+  iconName: string | null;
+  coverMediaAssetId: number | null;
+  isActive: boolean;
+  showOnHome: boolean;
+  showAsGroup: boolean;
+  groupSortOrder: number;
+  texts: CategoryText[];
+}
+
+export interface UpsertCategoryBody {
+  slug: string | null;
+  parentCategoryId: number | null;
+  iconName: string | null;
+  coverMediaAssetId: number | null;
+  isActive: boolean;
+  showOnHome: boolean;
+  showAsGroup: boolean;
+  groupSortOrder: number;
+  texts: { languageId: number; title: string | null; metaDescription: string | null }[];
+}
+
+/** Silme engeli — kasa §3. */
+export interface CategoryDeleteBlock {
+  childCount: number;
+  productCount: number;
+}

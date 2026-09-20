@@ -40,6 +40,7 @@ const NAV_ITEMS: NavItem[] = [
   // rol görmüyorsa öğe hiç çizilmez (aşağıda `hidden`).
   { href: "/admin/messages", label: "Mesajlar" },
   { href: "/admin/products", label: "Ürünler" },
+  { href: "/admin/categories", label: "Kategoriler" },
   { href: "/admin/content", label: "İçerik ve Sayfalar" },
   // Kendi modülü olmayan metin sayfaları: yasal metinler, "neden biz" …
   // "İçerik ve Sayfalar"dan farkı: orası bir DİZİN, burası bir EDİTÖR.

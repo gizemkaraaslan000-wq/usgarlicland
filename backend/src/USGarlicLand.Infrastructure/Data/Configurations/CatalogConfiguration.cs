@@ -49,7 +49,12 @@ public class CategoryConfiguration : IEntityTypeConfiguration<Category>
     {
         e.ToTable("Categories");
         e.Property(x => x.Slug).HasMaxLength(80).IsRequired();
+        e.Property(x => x.IconName).HasMaxLength(60);
+
         e.HasIndex(x => x.Slug).IsUnique();
+
+        // Kasa Urun-Kategorileri §10: ağaç HER SAYFADA okunuyor.
+        e.HasIndex(x => new { x.IsActive, x.ParentCategoryId, x.SortOrder });
 
         e.HasOne(x => x.ParentCategory)
             .WithMany(x => x.Children)

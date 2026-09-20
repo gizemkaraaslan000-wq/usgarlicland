@@ -44,6 +44,9 @@ public class DbSeeder(AppDbContext db, ILogger<DbSeeder> logger)
         // bağımlı ve kendi çeviri satırlarını yazdığı için en sonda.
         await MenuSeeder.SeedAsync(db, ct);
 
+        // Kategori adları: kategoriler vardı ama adları yoktu (bkz. sınıf notu).
+        await CategoryNameSeeder.SeedAsync(db, ct);
+
         if (string.IsNullOrWhiteSpace(adminPassword))
         {
             logger.LogWarning(

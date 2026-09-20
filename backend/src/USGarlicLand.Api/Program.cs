@@ -294,6 +294,7 @@ builder.Services.AddScoped<EntityTranslationService>();
  */
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.MenuCache>();
+builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.CategoryCache>();
 
 // ─────────────────────────────── Dosya deposu ───────────────────────────────
 
