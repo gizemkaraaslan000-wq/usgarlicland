@@ -2,9 +2,10 @@ import { PageHeaderStrip } from "@/components/public/PageHeaderStrip";
 import { cache } from "react";
 import type { Metadata } from "next";
 import { PublicShell } from "@/components/public/PublicShell";
-import { resolveLocale, type LocaleCode } from "@/lib/locale";
+import Link from "next/link";
+import { resolveLocale, withLang, type LocaleCode } from "@/lib/locale";
 import { API_BASE_URL } from "@/lib/auth";
-import { assetUrl } from "@/lib/public-api";
+import { assetUrl, getPublicCategories, type PublicCategoryNode } from "@/lib/public-api";
 import { getTranslations, translator } from "@/lib/translations";
 import {
   ProductCard,
@@ -130,13 +131,34 @@ export default async function ProductCatalogPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const lang = resolveLocale((await searchParams).lang).code;
+  const params = await searchParams;
+  const lang = resolveLocale(params.lang).code;
 
   // Katalog verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
-  const [result, bundle] = await Promise.all([
+  const [result, bundle, categories] = await Promise.all([
     fetchCatalog(lang),
     loadBundle(lang),
+    getPublicCategories(lang),
   ]);
+
+  /*
+   * Kategori süzgeci — kasa Urun-Kategorileri §7 ("kategoriye göre listeleme").
+   *
+   * Ayrı bir kategori sayfası yerine AYNI katalog, ?category= ile süzülür:
+   * ürün sayısı küçük (tek haneli), her ürün kartı zaten kategori slug'ını
+   * taşıyor; ek uç, ek rota, ek şablon gerekmiyor. Yalnızca en az bir
+   * YAYINDA ürünü olan kategoriler çip olarak görünür — boş kategoriye
+   * tıklayıp boş sayfa görmek olmasın. Bilinmeyen değer süzgeçsiz listeye
+   * düşer (ham değer hiçbir yere yazılmaz).
+   */
+  const rawCategory = Array.isArray(params.category) ? params.category[0] : params.category;
+  const allItems = result.state === "ok" ? result.items : [];
+  const usedSlugs = new Set(allItems.map((p) => p.categorySlug));
+  const chips = flattenCategories(categories ?? []).filter((c) => usedSlugs.has(c.slug));
+  const activeCategory = chips.find((c) => c.slug === rawCategory) ?? null;
+  const visibleItems = activeCategory
+    ? allItems.filter((p) => p.categorySlug === activeCategory.slug)
+    : allItems;
 
   /*
    * Çeviri okuyucusu. İkinci argüman koddaki Türkçe metindir: paket
@@ -201,15 +223,37 @@ export default async function ProductCatalogPage({
               */}
               <p className="text-start text-[13px] text-text-muted">
                 <bdi dir="ltr">
-                  {new Intl.NumberFormat("tr-TR").format(result.items.length)}{" "}
+                  {new Intl.NumberFormat("tr-TR").format(visibleItems.length)}{" "}
                   {tr("products.catalog.count.unit", "ürün")}
                 </bdi>
               </p>
 
+              {chips.length > 1 && (
+                <nav aria-label={tr("products.catalog.filter.label", "Kategoriye göre süz")} className="mt-5">
+                  <ul className="flex flex-wrap gap-2">
+                    <li>
+                      <CategoryChip href={withLang("/products", lang)} active={activeCategory === null}>
+                        {tr("products.catalog.filter.all", "Tümü")}
+                      </CategoryChip>
+                    </li>
+                    {chips.map((c) => (
+                      <li key={c.slug}>
+                        <CategoryChip
+                          href={withLang(`/products?category=${encodeURIComponent(c.slug)}`, lang)}
+                          active={activeCategory?.slug === c.slug}
+                        >
+                          {c.title}
+                        </CategoryChip>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
+
               {/* 1 / 2 / 3 kolon — kırılma noktaları globals.css'te:
                   sm 390 · md 900 · lg 1280 */}
               <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {result.items.map((product) => (
+                {visibleItems.map((product) => (
                   <ProductCard
                     key={product.slug}
                     product={product}
@@ -291,4 +335,26 @@ function LoadFailure({ tr }: { tr: Tr }) {
        */}
     </div>
   );
+}
+
+function CategoryChip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={[
+        "inline-flex h-9 items-center rounded-badge px-3.5 text-[13px] font-medium transition-colors duration-[120ms]",
+        active
+          ? "bg-sage-deep text-card"
+          : "border border-border-light bg-card text-text-main hover:bg-surface-subtle",
+      ].join(" ")}
+    >
+      <bdi>{children}</bdi>
+    </Link>
+  );
+}
+
+/** Kategori ağacını düz listeye çevirir (alt kategoriler de çip olur). */
+function flattenCategories(nodes: PublicCategoryNode[]): PublicCategoryNode[] {
+  return nodes.flatMap((n) => [n, ...flattenCategories(n.children ?? [])]);
 }

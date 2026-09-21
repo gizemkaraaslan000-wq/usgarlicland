@@ -831,3 +831,21 @@ export interface PublicCallToAction {
 export function getPublicCallToActions(lang: LocaleCode): Promise<PublicCallToAction[] | null> {
   return publicGet<PublicCallToAction[]>(`/api/public/calltoactions?lang=${encodeURIComponent(lang)}`);
 }
+
+// ─────────────────────────── Ürün kategorileri ───────────────────────────
+
+/** Kasa Urun-Kategorileri §8: ağaç, yalnızca aktif kategoriler (uç önbellekli). */
+export interface PublicCategoryNode {
+  slug: string;
+  title: string;
+  iconName: string | null;
+  coverUrl: string | null;
+  productCount: number;
+  showOnHome: boolean;
+  showAsGroup: boolean;
+  children: PublicCategoryNode[];
+}
+
+export function getPublicCategories(lang: string): Promise<PublicCategoryNode[] | null> {
+  return publicGet<PublicCategoryNode[]>(`/api/public/categories?lang=${encodeURIComponent(lang)}`);
+}

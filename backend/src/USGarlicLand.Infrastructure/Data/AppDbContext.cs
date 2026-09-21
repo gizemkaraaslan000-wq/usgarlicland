@@ -98,10 +98,41 @@ public class AppDbContext : DbContext
     public DbSet<NotificationSetting> NotificationSettings => Set<NotificationSetting>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<ProductSlugHistory> ProductSlugHistory => Set<ProductSlugHistory>();
     public DbSet<OutboundEmail> OutboundEmails => Set<OutboundEmail>();
     public DbSet<NewsletterSubscriber> NewsletterSubscribers => Set<NewsletterSubscriber>();
     public DbSet<NewsletterCampaign> NewsletterCampaigns => Set<NewsletterCampaign>();
     public DbSet<NewsletterCampaignText> NewsletterCampaignTexts => Set<NewsletterCampaignText>();
+
+    /// <summary>
+    /// TÜM DateTime kolonları UTC'dir — bu projede her zaman damgası
+    /// DateTime.UtcNow ile yazılıyor.
+    ///
+    /// ── NEDEN BURADA ─────────────────────────────────────────────────────
+    /// datetime2 saat dilimi taşımaz; EF okurken Kind=Unspecified verir ve
+    /// System.Text.Json "Z" eklemeden yazar. Tarayıcı bunu YEREL saat sanıp
+    /// 3 saat kaydırıyordu. Uçlarda tek tek SpecifyKind çağrılarak
+    /// yamanıyordu (14 yer) ve her yeni uç aynı hatayı yeniden doğuruyordu.
+    /// Okumada Utc işaretlemek hepsini bir kerede çözer; eski yamalar zararsız.
+    ///
+    /// Yazmada: Local gelen değer UTC'ye çevrilir; Unspecified gelen değer
+    /// (ör. istekten saat dilimsiz ayrıştırılmış) UTC KABUL edilir, kaydırılmaz.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder c)
+    {
+        c.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        c.Properties<DateTime?>().HaveConversion<NullableUtcDateTimeConverter>();
+    }
+
+    private sealed class UtcDateTimeConverter()
+        : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+            v => v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : DateTime.SpecifyKind(v, DateTimeKind.Utc),
+            v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    private sealed class NullableUtcDateTimeConverter()
+        : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime?, DateTime?>(
+            v => v == null ? v : v.Value.Kind == DateTimeKind.Local ? v.Value.ToUniversalTime() : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc),
+            v => v == null ? v : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc));
 
     protected override void OnModelCreating(ModelBuilder b)
     {

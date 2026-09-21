@@ -200,3 +200,17 @@ public class VarietalOverride : BaseEntity
 
     public Product Product { get; set; } = null!;
 }
+
+/// <summary>
+/// Ürünün ESKİ adresleri. Slug değişince eski adres 301 ile yenisine gider —
+/// alıcıya gönderilmiş teklif e-postasındaki, arama motorundaki, başka bir
+/// sitedeki bağlantı kırılmasın. Serbest sayfalardaki PageSlugHistory ile
+/// aynı kalıp (kasa HTML-Sayfalar §4.2).
+/// </summary>
+public class ProductSlugHistory : BaseEntity
+{
+    public int ProductId { get; set; }
+    public string Slug { get; set; } = null!;
+
+    public Product Product { get; set; } = null!;
+}

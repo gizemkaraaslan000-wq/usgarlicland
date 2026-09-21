@@ -215,6 +215,10 @@ public class ProductsController(
         if (clash is not null)
             return UniquenessConflict(clash.Sku == request.Sku ? request.Sku : request.Slug);
 
+        // Başka bir ürünün ESKİ adresi de verilemez: o adres oraya yönlendiriyor.
+        if (await db.ProductSlugHistory.AnyAsync(h => h.Slug == request.Slug, ct))
+            return UniquenessConflict(request.Slug);
+
         var product = new Product
         {
             Sku = request.Sku,
@@ -277,6 +281,23 @@ public class ProductsController(
 
         if (clash is not null)
             return UniquenessConflict(clash.Sku == request.Sku ? request.Sku : request.Slug);
+
+        if (await db.ProductSlugHistory.AnyAsync(h => h.Slug == request.Slug && h.ProductId != id, ct))
+            return UniquenessConflict(request.Slug);
+
+        /*
+         * Slug DEĞİŞTİYSE eski adres yönlendirme olarak saklanır; yeni slug bu
+         * ürünün eski adreslerinden biriyse geçmişten düşer (bir adres aynı anda
+         * hem güncel hem yönlendirme olamaz). PagesController ile aynı kural.
+         */
+        if (!string.Equals(product.Slug, request.Slug, StringComparison.Ordinal))
+        {
+            if (!await db.ProductSlugHistory.AnyAsync(h => h.ProductId == id && h.Slug == product.Slug, ct))
+                db.ProductSlugHistory.Add(new ProductSlugHistory { ProductId = id, Slug = product.Slug });
+
+            db.ProductSlugHistory.RemoveRange(
+                await db.ProductSlugHistory.Where(h => h.ProductId == id && h.Slug == request.Slug).ToListAsync(ct));
+        }
 
         product.Sku = request.Sku;
         product.Slug = request.Slug;

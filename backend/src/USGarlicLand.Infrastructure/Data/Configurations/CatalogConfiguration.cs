@@ -136,3 +136,21 @@ public class VarietalOverrideConfiguration : IEntityTypeConfiguration<VarietalOv
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public class ProductSlugHistoryConfiguration : IEntityTypeConfiguration<ProductSlugHistory>
+{
+    public void Configure(EntityTypeBuilder<ProductSlugHistory> e)
+    {
+        e.ToTable("ProductSlugHistory");
+        e.Property(x => x.Slug).HasMaxLength(150).IsRequired();
+
+        // Silinmiş ürünün eski adresi yönlendirmez (301 + 404 zinciri olmasın).
+        e.HasQueryFilter(x => !x.Product.IsDeleted);
+
+        // Eski adresler de güncel slug'larla aynı benzersizlik havuzunda.
+        e.HasIndex(x => x.Slug).IsUnique();
+
+        e.HasOne(x => x.Product).WithMany()
+            .HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

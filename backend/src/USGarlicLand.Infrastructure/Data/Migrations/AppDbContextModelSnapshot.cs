@@ -2542,6 +2542,44 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.ToTable("ProductMedia", (string)null);
                 });
 
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.ProductSlugHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("ProductSlugHistory", (string)null);
+                });
+
             modelBuilder.Entity("USGarlicLand.Domain.Entities.ProductTargetMarket", b =>
                 {
                     b.Property<int>("ProductId")
@@ -4262,6 +4300,17 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("MediaAsset");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.ProductSlugHistory", b =>
+                {
+                    b.HasOne("USGarlicLand.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Product");
                 });

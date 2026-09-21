@@ -176,7 +176,19 @@ public class PublicCatalogController(
             })
             .FirstOrDefaultAsync(ct);
 
-        if (product is null) return NotFound();
+        if (product is null)
+        {
+            // Eski adres mi? Hedef ürün YAYINDA olmalı: yayından kalkmış ürüne
+            // yönlendirmek 301'den sonra 404 demek olurdu.
+            var moved = await db.ProductSlugHistory.AsNoTracking()
+                .Where(h => h.Slug == slug && h.Product.Status == ProductStatus.Published)
+                .Select(h => h.Product.Slug)
+                .FirstOrDefaultAsync(ct);
+
+            return moved is not null
+                ? StatusCode(StatusCodes.Status301MovedPermanently, new { movedTo = moved })
+                : NotFound();
+        }
 
         var names = await ResolveProductNamesAsync([product.Id], languageId, fallbackId, ct);
         var (name, nameSource) = names.GetValueOrDefault(product.Id, (null, "none"));

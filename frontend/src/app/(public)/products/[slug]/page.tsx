@@ -12,7 +12,7 @@ import { assetUrl } from "@/lib/public-api";
 import { getTranslations, translator } from "@/lib/translations";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import {
   ImagePlaceholder,
   bulbsPerPackText,
@@ -110,6 +110,7 @@ const RTL_LANGS = new Set(["ar"]);
 type DetailResult =
   | { state: "ok"; product: PublicProductDetail }
   | { state: "not-found" }
+  | { state: "moved"; slug: string }
   | { state: "error"; message: string };
 
 /**
@@ -130,6 +131,11 @@ const loadProduct = cache(
       );
 
       if (response.status === 404) return { state: "not-found" };
+      // Eski adres: arka uç yeni slug'ı söyler, sayfa kalıcı yönlendirir.
+      if (response.status === 301) {
+        const moved = (await response.json()) as { movedTo?: string };
+        return moved.movedTo ? { state: "moved", slug: moved.movedTo } : { state: "not-found" };
+      }
       if (!response.ok) {
         return { state: "error", message: `HTTP ${response.status}` };
       }
@@ -237,6 +243,7 @@ export default async function ProductDetailPage({
   const tr = translator(bundle);
 
   if (result.state === "not-found") notFound();
+  if (result.state === "moved") permanentRedirect(withLang(`/products/${result.slug}`, lang));
 
   if (result.state === "error") {
     return (
