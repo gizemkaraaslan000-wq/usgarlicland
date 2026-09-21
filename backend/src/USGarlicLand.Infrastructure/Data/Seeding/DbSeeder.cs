@@ -47,6 +47,9 @@ public class DbSeeder(AppDbContext db, ILogger<DbSeeder> logger)
         // Kategori adları: kategoriler vardı ama adları yoktu (bkz. sınıf notu).
         await CategoryNameSeeder.SeedAsync(db, ct);
 
+        // Sayfa başlık şeritleri: kodun tanıdığı her anahtar için bir kayıt.
+        await PageHeaderSeeder.SeedAsync(db, ct);
+
         if (string.IsNullOrWhiteSpace(adminPassword))
         {
             logger.LogWarning(

@@ -1,3 +1,4 @@
+import { PageHeaderStrip } from "@/components/public/PageHeaderStrip";
 import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -128,7 +129,7 @@ export default async function QualityPage({
 
 function PageIntro({ tr }: { tr: Tr }) {
   return (
-    <section className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
+    <PageHeaderStrip pageKey="quality" className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
       <div className="mx-auto max-w-[1440px]">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sage-deep">
           <bdi>{tr("quality.intro.eyebrow", "US GARLIC LAND · Kalite ve İhracat")}</bdi>
@@ -151,7 +152,7 @@ function PageIntro({ tr }: { tr: Tr }) {
           </bdi>
         </p>
       </div>
-    </section>
+    </PageHeaderStrip>
   );
 }
 

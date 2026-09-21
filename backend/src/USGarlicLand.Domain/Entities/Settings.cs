@@ -329,3 +329,39 @@ public class SocialAccount : BaseEntity
     /// <summary>Kasa §3 "Düzelt": kaynak projede hesap gizlenemiyor, yalnızca silinebiliyordu.</summary>
     public bool IsActive { get; set; } = true;
 }
+
+/// <summary>
+/// Sayfa türü başına başlık şeridi ayarı — kasa: Sayfa-Basliklari.
+///
+/// ── ANAHTAR KAPALI KÜME (§4.1) ───────────────────────────────────────────
+/// <see cref="Key"/> kodun tanıdığı sayfalardan biridir (Application
+/// PageHeaderKeys). Kayıtlar seed ile gelir; panelde EKLEME/SİLME YOK (§15
+/// "Atla"), yalnızca düzenleme.
+///
+/// ── BAŞLIK METNİ BURADA YOK (§11) ────────────────────────────────────────
+/// Kasa: "en uygunu arayüz metni gibi davranıp kaynak dosyasına almaktır."
+/// Başlıklar zaten çeviri anahtarlarında, dört dilde (ör. videos.intro.heading).
+/// Panel her kaydın başlığını hangi anahtardan aldığını gösterir.
+///
+/// ── VARSAYILAN = BUGÜNKÜ GÖRÜNÜM ─────────────────────────────────────────
+/// Canvas zemin, koyu metin, kenarlıksız, gölgesiz, tam genişlik, kodun
+/// kendi dolgusu (PaddingY = null).
+/// </summary>
+public class PageHeaderSetting : BaseEntity
+{
+    public string Key { get; set; } = null!;
+
+    public PageHeaderBackgroundKind BackgroundKind { get; set; } = PageHeaderBackgroundKind.Color;
+    public PageHeaderColor BackgroundColor { get; set; } = PageHeaderColor.Canvas;
+    public int? BackgroundMediaAssetId { get; set; }
+
+    public PageHeaderTextTone TextTone { get; set; } = PageHeaderTextTone.Dark;
+    public PageHeaderBorder Border { get; set; } = PageHeaderBorder.None;
+    public bool HasShadow { get; set; }
+    public bool IsFullWidth { get; set; } = true;
+
+    /// <summary>Dikey dolgu (px). Null = sayfanın kod içindeki kendi dolgusu.</summary>
+    public int? PaddingY { get; set; }
+
+    public MediaAsset? BackgroundMediaAsset { get; set; }
+}

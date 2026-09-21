@@ -1,3 +1,4 @@
+import { PageHeaderStrip } from "@/components/public/PageHeaderStrip";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
@@ -129,7 +130,7 @@ type Tr = (key: string, kodIcindekiTurkce: string) => string;
 
 function PageIntro({ t, tr }: { t: ChromeStrings; tr: Tr }) {
   return (
-    <section className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
+    <PageHeaderStrip pageKey="about" className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
       <div className="mx-auto max-w-[1440px]">
         {/*
           Marka adı çevrilmez; sayfa adı menü etiketiyle AYNI dizeden gelir
@@ -160,7 +161,7 @@ function PageIntro({ t, tr }: { t: ChromeStrings; tr: Tr }) {
           </bdi>
         </p>
       </div>
-    </section>
+    </PageHeaderStrip>
   );
 }
 

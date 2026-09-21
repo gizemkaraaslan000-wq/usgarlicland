@@ -39,6 +39,7 @@ const ALLOWED_PREFIXES = [
   "api/team",
   "api/certificates",
   "api/socialaccounts",
+  "api/pageheaders",
 ];
 
 function isAllowed(path: string): boolean {

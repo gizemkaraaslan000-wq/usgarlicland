@@ -706,6 +706,11 @@ public class MediaController(
             .Select(x => new MediaUsageDto("Video", x.Id, "Video kapağı: " + x.Slug))
             .ToListAsync(ct));
 
+        usages.AddRange(await db.PageHeaderSettings.AsNoTracking()
+            .Where(x => x.BackgroundMediaAssetId == mediaAssetId)
+            .Select(x => new MediaUsageDto("PageHeaderSetting", x.Id, "Sayfa başlık şeridi: " + x.Key))
+            .ToListAsync(ct));
+
         // Silme soft-delete olduğu için FK bunu YAKALAMAZ: listelenmeseydi PDF
         // kitaplıktan silinir, belge de dosyası olmayan bir kayda işaret ederdi.
         usages.AddRange(await db.CompanyCertificates.AsNoTracking()

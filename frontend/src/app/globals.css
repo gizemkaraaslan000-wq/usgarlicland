@@ -245,3 +245,21 @@
 }
 
 .page-prose th { color: var(--color-text-main); font-weight: 600; }
+
+/*
+  Sayfa başlık şeridi — açık metin tonu (kasa: Sayfa-Basliklari §2 metinRengi).
+
+  Şeridin içindeki başlık, üst etiket ve açıklama sayfanın kendi kodunda
+  `text-text-main` / `text-text-muted` / `text-sage-deep` kullanıyor. Tailwind v4
+  bu sınıfları CSS değişkenlerinden okuduğu için değişkenleri ŞERİT KAPSAMINDA
+  yeniden tanımlamak yeterli: on bir sayfanın iç işaretlemesine dokunulmuyor.
+
+  Kontrast (derin adaçayı #5b6749 üzerinde): beyaz ~6:1, #eef0e8 ~5.3:1,
+  şampanya ~4.9:1 — üçü de WCAG AA.
+*/
+[data-header-tone="light"] {
+  --color-text-main: #ffffff;
+  --color-text-muted: #eef0e8;
+  --color-sage-deep: var(--color-gold-champagne);
+  --color-gold-accent: var(--color-gold-champagne);
+}

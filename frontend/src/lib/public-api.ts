@@ -737,3 +737,37 @@ export interface PublicSocialAccount {
 export function getPublicSocial(): Promise<PublicSocialAccount[] | null> {
   return publicGet<PublicSocialAccount[]>("/api/public/social");
 }
+
+/* ── Sayfa başlık şeritleri (kasa: Sayfa-Basliklari) ─────────────────────── */
+
+export type PageHeaderKey =
+  | "products"
+  | "taskopru"
+  | "about"
+  | "quality"
+  | "certificates"
+  | "faq"
+  | "catalogs"
+  | "gallery"
+  | "videos"
+  | "contact"
+  | "quote";
+
+export type PageHeaderColor = "Canvas" | "Card" | "Subtle" | "SageDeep";
+
+/** Renk DEĞERİ değil palet jetonu (kasa §4.3) — sınıfa `PageHeaderStrip` çevirir. */
+export interface PublicPageHeader {
+  key: PageHeaderKey;
+  backgroundKind: "Color" | "Image";
+  backgroundColor: PageHeaderColor;
+  backgroundUrl: string | null;
+  textTone: "Dark" | "Light";
+  border: "None" | "Line" | "Gold";
+  hasShadow: boolean;
+  isFullWidth: boolean;
+  paddingY: number | null;
+}
+
+export function getPublicPageHeaders(): Promise<PublicPageHeader[] | null> {
+  return publicGet<PublicPageHeader[]>("/api/public/page-headers");
+}

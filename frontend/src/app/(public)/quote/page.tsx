@@ -1,3 +1,4 @@
+import { PageHeaderStrip } from "@/components/public/PageHeaderStrip";
 import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -110,8 +111,12 @@ export default async function QuotePage({
 
   return (
     <PublicShell lang={lang}>
-      <div className="bg-canvas">
-        <div className="mx-auto max-w-[900px] px-6 py-16 md:py-24">
+      {/*
+        Başlık kendi şeridinde (kasa Sayfa-Basliklari): önceden form ile aynı
+        kapsayıcıdaydı; şerit zemini değişince formun da boyanmaması için ayrıldı.
+      */}
+      <PageHeaderStrip pageKey="quote" className="bg-canvas px-6 pt-16 pb-8 md:pt-24 md:pb-10">
+        <div className="mx-auto max-w-[900px]">
           {/* ── Başlık — Fraunces (globals.css h1–h4 kuralı) ── */}
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sage-deep">
             <bdi>US GARLIC LAND · Taşköprü</bdi>
@@ -129,6 +134,11 @@ export default async function QuotePage({
               )}
             </bdi>
           </p>
+        </div>
+      </PageHeaderStrip>
+
+      <div className="bg-canvas">
+        <div className="mx-auto max-w-[900px] px-6 pb-16 md:pb-24">
 
           {/*
             Eksik çeviri uyarısı KOŞULLU.

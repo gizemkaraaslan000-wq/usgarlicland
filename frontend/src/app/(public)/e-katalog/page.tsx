@@ -1,3 +1,4 @@
+import { PageHeaderStrip } from "@/components/public/PageHeaderStrip";
 import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -59,7 +60,7 @@ export default async function CatalogPage({
         </p>
       )}
 
-      <section className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
+      <PageHeaderStrip pageKey="catalogs" className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
         <div className="mx-auto max-w-[1440px]">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sage-deep">
             <bdi>{tr("catalog.intro.eyebrow", "US GARLIC LAND · E-Katalog")}</bdi>
@@ -78,7 +79,7 @@ export default async function CatalogPage({
             </bdi>
           </p>
         </div>
-      </section>
+      </PageHeaderStrip>
 
       <section className="bg-canvas px-6 pb-20 md:pb-24">
         <div className="mx-auto max-w-[1440px]">

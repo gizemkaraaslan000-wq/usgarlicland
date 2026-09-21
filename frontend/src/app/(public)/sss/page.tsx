@@ -1,3 +1,4 @@
+import { PageHeaderStrip } from "@/components/public/PageHeaderStrip";
 import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -60,7 +61,7 @@ export default async function FaqPage({
         </p>
       )}
 
-      <section className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
+      <PageHeaderStrip pageKey="faq" className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
         <div className="mx-auto max-w-[900px]">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sage-deep">
             <bdi>{tr("faq.intro.eyebrow", "US GARLIC LAND · Sık Sorulan Sorular")}</bdi>
@@ -79,7 +80,7 @@ export default async function FaqPage({
             </bdi>
           </p>
         </div>
-      </section>
+      </PageHeaderStrip>
 
       <section className="bg-canvas px-6 pb-20 md:pb-24">
         <div className="mx-auto max-w-[900px]">

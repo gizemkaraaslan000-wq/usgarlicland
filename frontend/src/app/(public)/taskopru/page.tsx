@@ -1,3 +1,4 @@
+import { PageHeaderStrip } from "@/components/public/PageHeaderStrip";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
@@ -125,7 +126,7 @@ function PageIntro({
   tr: Tr;
 }) {
   return (
-    <section className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
+    <PageHeaderStrip pageKey="taskopru" className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
       <div className="mx-auto max-w-[1440px]">
         {/*
           Marka adı ve yer adı çevrilmez (sözlükte korunan terimler), bu yüzden
@@ -155,7 +156,7 @@ function PageIntro({
           </bdi>
         </p>
       </div>
-    </section>
+    </PageHeaderStrip>
   );
 }
 

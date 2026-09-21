@@ -1,3 +1,4 @@
+import { PageHeaderStrip } from "@/components/public/PageHeaderStrip";
 import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -52,7 +53,7 @@ export default async function GalleryPage({
         </p>
       )}
 
-      <section className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
+      <PageHeaderStrip pageKey="gallery" className="bg-canvas px-6 pt-16 pb-12 md:pt-20 md:pb-16">
         <div className="mx-auto max-w-[1440px]">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sage-deep">
             <bdi>{tr("gallery.intro.eyebrow", "US GARLIC LAND · Foto Galeri")}</bdi>
@@ -71,7 +72,7 @@ export default async function GalleryPage({
             </bdi>
           </p>
         </div>
-      </section>
+      </PageHeaderStrip>
 
       <section className="bg-canvas px-6 pb-20 md:pb-24">
         <div className="mx-auto max-w-[1440px]">

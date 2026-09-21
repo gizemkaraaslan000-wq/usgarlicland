@@ -58,3 +58,9 @@ public sealed class CertificateCache(IMemoryCache cache) : VersionedCache(cache,
 /// sayfada okunuyor — önbelleklenmeli."
 /// </summary>
 public sealed class SocialCache(IMemoryCache cache) : VersionedCache(cache, "social");
+
+/// <summary>
+/// Başlık şeritleri — kasa Sayfa-Basliklari §10: "Tamamı önbelleğe alınır,
+/// istek başına sorgu atılmaz."
+/// </summary>
+public sealed class PageHeaderCache(IMemoryCache cache) : VersionedCache(cache, "pageheader");

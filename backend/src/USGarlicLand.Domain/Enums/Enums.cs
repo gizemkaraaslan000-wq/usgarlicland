@@ -376,3 +376,24 @@ public enum SocialPlatform
     Facebook,
     YouTube
 }
+
+// ─────────────────────────────── Sayfa başlıkları ───────────────────────────────
+
+/// <summary>Şerit arka planının türü — kasa Sayfa-Basliklari §2 `arkaPlanTipi`.</summary>
+public enum PageHeaderBackgroundKind { Color, Image }
+
+/// <summary>
+/// Şerit arka plan rengi — SERBEST #RRGGBB DEĞİL, tasarım sisteminin paleti
+/// (kullanıcı kararı 21.09.2026). Kasa §4.3'ün doğrulama/enjeksiyon kuralı
+/// böylece yapısal olarak karşılanır: stile basılan şey bir jeton adıdır.
+///
+/// SageDark (#707D5C) BİLİNÇLİ YOK: üzerinde açık gövde metni ~3.4:1 kontrast
+/// veriyor, WCAG AA (4.5:1) altında. SageDeep (#5B6749) beyaz metinle ~6:1.
+/// </summary>
+public enum PageHeaderColor { Canvas, Card, Subtle, SageDeep }
+
+/// <summary>Metin tonu — kasa §2 `metinRengi` + `pasifMetinRengi` çiftinin palet karşılığı.</summary>
+public enum PageHeaderTextTone { Dark, Light }
+
+/// <summary>Kasa §2 `kenarlikRengi` (isteğe bağlı).</summary>
+public enum PageHeaderBorder { None, Line, Gold }

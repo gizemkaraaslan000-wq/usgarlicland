@@ -1628,6 +1628,73 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.ToTable("Pages", (string)null);
                 });
 
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.PageHeaderSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BackgroundColor")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("BackgroundKind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int?>("BackgroundMediaAssetId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Border")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("HasShadow")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsFullWidth")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("PaddingY")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TextTone")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BackgroundMediaAssetId");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("PageHeaderSettings", (string)null);
+                });
+
             modelBuilder.Entity("USGarlicLand.Domain.Entities.PageSection", b =>
                 {
                     b.Property<int>("Id")
@@ -3815,6 +3882,16 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("HeroMediaAsset");
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.PageHeaderSetting", b =>
+                {
+                    b.HasOne("USGarlicLand.Domain.Entities.MediaAsset", "BackgroundMediaAsset")
+                        .WithMany()
+                        .HasForeignKey("BackgroundMediaAssetId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("BackgroundMediaAsset");
                 });
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.PageSection", b =>

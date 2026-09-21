@@ -1384,3 +1384,34 @@ export interface UpsertSocialAccountBody {
   /** Kasa §4.2: alan adı platforma benzemiyorsa uç bir kez uyarır; bilerek onay. */
   allowUnrecognizedHost: boolean;
 }
+
+/* ── Sayfa başlık şeritleri (kasa: Sayfa-Basliklari) ─────────────────────── */
+
+export type PageHeaderBackgroundKind = "Color" | "Image";
+export type PageHeaderColorToken = "Canvas" | "Card" | "Subtle" | "SageDeep";
+export type PageHeaderTextTone = "Dark" | "Light";
+export type PageHeaderBorder = "None" | "Line" | "Gold";
+
+export interface PageHeaderItem {
+  key: string;
+  label: string;
+  path: string;
+  /** Başlığın çeviri anahtarı — metin Çeviriler ekranından düzenlenir. */
+  titleKey: string;
+  title: string | null;
+  backgroundKind: PageHeaderBackgroundKind;
+  backgroundColor: PageHeaderColorToken;
+  backgroundMediaAssetId: number | null;
+  backgroundUrl: string | null;
+  textTone: PageHeaderTextTone;
+  border: PageHeaderBorder;
+  hasShadow: boolean;
+  isFullWidth: boolean;
+  /** null = sayfanın kendi dolgusu. */
+  paddingY: number | null;
+}
+
+export type UpdatePageHeaderBody = Omit<
+  PageHeaderItem,
+  "key" | "label" | "path" | "titleKey" | "title" | "backgroundUrl"
+>;

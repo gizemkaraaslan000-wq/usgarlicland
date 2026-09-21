@@ -743,3 +743,18 @@ public class SocialAccountConfiguration : IEntityTypeConfiguration<SocialAccount
         e.HasIndex(x => new { x.IsActive, x.SortOrder });
     }
 }
+
+public class PageHeaderSettingConfiguration : IEntityTypeConfiguration<PageHeaderSetting>
+{
+    public void Configure(EntityTypeBuilder<PageHeaderSetting> e)
+    {
+        e.ToTable("PageHeaderSettings");
+        e.Property(x => x.Key).HasMaxLength(50).IsRequired();
+
+        // Kasa §3, §10: anahtar benzersiz — mükerrer kayıt sessizce yanlış sonuç üretir.
+        e.HasIndex(x => x.Key).IsUnique();
+
+        e.HasOne(x => x.BackgroundMediaAsset).WithMany()
+            .HasForeignKey(x => x.BackgroundMediaAssetId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

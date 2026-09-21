@@ -103,6 +103,7 @@ public class MediaUsageTracker(AppDbContext db) : IMediaUsageTracker
         await Collect(db.PhotoAlbums.Select(x => x.CoverMediaAssetId));
         await Collect(db.AlbumPhotos.Select(x => (int?)x.MediaAssetId));
         await Collect(db.Videos.Select(x => x.ThumbnailMediaAssetId));
+        await Collect(db.PageHeaderSettings.Select(x => x.BackgroundMediaAssetId));
 
         // MediaAssetAltText ve MediaAssetTag bilerek YOK: bunlar medyanın kendi alt
         // kayıtlarıdır, başka bir yerde kullanıldığı anlamına gelmez. Sayılsalardı

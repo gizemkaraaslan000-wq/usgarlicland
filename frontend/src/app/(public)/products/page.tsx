@@ -1,3 +1,4 @@
+import { PageHeaderStrip } from "@/components/public/PageHeaderStrip";
 import { cache } from "react";
 import type { Metadata } from "next";
 import { PublicShell } from "@/components/public/PublicShell";
@@ -146,8 +147,9 @@ export default async function ProductCatalogPage({
 
   return (
     <PublicShell lang={lang}><div>
-      <section className="bg-canvas">
-        <div className="mx-auto max-w-[1440px] px-6 py-20 md:py-24">
+      {/* Dolgu section'a taşındı: şerit ayarı dolguyu değiştirebilsin (kasa Sayfa-Basliklari §2). */}
+      <PageHeaderStrip pageKey="products" className="bg-canvas px-6 py-20 md:py-24">
+        <div className="mx-auto max-w-[1440px]">
           <p className="text-start text-[11px] font-semibold uppercase tracking-[0.08em] text-text-muted">
             <bdi>{tr("products.catalog.eyebrow", "Katalog")}</bdi>
           </p>
@@ -178,7 +180,7 @@ export default async function ProductCatalogPage({
 
           <div className="mt-10 h-px w-24 bg-gold-accent" />
         </div>
-      </section>
+      </PageHeaderStrip>
 
       <section className="bg-card">
         <div className="mx-auto max-w-[1440px] px-6 py-20 md:py-24">

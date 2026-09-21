@@ -74,6 +74,7 @@ public class AppDbContext : DbContext
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
     public DbSet<TeamMemberSocialLink> TeamMemberSocialLinks => Set<TeamMemberSocialLink>();
     public DbSet<SocialAccount> SocialAccounts => Set<SocialAccount>();
+    public DbSet<PageHeaderSetting> PageHeaderSettings => Set<PageHeaderSetting>();
 
     // Vitrin icerik modulleri (kasa: SSS, Ozellikler, Sayaclar)
     public DbSet<FaqItem> FaqItems => Set<FaqItem>();
