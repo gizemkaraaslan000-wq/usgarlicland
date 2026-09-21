@@ -229,8 +229,20 @@ function DetailsSection({
   const hasAnything =
     addressParts.length > 0 || phones.length > 0 || Boolean(email) || hasSocial;
 
+  /*
+   * Harita: GÖMME YOK, bağlantı var (kasa Site-Ayarlari §2.3: koordinat sakla,
+   * gösterimi uygulama üretsin). Üçüncü taraf harita çerçevesi ziyaretçinin
+   * IP'sini rıza almadan harita sağlayıcısına gönderir ve çerez bandının
+   * arkasına girmek zorunda kalırdı; bağlantı yalnızca tıklayana açılır.
+   */
+  const hasGeo = company?.latitude != null && company?.longitude != null;
+  const mapUrl = hasGeo
+    ? `https://www.openstreetmap.org/?mlat=${company!.latitude}&mlon=${company!.longitude}#map=15/${company!.latitude}/${company!.longitude}`
+    : null;
+
   return (
     <section className="bg-card px-6 py-20 md:py-24">
+      {company && <LocalBusinessJsonLd company={company} />}
       <div className="mx-auto max-w-[1440px]">
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
           <bdi>{tr("contact.details.eyebrow", "Bilgiler")}</bdi>
@@ -252,6 +264,16 @@ function DetailsSection({
                     </span>
                   ))}
                 </address>
+                {mapUrl && (
+                  <a
+                    href={mapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-block text-[13px] text-sage-deep underline underline-offset-4"
+                  >
+                    <bdi>{tr("contact.details.mapLink", "Haritada aç")}</bdi>
+                  </a>
+                )}
               </DetailCard>
             )}
 
@@ -313,6 +335,46 @@ function DetailsSection({
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * Yerel işletme yapılandırılmış verisi — kasa Mesajlar §9: "İletişim sayfası
+ * indekslenmeli; adres, telefon, çalışma saatleri buraya konur."
+ *
+ * YALNIZCA GERÇEK ALANLAR: panelde boş olan alan yazılmaz; çalışma saati
+ * verisi olmadığı için `openingHours` yok (uydurma beyan yapılandırılmış
+ * veride en kötü yerdir). `<` kaçışlanır: panelden gelen bir değer
+ * `</script>` içerse bile betik bloğundan çıkamaz.
+ */
+function LocalBusinessJsonLd({ company }: { company: PublicCompany }) {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    name: company.displayName,
+    ...(company.email ? { email: company.email } : {}),
+    ...(company.phone1 ? { telephone: company.phone1 } : {}),
+    ...(company.addressLine || company.city
+      ? {
+          address: {
+            "@type": "PostalAddress",
+            ...(company.addressLine ? { streetAddress: company.addressLine } : {}),
+            ...(company.district ? { addressLocality: company.district } : {}),
+            ...(company.city ? { addressRegion: company.city } : {}),
+            addressCountry: "TR",
+          },
+        }
+      : {}),
+    ...(company.latitude != null && company.longitude != null
+      ? { geo: { "@type": "GeoCoordinates", latitude: company.latitude, longitude: company.longitude } }
+      : {}),
+  };
+
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
+    />
   );
 }
 

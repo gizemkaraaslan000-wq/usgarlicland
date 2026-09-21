@@ -329,9 +329,13 @@ public class ContactMessagesController(
     /// Yöneticiye bildirim (§4.3) + ziyaretçiye otomatik yanıt (§4.4).
     /// Hiçbir hata dışarı sızmaz: kayıt zaten yazıldı, ziyaretçi makbuzunu alacak.
     ///
-    /// Otomatik yanıtın hız sınırı formun kendi sınırıdır: ziyaretçi saatte N
-    /// mesajdan fazlasını gönderemez, dolayısıyla N'den fazla otomatik yanıt da
-    /// tetikleyemez. Ayrı bir sayaç tutmak aynı şeyi iki kez saymak olurdu.
+    /// ── OTOMATİK YANITIN İKİ SINIRI (kasa §4.4) ──────────────────────────
+    /// 1. Formun IP başına hız sınırı.
+    /// 2. ALICI başına: aynı adrese 24 saatte en fazla BİR otomatik yanıt.
+    ///    Yalnızca IP sınırı yetmiyordu: IP değiştiren biri, başkasının adresini
+    ///    yazarak o kişiye firmamız adına sınırsız e-posta yağdırabilirdi —
+    ///    teslimat itibarımızı yakan bir spam aracı. Gerçek ziyaretçi için ikinci
+    ///    "mesajınız alındı" zaten bilgi taşımaz.
     /// </summary>
     private async Task NotifyAsync(ContactMessage entity, CancellationToken ct)
     {
@@ -358,14 +362,25 @@ public class ContactMessagesController(
             {
                 await emailSender.QueueAsync(new EmailMessage(
                     To: recipient,
-                    Subject: $"[Site] Yeni iletişim mesajı — {entity.FullName}",
+                    // Ad ziyaretçiden gelir; konu satırına satır sonu sızmasın.
+                    Subject: $"[Site] Yeni iletişim mesajı — {SingleLine(entity.FullName)}",
                     TextBody: $"Gönderen: {entity.FullName} <{entity.Email}>\nKonu: {entity.Subject}\n\n{entity.Message}",
                     ReplyTo: entity.Email), ct);
             }
 
+            var since = DateTime.UtcNow.AddHours(-24);
+            var alreadyReplied = await db.OutboundEmails.AsNoTracking()
+                .AnyAsync(e => e.To == entity.Email && e.Subject == AutoReplySubject && e.CreatedAt >= since, ct);
+
+            if (alreadyReplied)
+            {
+                logger.LogInformation("İletişim mesajı #{Id}: bu adrese son 24 saatte otomatik yanıt gitti; yenisi kuyruğa alınmadı.", entity.Id);
+                return;
+            }
+
             await emailSender.QueueAsync(new EmailMessage(
                 To: entity.Email,
-                Subject: "Mesajınız alındı / We received your message",
+                Subject: AutoReplySubject,
                 TextBody: "Mesajınız bize ulaştı; en kısa sürede dönüş yapacağız.\n" +
                           "Your message has reached us; we will get back to you shortly."), ct);
         }
@@ -374,6 +389,11 @@ public class ContactMessagesController(
             logger.LogError(ex, "İletişim mesajı #{Id} için bildirim gönderilemedi.", entity.Id);
         }
     }
+
+    private const string AutoReplySubject = "Mesajınız alındı / We received your message";
+
+    private static string SingleLine(string value) =>
+        value.Replace('\r', ' ').Replace('\n', ' ').Trim();
 
     private string? ClientIp => HttpContext.Connection.RemoteIpAddress?.ToString();
 

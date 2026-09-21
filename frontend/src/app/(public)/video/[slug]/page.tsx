@@ -95,7 +95,7 @@ export default async function VideoDetailPage({
             ...(video.summary ? { description: video.summary } : {}),
             thumbnailUrl: video.thumbnailUrl,
             embedUrl: video.watchUrl,
-          }),
+          }).replace(/</g, "\\u003c"),
         }}
       />
 

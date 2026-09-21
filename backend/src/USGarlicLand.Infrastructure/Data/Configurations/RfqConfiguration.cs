@@ -116,6 +116,8 @@ public class ContactMessageConfiguration : IEntityTypeConfiguration<ContactMessa
         e.Property(x => x.FullName).HasMaxLength(150).IsRequired();
         e.Property(x => x.Email).HasMaxLength(200).IsRequired();
         e.Property(x => x.Phone).HasMaxLength(30);
+        // İstek 4000 ile sınırlıydı ama kolon nvarchar(max) idi; API dışı bir yazma yolu sınırsız kalıyordu.
+        e.Property(x => x.Message).HasMaxLength(4000).IsRequired();
         e.Property(x => x.IpAddress).HasMaxLength(45);
 
         e.HasIndex(x => new { x.Status, x.CreatedAt });
