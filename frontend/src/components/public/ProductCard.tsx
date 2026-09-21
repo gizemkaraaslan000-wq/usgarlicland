@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { withLang, type LocaleCode } from "@/lib/locale";
 import { formatRangeTr, formatValueTr } from "./SpecTable";
 
 /**
@@ -288,7 +289,7 @@ export function ProductCard({
 
         <div className="border-t border-border-light pt-4">
           <Link
-            href={`/products/${product.slug}?lang=${lang}`}
+            href={withLang(`/products/${product.slug}`, lang as LocaleCode)}
             className="inline-flex items-center gap-2 text-[14px] font-medium text-sage-deep transition-colors duration-[120ms] ease-out hover:text-sage-secondary"
           >
             <bdi>{tr("products.card.detailsLink", "Detayları görün")}</bdi>
