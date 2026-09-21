@@ -73,7 +73,8 @@ export function AlbumGallery({ photos, title }: { photos: PublicAlbumPhoto[]; ti
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={photo.url}
+                // Kasa Foto-Galeri §8: ızgara küçük boyut, ışık kutusu büyük.
+                src={photo.thumbUrl || photo.url}
                 // Alt metin panelden gelir; yoksa görsel DEKORATİF sayılır ve
                 // boş bırakılır. "Fotoğraf 3" gibi bir metin uydurmak, ekran
                 // okuyucuya bilgi vermeden gürültü eklemek olurdu.

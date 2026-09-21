@@ -482,8 +482,11 @@ export interface PublicAlbumSummary {
 }
 
 export interface PublicAlbumPhoto {
+  /** Büyük boyut — ışık kutusu. */
   url: string;
   altText: string | null;
+  /** Küçük boyut — ızgara (önizleme yoksa url ile aynı). */
+  thumbUrl: string;
 }
 
 export interface PublicAlbumDetail {

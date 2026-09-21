@@ -2,7 +2,13 @@ import Link from "next/link";
 import { Icon } from "@/components/icons/IconSet";
 import { formatCounterValue } from "@/lib/counterFormat";
 import { withLang, type LocaleCode } from "@/lib/locale";
-import type { PublicFaqItem, PublicSiteCounter, PublicSiteFeature } from "@/lib/public-api";
+import {
+  assetUrl,
+  type PublicAlbumSummary,
+  type PublicFaqItem,
+  type PublicSiteCounter,
+  type PublicSiteFeature,
+} from "@/lib/public-api";
 
 /**
  * Ana sayfadaki vitrin blokları: özellik kartları, rakam şeridi, SSS özeti.
@@ -171,6 +177,74 @@ export function FaqTeaser({
                     <path d="M5 12h14M13 6l6 6-6 6" />
                   </svg>
                 </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/* ── Foto galeri vitrini ──────────────────────────────────────────────── */
+
+/**
+ * Kasa Foto-Galeri §7 "Vitrin": `anaSayfadaGoster` işaretli albümler.
+ * Uç ve bayrak vardı ama ana sayfa hiç çağırmıyordu; panelde "ana sayfada
+ * göster" işaretlemek hiçbir şey yapmıyordu. Boşsa bölüm basılmaz.
+ */
+export function AlbumTeaser({
+  albums,
+  lang,
+  tr,
+}: {
+  albums: PublicAlbumSummary[];
+  lang: LocaleCode;
+  tr: Tr;
+}) {
+  if (albums.length === 0) return null;
+
+  return (
+    <section className="bg-card px-6 py-16 md:py-20">
+      <div className="mx-auto max-w-[1440px]">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
+              <bdi>{tr("gallery.teaser.eyebrow", "Foto Galeri")}</bdi>
+            </p>
+            <span aria-hidden="true" className="mt-3 block h-px w-16 bg-gold-accent" />
+            <h2 className="mt-6 max-w-[24ch] text-[26px] leading-tight font-semibold text-text-main md:text-[32px]">
+              <bdi>{tr("gallery.teaser.heading", "Tarladan konteynere.")}</bdi>
+            </h2>
+          </div>
+
+          <Link
+            href={withLang("/foto-galeri", lang)}
+            className="text-[14px] font-medium text-sage-deep underline-offset-4 hover:underline"
+          >
+            <bdi>{tr("gallery.teaser.all", "Tüm albümler")}</bdi>
+          </Link>
+        </div>
+
+        <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {albums.map((album) => (
+            <li key={album.slug}>
+              <Link
+                href={withLang(`/galeri/${album.slug}`, lang)}
+                className="group block overflow-hidden rounded-lg border border-border-light bg-canvas"
+              >
+                <div className="aspect-[4/3] border-b border-border-light bg-surface-subtle">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={assetUrl(album.coverUrl)}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-opacity duration-[120ms] group-hover:opacity-90"
+                  />
+                </div>
+                <p className="px-5 py-4 text-[16px] font-medium text-text-main group-hover:text-sage-deep">
+                  <bdi>{album.title}</bdi>
+                </p>
               </Link>
             </li>
           ))}

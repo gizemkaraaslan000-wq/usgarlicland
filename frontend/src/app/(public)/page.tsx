@@ -18,6 +18,7 @@ import {
   getPublicFeatures,
   getNewsletterAvailability,
   getPublicCertificates,
+  getPublicAlbums,
   type PublicGeographicalIndication,
 } from "@/lib/public-api";
 import { CertificateGallery } from "@/components/public/CertificateGallery";
@@ -26,6 +27,7 @@ import {
   CounterStrip,
   FaqTeaser,
   FeatureGrid,
+  AlbumTeaser,
 } from "@/components/public/ShowcaseSections";
 import { NewsletterForm } from "@/components/public/NewsletterForm";
 import { API_BASE_URL } from "@/lib/auth";
@@ -103,7 +105,7 @@ export default async function HomePage({
    * birbirini beklemez. Biri yanıt vermezse `null` döner ve o bölüm hiç
    * basılmaz — sayfanın geri kalanı ayakta kalır.
    */
-  const [company, bundle, features, counters, faq, newsletterAvailable, certificateList] = await Promise.all([
+  const [company, bundle, features, counters, faq, newsletterAvailable, certificateList, albums] = await Promise.all([
     getPublicCompany(lang),
     loadBundle(lang),
     getPublicFeatures(lang, true),
@@ -113,6 +115,7 @@ export default async function HomePage({
     // yapılandırılmamışsa blok hiç çizilmez.
     getNewsletterAvailability(),
     getPublicCertificates(),
+    getPublicAlbums(lang, true),
   ]);
 
   const gi = company?.geographicalIndication ?? null;
@@ -148,6 +151,7 @@ export default async function HomePage({
         <WhyUsSection steps={steps} tr={tr} />
         <CertificateStrip certificates={certificateList ?? []} lang={lang} tr={tr} />
         <CounterStrip items={counters ?? []} lang={lang} tr={tr} />
+        <AlbumTeaser albums={albums ?? []} lang={lang} tr={tr} />
         <FaqTeaser items={faq ?? []} lang={lang} tr={tr} />
 
         {/*

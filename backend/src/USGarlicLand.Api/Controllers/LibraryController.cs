@@ -8,6 +8,7 @@ using USGarlicLand.Domain.Common;
 using USGarlicLand.Domain.Entities;
 using USGarlicLand.Domain.Enums;
 using USGarlicLand.Infrastructure.Data;
+using USGarlicLand.Infrastructure.Storage;
 using USGarlicLand.Infrastructure.Identity;
 using USGarlicLand.Infrastructure.Localization;
 
@@ -28,7 +29,8 @@ public class LibraryController(
     AppDbContext db,
     IStorageService storage,
     EntityTranslationService translations,
-    ICurrentUserProvider currentUser) : ControllerBase
+    ICurrentUserProvider currentUser,
+    MediaAssetFiles mediaFiles) : ControllerBase
 {
     private const string CatalogEntity = "Catalog";
     private const string AlbumEntity = "PhotoAlbum";
@@ -351,6 +353,9 @@ public class LibraryController(
         entity.ShowOnHome = request.ShowOnHome;
         entity.IsPublished = request.IsPublished;
 
+        // Önizleme alanından ÖNCE eklenmiş fotoğraflar kaydetmede tamamlanır.
+        await EnsureAlbumThumbnailsAsync(entity.Id, entity.CoverMediaAssetId, ct);
+
         var outdated = await WriteAlbumTextAsync(entity, request, ct);
         await db.SaveChangesAsync(ct);
 
@@ -420,6 +425,11 @@ public class LibraryController(
         foreach (var mediaId in valid.Except(existing))
             db.AlbumPhotos.Add(new AlbumPhoto { PhotoAlbumId = id, MediaAssetId = mediaId, SortOrder = ++next });
 
+        // Kasa §8: ızgara küçük boyutu kullanır; önizlemesi olmayan görsel
+        // albüme bağlandığı anda tamamlanır (Belgeler'deki kalıp).
+        foreach (var asset in await db.MediaAssets.Where(m => valid.Contains(m.Id)).ToListAsync(ct))
+            await mediaFiles.EnsureThumbnailAsync(asset, ct);
+
         await db.SaveChangesAsync(ct);
         return NoContent();
     }
@@ -433,9 +443,28 @@ public class LibraryController(
         var photo = await db.AlbumPhotos.FirstOrDefaultAsync(p => p.Id == photoId && p.PhotoAlbumId == albumId, ct);
         if (photo is null) return NotFound();
 
+        // Kasa §4.4: yayındaki albüm boşaltılamaz. Yayına alırken bu kural
+        // vardı, son fotoğrafı silerken yoktu — albüm sitede sessizce kayboluyordu.
+        var album = await db.PhotoAlbums.AsNoTracking().FirstAsync(a => a.Id == albumId, ct);
+        if (album.IsPublished && await db.AlbumPhotos.CountAsync(p => p.PhotoAlbumId == albumId, ct) == 1)
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Yayındaki albümün son fotoğrafı silinemez.",
+                detail: "Önce albümü yayından kaldırın ya da başka bir fotoğraf ekleyin.");
+
         db.AlbumPhotos.Remove(photo);
         await db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    private async Task EnsureAlbumThumbnailsAsync(int albumId, int? coverId, CancellationToken ct)
+    {
+        var assets = await db.MediaAssets
+            .Where(m => m.ThumbnailStoragePath == null
+                        && (m.Id == coverId || db.AlbumPhotos.Any(p => p.PhotoAlbumId == albumId && p.MediaAssetId == m.Id)))
+            .ToListAsync(ct);
+
+        foreach (var asset in assets)
+            await mediaFiles.EnsureThumbnailAsync(asset, ct);
     }
 
     [HttpPost("albums/{albumId:int}/photos/{photoId:int}/move")]

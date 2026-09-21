@@ -277,9 +277,12 @@ public class PublicContentController(
             {
                 x.Id,
                 x.Slug,
-                CoverPath = x.CoverMediaAsset != null ? x.CoverMediaAsset.StoragePath : null,
+                // Kart küçük: önizleme varsa o, yoksa orijinal (kasa §8).
+                CoverPath = x.CoverMediaAsset != null
+                    ? x.CoverMediaAsset.ThumbnailStoragePath ?? x.CoverMediaAsset.StoragePath
+                    : null,
                 FirstPhotoPath = x.Photos.OrderBy(p => p.SortOrder).ThenBy(p => p.Id)
-                    .Select(p => p.MediaAsset.StoragePath).FirstOrDefault(),
+                    .Select(p => p.MediaAsset.ThumbnailStoragePath ?? p.MediaAsset.StoragePath).FirstOrDefault(),
                 PhotoCount = x.Photos.Count,
             })
             .ToListAsync(ct);
@@ -305,9 +308,8 @@ public class PublicContentController(
     /// <summary>
     /// Albüm detayı. Kasa §8: yayınlanmamış ya da boş albüm 404 döner.
     ///
-    /// Her fotoğraf TEK adresle döner. Kasa §8 ızgara için küçük, ışık kutusu
-    /// için büyük boyut istiyor; projede türetilmiş boyut üretimi YOK, bu yüzden
-    /// ikisi de aynı dosyayı kullanıyor. Eksik §12 raporunda yazılı.
+    /// Kasa §8: ızgara küçük (önizleme), ışık kutusu büyük (orijinal) boyutu
+    /// kullanır. Önizlemesi olmayan eski görselde ikisi aynı dosyadır.
     /// </summary>
     [HttpGet("albums/{slug}")]
     [ProducesResponseType(typeof(PublicAlbumDetailDto), StatusCodes.Status200OK)]
@@ -337,6 +339,7 @@ public class PublicContentController(
             .Select(p => new
             {
                 Path = p.MediaAsset.StoragePath,
+                ThumbPath = p.MediaAsset.ThumbnailStoragePath,
                 // Alt metin istenen dilde, yoksa varsayılan dilde, o da yoksa null.
                 // Sunucu burada metin UYDURMAZ; boş alt metin panelde doldurulur.
                 Alt = p.MediaAsset.AltTexts.Where(a => a.LanguageId == languageId).Select(a => a.AltText).FirstOrDefault()
@@ -355,7 +358,9 @@ public class PublicContentController(
             album.Slug, title,
             text.GetValueOrDefault((album.Id, "MetaDescription")),
             storage.GetPublicUrl(album.CoverPath ?? photos.FirstOrDefault()?.Path ?? "") ?? "",
-            photos.Select(p => new PublicAlbumPhotoDto(storage.GetPublicUrl(p.Path) ?? "", p.Alt)).ToList()));
+            photos.Select(p => new PublicAlbumPhotoDto(
+                storage.GetPublicUrl(p.Path) ?? "", p.Alt,
+                storage.GetPublicUrl(p.ThumbPath ?? p.Path) ?? "")).ToList()));
     }
 
     /// <summary>PublicCatalogController'daki ile aynı kural; orada özel açıklaması var.</summary>

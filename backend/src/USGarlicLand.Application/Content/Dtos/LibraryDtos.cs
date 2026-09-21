@@ -131,7 +131,9 @@ public record AddAlbumPhotosRequest
 
 public record PublicAlbumSummaryDto(string Slug, string Title, string CoverUrl, int PhotoCount);
 
-public record PublicAlbumPhotoDto(string Url, string? AltText);
+/// <param name="Url">Büyük boyut — ışık kutusu.</param>
+/// <param name="ThumbUrl">Küçük boyut — ızgara (önizleme yoksa Url ile aynı).</param>
+public record PublicAlbumPhotoDto(string Url, string? AltText, string ThumbUrl);
 
 public record PublicAlbumDetailDto(
     string Slug,
