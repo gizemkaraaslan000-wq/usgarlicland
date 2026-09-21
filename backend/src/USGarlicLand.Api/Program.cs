@@ -306,6 +306,7 @@ builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.SocialCache>();
 builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.PageHeaderCache>();
 builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.LanguageCatalog>();
 builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.CompanyCache>();
+builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.BrandCache>();
 
 // ─────────────────────────────── Dosya deposu ───────────────────────────────
 

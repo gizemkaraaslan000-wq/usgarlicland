@@ -786,3 +786,48 @@ export interface PublicPageHeader {
 export function getPublicPageHeaders(): Promise<PublicPageHeader[] | null> {
   return publicGet<PublicPageHeader[]>("/api/public/page-headers");
 }
+
+/* ── Pazarlama şeritleri (kasa: Markalar, Yorumlar, Tetikleyiciler) ──────── */
+
+/** Dil parametresi yok: firma adı çevrilmez. `logoUrl` GÖRELİ — `assetUrl` ile çözülür. */
+export interface PublicBrand {
+  name: string;
+  logoUrl: string;
+  url: string | null;
+}
+
+export function getPublicBrands(): Promise<PublicBrand[] | null> {
+  return publicGet<PublicBrand[]>("/api/public/brands");
+}
+
+/**
+ * Metin ve unvan AYNI dilden (backend kuralı). Yıldız puanı yok (modül kararı);
+ * kaynak ve tarih panel içi bilgi, burada dönmez.
+ */
+export interface PublicTestimonial {
+  authorName: string;
+  content: string;
+  authorTitle: string | null;
+  portraitUrl: string | null;
+}
+
+export function getPublicTestimonials(lang: LocaleCode): Promise<PublicTestimonial[] | null> {
+  return publicGet<PublicTestimonial[]>(`/api/public/testimonials?lang=${encodeURIComponent(lang)}`);
+}
+
+/** Şu an etkin şeritler; konum başına en fazla bir kayıt. */
+export interface PublicCallToAction {
+  id: number;
+  position: "Top" | "Bottom";
+  text: string;
+  /** Düğme metni ve adresi ya birlikte gelir ya hiç. */
+  buttonText: string | null;
+  buttonUrl: string | null;
+  isDismissible: boolean;
+  /** Kapatma hafızası anahtarına girer: metin/kayıt değişince şerit yeniden görünür. */
+  version: string;
+}
+
+export function getPublicCallToActions(lang: LocaleCode): Promise<PublicCallToAction[] | null> {
+  return publicGet<PublicCallToAction[]>(`/api/public/calltoactions?lang=${encodeURIComponent(lang)}`);
+}

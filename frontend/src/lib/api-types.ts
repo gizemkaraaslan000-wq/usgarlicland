@@ -1446,3 +1446,127 @@ export interface ProductDeleteResult {
 
 /** Backend CatalogWrite politikasının aynası. */
 export const CATALOG_WRITE_ROLES = ["Admin", "QualityLogistics", "ContentEditor"] as const;
+
+/* ── Pazarlama şeritleri (kasa: Markalar, Yorumlar, Tetikleyiciler) ─────── */
+
+export interface BrandItem {
+  id: number;
+  /** Logonun alt metni; çevrilmez. */
+  name: string;
+  logoMediaAssetId: number;
+  logoUrl: string | null;
+  url: string | null;
+  sortOrder: number;
+  isPublished: boolean;
+}
+
+export interface UpsertBrandBody {
+  name: string;
+  logoMediaAssetId: number;
+  url: string | null;
+  isPublished: boolean;
+}
+
+export interface BrandDeleteResult {
+  logoDeleted: boolean;
+}
+
+/** Kasa Yorumlar: kısa alıntı. Backend TestimonialsController.ContentMaxLength ile aynı. */
+export const TESTIMONIAL_CONTENT_MAX = 500;
+
+export interface TestimonialText {
+  languageId: number;
+  languageCode: string;
+  languageName: string;
+  content: string;
+  authorTitle: string | null;
+}
+
+/** Yıldız puanı YOK — modül kararı (puan ya hepsinde ya hiçbirinde; B2B'de hiçbirinde). */
+export interface TestimonialListItem {
+  id: number;
+  authorName: string;
+  content: string | null;
+  authorTitle: string | null;
+  portraitUrl: string | null;
+  /** DateOnly — "2026-05-14". */
+  receivedOn: string | null;
+  /** Yalnız panel; public'te dönmez. */
+  source: string | null;
+  sortOrder: number;
+  isPublished: boolean;
+  filledLanguageCount: number;
+  languageCount: number;
+}
+
+export interface TestimonialDetail {
+  id: number;
+  authorName: string;
+  portraitMediaAssetId: number | null;
+  portraitUrl: string | null;
+  receivedOn: string | null;
+  source: string | null;
+  sortOrder: number;
+  isPublished: boolean;
+  texts: TestimonialText[];
+}
+
+export interface UpsertTestimonialBody {
+  authorName: string;
+  portraitMediaAssetId: number | null;
+  receivedOn: string | null;
+  source: string | null;
+  isPublished: boolean;
+  texts: { languageId: number; content: string | null; authorTitle: string | null }[];
+}
+
+export interface TestimonialDeleteResult {
+  hadPortrait: boolean;
+  portraitDeleted: boolean;
+}
+
+export type CallToActionPosition = "Top" | "Bottom";
+
+export interface CallToActionText {
+  languageId: number;
+  languageCode: string;
+  languageName: string;
+  text: string;
+  buttonText: string | null;
+}
+
+export interface CallToActionListItem {
+  id: number;
+  position: CallToActionPosition;
+  text: string | null;
+  buttonText: string | null;
+  buttonUrl: string | null;
+  isDismissible: boolean;
+  /** UTC ISO. */
+  startsAt: string | null;
+  endsAt: string | null;
+  isPublished: boolean;
+  filledLanguageCount: number;
+  languageCount: number;
+}
+
+export interface CallToActionDetail {
+  id: number;
+  position: CallToActionPosition;
+  buttonUrl: string | null;
+  isDismissible: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+  isPublished: boolean;
+  texts: CallToActionText[];
+}
+
+export interface UpsertCallToActionBody {
+  position: CallToActionPosition;
+  buttonUrl: string | null;
+  isDismissible: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+  isPublished: boolean;
+  texts: { languageId: number; text: string | null; buttonText: string | null }[];
+}

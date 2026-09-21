@@ -70,3 +70,9 @@ public sealed class PageHeaderCache(IMemoryCache cache) : VersionedCache(cache, 
 /// okunuyor → önbellek zorunlu." Künye veya dil metinleri yazılınca geçersiz.
 /// </summary>
 public sealed class CompanyCache(IMemoryCache cache) : VersionedCache(cache, "company");
+
+/// <summary>
+/// Marka logoları — kasa Markalar: birkaç satır, ana sayfada her istekte
+/// okunuyor. Dile bağlı değil (ad çevrilmez); marka yazılınca geçersiz.
+/// </summary>
+public sealed class BrandCache(IMemoryCache cache) : VersionedCache(cache, "brand");

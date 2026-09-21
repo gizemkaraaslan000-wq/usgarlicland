@@ -50,6 +50,10 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/certificates", label: "Belgeler" },
   { href: "/admin/social", label: "Sosyal Medya" },
   { href: "/admin/page-headers", label: "Sayfa Başlıkları" },
+  // Pazarlama şeritleri (kasa: Markalar, Yorumlar, Tetikleyiciler).
+  { href: "/admin/brands", label: "Markalar" },
+  { href: "/admin/testimonials", label: "Müşteri Görüşleri" },
+  { href: "/admin/cta", label: "Duyuru Şeridi" },
   { href: "/admin/videos", label: "Videolar" },
   // Abone listesi SAF KİŞİSEL VERİ (kasa E-Bulten §5): uçlar SettingsWrite
   // altında, yani yalnızca Admin. Öğe de yalnızca Admin'e çizilir.

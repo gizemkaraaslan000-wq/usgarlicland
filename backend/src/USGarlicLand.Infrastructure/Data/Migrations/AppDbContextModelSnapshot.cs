@@ -115,6 +115,53 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.ToTable("AuditLogs", (string)null);
                 });
 
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.Brand", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LogoMediaAssetId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LogoMediaAssetId");
+
+                    b.HasIndex("IsPublished", "SortOrder");
+
+                    b.ToTable("Brands", (string)null);
+                });
+
             modelBuilder.Entity("USGarlicLand.Domain.Entities.BusinessHours", b =>
                 {
                     b.Property<int>("Id")
@@ -159,6 +206,54 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("BusinessHours", (string)null);
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.CallToAction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ButtonUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EndsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDismissible")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Position")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("StartsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Position", "IsPublished");
+
+                    b.ToTable("CallToActions", (string)null);
                 });
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.Catalog", b =>
@@ -3113,6 +3208,56 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.ToTable("TeamMemberSocialLinks", (string)null);
                 });
 
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.Testimonial", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("PortraitMediaAssetId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("ReceivedOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortraitMediaAssetId");
+
+                    b.HasIndex("IsPublished", "SortOrder");
+
+                    b.ToTable("Testimonials", (string)null);
+                });
+
             modelBuilder.Entity("USGarlicLand.Domain.Entities.TranslationGlossary", b =>
                 {
                     b.Property<int>("Id")
@@ -3648,6 +3793,17 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.Brand", b =>
+                {
+                    b.HasOne("USGarlicLand.Domain.Entities.MediaAsset", "LogoMediaAsset")
+                        .WithMany()
+                        .HasForeignKey("LogoMediaAssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("LogoMediaAsset");
                 });
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.Catalog", b =>
@@ -4246,6 +4402,16 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("TeamMember");
+                });
+
+            modelBuilder.Entity("USGarlicLand.Domain.Entities.Testimonial", b =>
+                {
+                    b.HasOne("USGarlicLand.Domain.Entities.MediaAsset", "PortraitMediaAsset")
+                        .WithMany()
+                        .HasForeignKey("PortraitMediaAssetId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("PortraitMediaAsset");
                 });
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.TranslationGlossary", b =>

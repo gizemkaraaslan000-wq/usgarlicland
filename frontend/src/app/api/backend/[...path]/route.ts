@@ -40,6 +40,10 @@ const ALLOWED_PREFIXES = [
   "api/certificates",
   "api/socialaccounts",
   "api/pageheaders",
+  // Pazarlama şeritleri (kasa: Markalar, Yorumlar, Tetikleyiciler).
+  "api/brands",
+  "api/testimonials",
+  "api/calltoactions",
   // Site Ayarları (kasa Site-Ayarlari): künye + dil metinleri, SMTP testi.
   "api/settings",
   "api/system/smtp-test",

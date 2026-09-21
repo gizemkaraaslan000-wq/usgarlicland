@@ -397,3 +397,9 @@ public enum PageHeaderTextTone { Dark, Light }
 
 /// <summary>Kasa §2 `kenarlikRengi` (isteğe bağlı).</summary>
 public enum PageHeaderBorder { None, Line, Gold }
+
+/// <summary>
+/// Duyuru şeridinin yeri — kasa Tetikleyiciler. Konum başına YALNIZCA BİR
+/// yayında kayıt olur (uç, yayına alınan kaydın eşini aynı kaydetmede kapatır).
+/// </summary>
+public enum CallToActionPosition { Top, Bottom }

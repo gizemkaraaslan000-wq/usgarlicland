@@ -711,6 +711,18 @@ public class MediaController(
             .Select(x => new MediaUsageDto("PageHeaderSetting", x.Id, "Sayfa başlık şeridi: " + x.Key))
             .ToListAsync(ct));
 
+        // Marka logosu ve yorum portresi (kasa: Markalar, Yorumlar) — listelenmeseler
+        // kullanımdaki bir logo kitaplıktan silinip şeritte kırık görsel kalırdı.
+        usages.AddRange(await db.Brands.AsNoTracking()
+            .Where(x => x.LogoMediaAssetId == mediaAssetId)
+            .Select(x => new MediaUsageDto("Brand", x.Id, "Marka logosu: " + x.Name))
+            .ToListAsync(ct));
+
+        usages.AddRange(await db.Testimonials.AsNoTracking()
+            .Where(x => x.PortraitMediaAssetId == mediaAssetId)
+            .Select(x => new MediaUsageDto("Testimonial", x.Id, "Müşteri görüşü portresi: " + x.AuthorName))
+            .ToListAsync(ct));
+
         // Silme soft-delete olduğu için FK bunu YAKALAMAZ: listelenmeseydi PDF
         // kitaplıktan silinir, belge de dosyası olmayan bir kayda işaret ederdi.
         usages.AddRange(await db.CompanyCertificates.AsNoTracking()

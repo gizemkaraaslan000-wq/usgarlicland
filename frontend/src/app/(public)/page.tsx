@@ -19,6 +19,8 @@ import {
   getNewsletterAvailability,
   getPublicCertificates,
   getPublicAlbums,
+  getPublicBrands,
+  getPublicTestimonials,
   type PublicGeographicalIndication,
 } from "@/lib/public-api";
 import { CertificateGallery } from "@/components/public/CertificateGallery";
@@ -29,6 +31,7 @@ import {
   FeatureGrid,
   AlbumTeaser,
 } from "@/components/public/ShowcaseSections";
+import { BrandStrip, TestimonialGrid } from "@/components/public/MarketingSections";
 import { NewsletterForm } from "@/components/public/NewsletterForm";
 import { API_BASE_URL } from "@/lib/auth";
 import {
@@ -105,7 +108,7 @@ export default async function HomePage({
    * birbirini beklemez. Biri yanıt vermezse `null` döner ve o bölüm hiç
    * basılmaz — sayfanın geri kalanı ayakta kalır.
    */
-  const [company, bundle, features, counters, faq, newsletterAvailable, certificateList, albums] = await Promise.all([
+  const [company, bundle, features, counters, faq, newsletterAvailable, certificateList, albums, brands, testimonials] = await Promise.all([
     getPublicCompany(lang),
     loadBundle(lang),
     getPublicFeatures(lang, true),
@@ -116,6 +119,9 @@ export default async function HomePage({
     getNewsletterAvailability(),
     getPublicCertificates(),
     getPublicAlbums(lang, true),
+    // Pazarlama blokları (kasa: Markalar, Yorumlar): uç yanıt vermezse bölüm çizilmez.
+    getPublicBrands(),
+    getPublicTestimonials(lang),
   ]);
 
   const gi = company?.geographicalIndication ?? null;
@@ -150,9 +156,11 @@ export default async function HomePage({
         <FeatureGrid items={features ?? []} tr={tr} />
         <WhyUsSection steps={steps} tr={tr} />
         <CertificateStrip certificates={certificateList ?? []} lang={lang} tr={tr} />
+        <BrandStrip brands={brands ?? []} tr={tr} />
         <CounterStrip items={counters ?? []} lang={lang} tr={tr} />
         <AlbumTeaser albums={albums ?? []} lang={lang} tr={tr} />
         <FaqTeaser items={faq ?? []} lang={lang} tr={tr} />
+        <TestimonialGrid items={testimonials ?? []} tr={tr} />
 
         {/*
           Bülten bloğu — kasa E-Bulten §7 ("Ana sayfada blok"), §15 "Al"

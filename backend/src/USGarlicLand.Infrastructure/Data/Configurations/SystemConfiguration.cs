@@ -757,3 +757,45 @@ public class PageHeaderSettingConfiguration : IEntityTypeConfiguration<PageHeade
             .HasForeignKey(x => x.BackgroundMediaAssetId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+// ───────────── Pazarlama şeritleri (kasa: Markalar, Yorumlar, Tetikleyiciler) ─────────────
+
+public class BrandConfiguration : IEntityTypeConfiguration<Brand>
+{
+    public void Configure(EntityTypeBuilder<Brand> e)
+    {
+        e.ToTable("Brands");
+        e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+        e.Property(x => x.Url).HasMaxLength(500);
+        e.HasIndex(x => new { x.IsPublished, x.SortOrder });
+
+        e.HasOne(x => x.LogoMediaAsset).WithMany()
+            .HasForeignKey(x => x.LogoMediaAssetId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class TestimonialConfiguration : IEntityTypeConfiguration<Testimonial>
+{
+    public void Configure(EntityTypeBuilder<Testimonial> e)
+    {
+        e.ToTable("Testimonials");
+        e.Property(x => x.AuthorName).HasMaxLength(200).IsRequired();
+        e.Property(x => x.Source).HasMaxLength(100);
+        e.HasIndex(x => new { x.IsPublished, x.SortOrder });
+
+        e.HasOne(x => x.PortraitMediaAsset).WithMany()
+            .HasForeignKey(x => x.PortraitMediaAssetId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class CallToActionConfiguration : IEntityTypeConfiguration<CallToAction>
+{
+    public void Configure(EntityTypeBuilder<CallToAction> e)
+    {
+        e.ToTable("CallToActions");
+        e.Property(x => x.ButtonUrl).HasMaxLength(500);
+
+        // Public sorgu: "bu konumda yayındaki kayıt".
+        e.HasIndex(x => new { x.Position, x.IsPublished });
+    }
+}

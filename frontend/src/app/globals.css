@@ -263,3 +263,30 @@
   --color-sage-deep: var(--color-gold-champagne);
   --color-gold-accent: var(--color-gold-champagne);
 }
+
+/*
+  Marka şeridi kayması — kasa: Markalar.
+
+  Saf CSS: iz (track) listeyi İKİ KEZ taşır ve kendi genişliğinin yarısı kadar
+  kayar; ikinci kopya birincinin yerine oturduğu an döngü başa sarar, dikiş
+  görünmez. Üzerine gelince ya da içindeki bir bağlantı klavye odağındayken
+  DURUR (WCAG 2.2.2: hareket eden içerik durdurulabilmeli). Hareket azaltma
+  tercihinde bileşen bu sınıfı hiç kullanmaz, sabit ızgara çizer.
+*/
+@keyframes brand-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.brand-marquee-track {
+  animation: brand-marquee var(--brand-marquee-duration, 40s) linear infinite;
+}
+
+.brand-marquee:hover .brand-marquee-track,
+.brand-marquee:focus-within .brand-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-marquee-track { animation: none; }
+}

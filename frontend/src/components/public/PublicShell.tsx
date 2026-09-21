@@ -6,10 +6,12 @@ import { GoogleTagManagerScript } from "@/components/analytics/GoogleTagManager"
 import {
   getPublicCompany,
   getPublicCookieConsent,
+  getPublicCallToActions,
   getPublicMenus,
   getPublicSocial,
 } from "@/lib/public-api";
 import { SocialLinks } from "./SocialLinks";
+import { CtaStrip } from "./CtaStrip";
 import { headers } from "next/headers";
 import { DEFAULT_LOCALE, PUBLIC_PATH_HEADER, isRtl, withLang, type Locale, type LocaleCode } from "@/lib/locale";
 import { getActiveLocales } from "@/lib/languages";
@@ -48,7 +50,7 @@ export async function PublicShell({
 }) {
   // Altbilgi iletişim bilgilerini ve CI kaydını API'den alır; ulaşılamazsa
   // null döner ve SiteFooter kendi indirgenmiş halini gösterir.
-  const [company, consent, bundle, menus, social, locales, requestHeaders] = await Promise.all([
+  const [company, consent, bundle, menus, social, locales, requestHeaders, ctas] = await Promise.all([
     getPublicCompany(lang),
     getPublicCookieConsent(),
     getTranslations(lang),
@@ -60,11 +62,18 @@ export async function PublicShell({
     getPublicSocial(),
     getActiveLocales(),
     headers(),
+    // Duyuru şeritleri (kasa: Tetikleyiciler); uç yanıt vermezse şerit yok.
+    getPublicCallToActions(lang),
   ]);
 
   const alternates = languageAlternates(locales, requestHeaders.get(PUBLIC_PATH_HEADER));
 
   const tr = translator(bundle);
+
+  // Konum başına en fazla bir şerit (backend kuralı).
+  const topCta = ctas?.find((c) => c.position === "Top") ?? null;
+  const bottomCta = ctas?.find((c) => c.position === "Bottom") ?? null;
+  const ctaCloseLabel = tr("cta.close", "Kapat");
 
   const bannerEnabled = consent?.isEnabled ?? true;
   const retentionMonths = consent?.retentionMonths ?? 12;
@@ -80,6 +89,11 @@ export async function PublicShell({
       {alternates.map((a) => (
         <link key={a.hrefLang} rel="alternate" hrefLang={a.hrefLang} href={a.href} />
       ))}
+      {/*
+        Üst şerit başlığın ÜSTÜNDE ve normal akışta (kasa Tetikleyiciler §4.6):
+        sabitlenmez, içeriği hiçbir zaman örtmez.
+      */}
+      {topCta && <CtaStrip item={topCta} lang={lang} closeLabel={ctaCloseLabel} />}
       <SiteHeader
         lang={lang}
         locales={locales}
@@ -87,6 +101,7 @@ export async function PublicShell({
         social={<SocialLinks accounts={social} lang={lang} size={16} />}
       />
       <main className="flex-1">{children}</main>
+      {bottomCta && <CtaStrip item={bottomCta} lang={lang} closeLabel={ctaCloseLabel} />}
       <SiteFooter lang={lang} locales={locales} company={company} menu={menus?.footer} social={social} />
 
       {/*

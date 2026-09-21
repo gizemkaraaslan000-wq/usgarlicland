@@ -591,3 +591,83 @@ public class TeamMemberSocialLink : BaseEntity
 
     public TeamMember TeamMember { get; set; } = null!;
 }
+
+// ═══════════════════ Pazarlama şeritleri (kasa: Markalar, Yorumlar, Tetikleyiciler) ═══════════════════
+
+/// <summary>
+/// Referans / iş ortağı logosu — kasa: Markalar.
+///
+/// ── AD ÇEVRİLMEZ ─────────────────────────────────────────────────────────
+/// Firma adı özel isimdir ve logonun alt metni olarak kullanılır; dile göre
+/// değişmez. Bu yüzden ne dil kolonu ne çeviri anahtarı var.
+///
+/// Logo ZORUNLU ve yalnızca görsel: logosuz bir marka şeridinde gösterilecek
+/// bir şey yoktur.
+/// </summary>
+public class Brand : BaseEntity
+{
+    public string Name { get; set; } = null!;
+    public int LogoMediaAssetId { get; set; }
+
+    /// <summary>İsteğe bağlı; yalnızca mutlak http(s) adres.</summary>
+    public string? Url { get; set; }
+
+    public int SortOrder { get; set; }
+    public bool IsPublished { get; set; } = true;
+
+    public MediaAsset LogoMediaAsset { get; set; } = null!;
+}
+
+/// <summary>
+/// Müşteri görüşü — kasa: Yorumlar. YALNIZCA PANELDEN girilir; ziyaretçi
+/// gönderemez (form yok, public yazma ucu yok).
+///
+/// Metinler TranslationKey'de (EntityType = "Testimonial"):
+/// FieldName = "Content" (zorunlu, düz metin, ≤500) / "AuthorTitle".
+///
+/// ── YILDIZ PUANI YOK (MODÜL KARARI) ──────────────────────────────────────
+/// Kasa: puan modül genelinde "ya hepsinde ya hiçbirinde" olmalı — bir kısmı
+/// yıldızlı bir kısmı yıldızsız bir liste güvensiz görünür. B2B alıcı
+/// görüşlerinde yıldız anlamsız olduğundan HİÇBİRİNDE seçildi; alan bilerek
+/// yok, eklenmemeli.
+/// </summary>
+public class Testimonial : BaseEntity
+{
+    public string AuthorName { get; set; } = null!;
+    public int? PortraitMediaAssetId { get; set; }
+    public DateOnly? ReceivedOn { get; set; }
+
+    /// <summary>Nereden geldi (e-posta, fuar, Google…). Yalnız panel; public'te DÖNMEZ.</summary>
+    public string? Source { get; set; }
+
+    public int SortOrder { get; set; }
+    public bool IsPublished { get; set; } = true;
+
+    public MediaAsset? PortraitMediaAsset { get; set; }
+}
+
+/// <summary>
+/// Duyuru / çağrı şeridi — kasa: Tetikleyiciler.
+///
+/// Metinler TranslationKey'de (EntityType = "CallToAction"):
+/// FieldName = "Text" (zorunlu, ≤200) / "ButtonText" (≤50).
+///
+/// ── RENK ALANI YOK ───────────────────────────────────────────────────────
+/// Kasa renkleri ayarlara bırakıyor; burada şerit sabit tasarım jetonlarıyla
+/// çiziliyor, yani doğrulanacak/enjekte edilecek bir renk değeri hiç yok.
+/// </summary>
+public class CallToAction : BaseEntity
+{
+    public CallToActionPosition Position { get; set; }
+
+    /// <summary>Göreli "/yol" ya da mutlak http(s). Düğme metniyle birlikte ya var ya yok.</summary>
+    public string? ButtonUrl { get; set; }
+
+    public bool IsDismissible { get; set; }
+
+    /// <summary>UTC. Boşsa hemen; <see cref="EndsAt"/> boşsa süresiz.</summary>
+    public DateTime? StartsAt { get; set; }
+    public DateTime? EndsAt { get; set; }
+
+    public bool IsPublished { get; set; }
+}
