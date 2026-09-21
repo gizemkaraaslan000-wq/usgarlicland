@@ -137,5 +137,4 @@ public record CompanyInfoDto(
     string? Email,
     string? Phone1,
     string? Phone2,
-    string? WhatsAppNumber,
-    string? InstagramHandle);
+    string? WhatsAppNumber);

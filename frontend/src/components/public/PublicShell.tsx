@@ -3,7 +3,13 @@ import { SiteHeader } from "./SiteHeader";
 import { CookieConsent } from "./CookieConsent";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { GoogleTagManagerScript } from "@/components/analytics/GoogleTagManager";
-import { getPublicCompany, getPublicCookieConsent, getPublicMenus } from "@/lib/public-api";
+import {
+  getPublicCompany,
+  getPublicCookieConsent,
+  getPublicMenus,
+  getPublicSocial,
+} from "@/lib/public-api";
+import { SocialLinks } from "./SocialLinks";
 import { isRtl, type LocaleCode } from "@/lib/locale";
 import { getTranslations, translator } from "@/lib/translations";
 
@@ -39,13 +45,16 @@ export async function PublicShell({
 }) {
   // Altbilgi iletişim bilgilerini ve CI kaydını API'den alır; ulaşılamazsa
   // null döner ve SiteFooter kendi indirgenmiş halini gösterir.
-  const [company, consent, bundle, menus] = await Promise.all([
+  const [company, consent, bundle, menus, social] = await Promise.all([
     getPublicCompany(),
     getPublicCookieConsent(),
     getTranslations(lang),
     // Kasa Footer-Menu §10: iki menü TEK çağrıda. Uç yanıt vermezse `null`
     // döner ve bileşenler koddaki yedek navigasyona düşer.
     getPublicMenus(lang),
+    // Kasa Sosyal-Medya §7, §13: tek kayıt kümesi, bir kez çekilir; başlık ve
+    // altbilgi AYNI listeyi paylaşır (§10: aynı istekte iki kez okunmasın).
+    getPublicSocial(),
   ]);
 
   const tr = translator(bundle);
@@ -60,9 +69,13 @@ export async function PublicShell({
       lang={lang}
       className="flex min-h-screen flex-col"
     >
-      <SiteHeader lang={lang} menu={menus?.header} />
+      <SiteHeader
+        lang={lang}
+        menu={menus?.header}
+        social={<SocialLinks accounts={social} lang={lang} size={16} />}
+      />
       <main className="flex-1">{children}</main>
-      <SiteFooter lang={lang} company={company} menu={menus?.footer} />
+      <SiteFooter lang={lang} company={company} menu={menus?.footer} social={social} />
 
       {/*
         Metinler BURADA çözülür ve düz nesne olarak geçer. `tr` işlevini

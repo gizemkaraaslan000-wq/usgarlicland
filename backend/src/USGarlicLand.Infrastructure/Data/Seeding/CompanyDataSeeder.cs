@@ -47,11 +47,24 @@ internal static class CompanyDataSeeder
             Phone1 = SeedConstants.ContactPhone1,
             Phone2 = SeedConstants.ContactPhone2,
             WhatsAppNumber = SeedConstants.ContactPhone1,
-            InstagramHandle = SeedConstants.InstagramHandle,
 
             // Taşköprü ilçe merkezi. Tesisin kesin koordinatı müşteriden alınacak.
             Latitude = 41.510m,
             Longitude = 34.214m,
+        });
+
+        /*
+         * Instagram hesabı (müşteri kataloğundan) — kasa Sosyal-Medya ile kendi
+         * tablosunda. Firma kaydıyla AYNI koşulda, yalnızca ilk kurulumda yazılır:
+         * "tablo boşsa ekle" deseniyle yazılsaydı, operatörün sildiği hesap bir
+         * sonraki açılışta geri gelirdi.
+         */
+        db.SocialAccounts.Add(new SocialAccount
+        {
+            Platform = SocialPlatform.Instagram,
+            Url = SeedConstants.InstagramUrl,
+            SortOrder = 1,
+            IsActive = true,
         });
 
         await db.SaveChangesAsync(ct);

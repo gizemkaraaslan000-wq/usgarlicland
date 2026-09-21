@@ -147,7 +147,6 @@ public record PublicCompanyDto(
     string? Email,
     string? Phone1,
     string? Phone2,
-    string? InstagramHandle,
     decimal? Latitude,
     decimal? Longitude,
     PublicGeographicalIndicationDto? GeographicalIndication,

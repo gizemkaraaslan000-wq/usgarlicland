@@ -35,7 +35,9 @@ public class CompanySettings : BaseEntity
     public string? Phone1 { get; set; }                // +90 543 390 10 93
     public string? Phone2 { get; set; }                // +90 545 768 84 62
     public string? WhatsAppNumber { get; set; }
-    public string? InstagramHandle { get; set; }       // @usgarlicland
+
+    // Instagram hesabı eskiden burada metin alanıydı (InstagramHandle). Kasa
+    // Sosyal-Medya ile kendi tablosuna taşındı: <see cref="SocialAccount"/>.
 
     public decimal? Latitude { get; set; }
     public decimal? Longitude { get; set; }
@@ -302,4 +304,28 @@ public class OutboundEmail : BaseEntity
     /// pazarlama e-postası uzun ömürlüdür.
     /// </summary>
     public DateTime ExpiresAt { get; set; }
+}
+
+/// <summary>
+/// Firmanın sosyal medya hesabı — kasa: Sosyal-Medya.
+///
+/// ── PLATFORM KAPALI KÜME (§4.1) ──────────────────────────────────────────
+/// İkon ve marka rengi platformdan TÜRETİLİR; kayıtta ikon/renk alanı yoktur.
+/// Kaynak projede her kayıtta serbest metin ikon ve iki renk giriliyordu —
+/// kasa bunu "dördüncü tekrar" diye işaretliyor.
+///
+/// ── PLATFORM BAŞINA TEK HESAP (§4.4) ─────────────────────────────────────
+/// Benzersiz indeks. İkinci bir Instagram gerekirse bu bilinçli bir istisna
+/// olarak ele alınmalı; varsayılan teklik.
+///
+/// Dilden bağımsızdır (§11) — hesaplar her dilde aynı.
+/// </summary>
+public class SocialAccount : BaseEntity
+{
+    public SocialPlatform Platform { get; set; }
+    public string Url { get; set; } = null!;
+    public int SortOrder { get; set; }
+
+    /// <summary>Kasa §3 "Düzelt": kaynak projede hesap gizlenemiyor, yalnızca silinebiliyordu.</summary>
+    public bool IsActive { get; set; } = true;
 }

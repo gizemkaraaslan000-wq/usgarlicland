@@ -97,7 +97,13 @@ export interface ChromeStrings {
     language: string;
     email: string;
     phone: string;
-    instagram: string;
+    /** Sosyal hesaplar bölümünün başlığı (kasa Sosyal-Medya). */
+    social: string;
+    /**
+     * Kasa Sosyal-Medya §4.6: ikon tek başına anlam taşımaz; ekran okuyucu
+     * için açıklama. `{platform}` platform adıyla değiştirilir.
+     */
+    socialAria: string;
     /** Firma verisi API'den gelmediğinde gösterilen dürüst satır. */
     contactUnavailable: string;
     rights: string;
@@ -146,7 +152,8 @@ const TR: ChromeStrings = {
     language: "Dil",
     email: "E-posta",
     phone: "Telefon",
-    instagram: "Instagram",
+    social: "Sosyal medya",
+    socialAria: "{platform} sayfamız (yeni sekmede açılır)",
     contactUnavailable: "İletişim bilgileri şu anda görüntülenemiyor.",
     rights: "Tüm hakları saklıdır.",
     cookiePreferences: "Çerez Tercihleri",
@@ -184,7 +191,8 @@ const EN: ChromeStrings = {
     language: "Language",
     email: "E-mail",
     phone: "Phone",
-    instagram: "Instagram",
+    social: "Social media",
+    socialAria: "Our {platform} page (opens in a new tab)",
     contactUnavailable: "Contact details are not available right now.",
     rights: "All rights reserved.",
     registrationNo: "Registration No.",
@@ -222,7 +230,8 @@ const DE: ChromeStrings = {
     language: "Sprache",
     email: "E-Mail",
     phone: "Telefon",
-    instagram: "Instagram",
+    social: "Soziale Medien",
+    socialAria: "Unsere {platform}-Seite (öffnet in neuem Tab)",
     contactUnavailable: "Kontaktdaten sind derzeit nicht verfügbar.",
     rights: "Alle Rechte vorbehalten.",
     registrationNo: "Registriernummer",
@@ -260,7 +269,8 @@ const AR: ChromeStrings = {
     language: "اللغة",
     email: "البريد الإلكتروني",
     phone: "الهاتف",
-    instagram: "إنستغرام",
+    social: "وسائل التواصل الاجتماعي",
+    socialAria: "صفحتنا على {platform} (تفتح في علامة تبويب جديدة)",
     contactUnavailable: "بيانات الاتصال غير متاحة حاليًا.",
     rights: "جميع الحقوق محفوظة.",
     registrationNo: "رقم التسجيل",

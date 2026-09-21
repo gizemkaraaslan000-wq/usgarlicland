@@ -52,3 +52,9 @@ public sealed class CategoryCache(IMemoryCache cache) : VersionedCache(cache, "c
 /// tamamen önbelleklenir." Belge VE bağlı medya yazıldığında geçersiz kılınır.
 /// </summary>
 public sealed class CertificateCache(IMemoryCache cache) : VersionedCache(cache, "certificate");
+
+/// <summary>
+/// Sosyal hesaplar — kasa Sosyal-Medya §10: "Birkaç satırlık tablo, her
+/// sayfada okunuyor — önbelleklenmeli."
+/// </summary>
+public sealed class SocialCache(IMemoryCache cache) : VersionedCache(cache, "social");

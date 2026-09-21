@@ -296,6 +296,7 @@ builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.MenuCache>();
 builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.CategoryCache>();
 builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.CertificateCache>();
+builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.SocialCache>();
 
 // ─────────────────────────────── Dosya deposu ───────────────────────────────
 

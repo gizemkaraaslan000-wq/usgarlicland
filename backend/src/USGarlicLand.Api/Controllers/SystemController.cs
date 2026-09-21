@@ -308,7 +308,6 @@ public class SystemController(
                 c.Email,
                 c.Phone1,
                 c.Phone2,
-                c.WhatsAppNumber,
-                c.InstagramHandle))
+                c.WhatsAppNumber))
             .FirstOrDefaultAsync(ct);
 }

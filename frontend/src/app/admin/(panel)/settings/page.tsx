@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { apiGet } from "@/lib/api";
 import type {
@@ -636,8 +637,11 @@ export default async function SettingsPage() {
                 {company.phone1 ?? <Unknown hint="Girilmemiş" />}
                 {company.phone2 && ` · ${company.phone2}`}
               </Row>
-              <Row term="Instagram">
-                {company.instagramHandle ?? <Unknown hint="Girilmemiş" />}
+              {/* Sosyal hesaplar kendi ekranında (kasa: Sosyal-Medya). */}
+              <Row term="Sosyal medya">
+                <Link href="/admin/social" className="text-sage-deep underline underline-offset-2">
+                  Sosyal Medya ekranında yönetilir
+                </Link>
               </Row>
               <Row term="Adres" className="md:col-span-2">
                 {formatAddress(company) ?? <Unknown hint="Girilmemiş" />}

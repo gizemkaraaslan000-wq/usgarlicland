@@ -7,8 +7,9 @@ import {
   withLang,
   type LocaleCode,
 } from "@/lib/locale";
-import type { PublicCompany, PublicMenuItem } from "@/lib/public-api";
+import type { PublicCompany, PublicMenuItem, PublicSocialAccount } from "@/lib/public-api";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { SocialLinks } from "./SocialLinks";
 
 /**
  * Public site alt bilgisi.
@@ -37,11 +38,14 @@ export function SiteFooter({
   lang,
   company,
   menu,
+  social,
 }: {
   lang: LocaleCode;
   company: PublicCompany | null;
   /** Panelden yonetilen alt menu (kasa: Footer-Menu). Bossa koddaki yedek. */
   menu?: PublicMenuItem[] | null;
+  /** Sosyal hesaplar (kasa: Sosyal-Medya) — başlıkla AYNI liste, PublicShell bir kez çeker. */
+  social?: PublicSocialAccount[] | null;
 }) {
   const t = chrome(lang);
   const gi = company?.geographicalIndication ?? null;
@@ -50,12 +54,12 @@ export function SiteFooter({
     (part): part is string => Boolean(part && part.trim()),
   );
 
-  const instagramHandle = company?.instagramHandle?.replace(/^@/, "").trim() || null;
   const phones = [company?.phone1, company?.phone2].filter(
     (phone): phone is string => Boolean(phone && phone.trim()),
   );
 
-  const hasContact = Boolean(company?.email) || phones.length > 0 || Boolean(instagramHandle);
+  const hasSocial = (social?.length ?? 0) > 0;
+  const hasContact = Boolean(company?.email) || phones.length > 0 || hasSocial;
 
   /*
    * Site haritası başlıktaki menüyle AYNI hedefleri gösterir (SiteHeader).
@@ -173,26 +177,19 @@ export function SiteFooter({
                   </div>
                 ))}
 
-                {instagramHandle && (
-                  <div>
-                    <dt className="sr-only">{t.footer.instagram}</dt>
-                    <dd>
-                      <a
-                        href={`https://www.instagram.com/${instagramHandle}`}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className="text-canvas/85 underline-offset-4 hover:underline"
-                      >
-                        <bdi>@{instagramHandle}</bdi>
-                      </a>
-                    </dd>
-                  </div>
-                )}
               </dl>
             ) : (
               <p className="mt-3 text-[13px] leading-6 text-canvas/60">
                 {t.footer.contactUnavailable}
               </p>
+            )}
+
+            {/* Kasa Sosyal-Medya §7 "Footer". Hesap yoksa hiç çizilmez. */}
+            {hasSocial && (
+              <div className="mt-4 text-canvas/85">
+                <p className="sr-only">{t.footer.social}</p>
+                <SocialLinks accounts={social ?? null} lang={lang} size={18} className="-ms-1.5" />
+              </div>
             )}
           </div>
 

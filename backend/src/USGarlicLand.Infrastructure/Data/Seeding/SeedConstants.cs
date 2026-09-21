@@ -36,7 +36,7 @@ public static class SeedConstants
     public const string ContactEmail = "usgarlicland@gmail.com";
     public const string ContactPhone1 = "+90 543 390 10 93";
     public const string ContactPhone2 = "+90 545 768 84 62";
-    public const string InstagramHandle = "@usgarlicland";
+    public const string InstagramUrl = "https://www.instagram.com/usgarlicland/";
     public const string AddressLine = "Mütevelli mevkii No:8";
     public const string District = "Taşköprü";
     public const string City = "Kastamonu";

@@ -5,7 +5,13 @@ import { ContactForm } from "@/components/public/ContactForm";
 import { PublicShell } from "@/components/public/PublicShell";
 import { API_BASE_URL } from "@/lib/auth";
 import { chrome, resolveLocale, withLang, type LocaleCode } from "@/lib/locale";
-import { getPublicCompany, type PublicCompany } from "@/lib/public-api";
+import {
+  getPublicCompany,
+  getPublicSocial,
+  type PublicCompany,
+  type PublicSocialAccount,
+} from "@/lib/public-api";
+import { SocialLinks } from "@/components/public/SocialLinks";
 import {
   getTranslations,
   hasUntranslated,
@@ -134,9 +140,11 @@ export default async function ContactPage({
   const t = chrome(lang);
 
   // Firma verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
-  const [company, bundle] = await Promise.all([
+  const [company, bundle, social] = await Promise.all([
     getPublicCompany(),
     loadBundle(lang),
+    // PublicShell de çekiyor; iki ayrı bileşen, uç önbellekli (kasa §10).
+    getPublicSocial(),
   ]);
 
   const tr = translator(bundle);
@@ -155,7 +163,7 @@ export default async function ContactPage({
       )}
 
       <PageIntro tr={tr} />
-      <DetailsSection lang={lang} company={company} tr={tr} />
+      <DetailsSection lang={lang} company={company} social={social} tr={tr} />
       <FormSection lang={lang} bundle={bundle} tr={tr} />
       <ClosingCta lang={lang} tr={tr} />
     </PublicShell>
@@ -196,10 +204,12 @@ function PageIntro({ tr }: { tr: Tr }) {
 function DetailsSection({
   lang,
   company,
+  social,
   tr,
 }: {
   lang: LocaleCode;
   company: PublicCompany | null;
+  social: PublicSocialAccount[] | null;
   tr: Tr;
 }) {
   const t = chrome(lang);
@@ -213,10 +223,10 @@ function DetailsSection({
   );
 
   const email = company?.email?.trim() || null;
-  const instagramHandle = company?.instagramHandle?.replace(/^@/, "").trim() || null;
+  const hasSocial = (social?.length ?? 0) > 0;
 
   const hasAnything =
-    addressParts.length > 0 || phones.length > 0 || Boolean(email) || Boolean(instagramHandle);
+    addressParts.length > 0 || phones.length > 0 || Boolean(email) || hasSocial;
 
   return (
     <section className="bg-card px-6 py-20 md:py-24">
@@ -276,16 +286,10 @@ function DetailsSection({
               </DetailCard>
             )}
 
-            {instagramHandle && (
-              <DetailCard label={t.footer.instagram}>
-                <a
-                  href={`https://www.instagram.com/${instagramHandle}`}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="text-[15px] leading-7 text-text-main underline-offset-4 hover:underline"
-                >
-                  <bdi dir="ltr">@{instagramHandle}</bdi>
-                </a>
+            {/* Kasa Sosyal-Medya §7 "İletişim sayfası" — başlık ve altbilgiyle AYNI liste. */}
+            {hasSocial && (
+              <DetailCard label={t.footer.social}>
+                <SocialLinks accounts={social} lang={lang} size={22} className="-ms-1.5 text-text-main" />
               </DetailCard>
             )}
           </div>

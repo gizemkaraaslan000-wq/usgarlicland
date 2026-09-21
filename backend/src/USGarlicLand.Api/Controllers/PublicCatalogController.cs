@@ -275,7 +275,6 @@ public class PublicCatalogController(
             company.Email,
             company.Phone1,
             company.Phone2,
-            company.InstagramHandle,
             company.Latitude,
             company.Longitude,
             gi,

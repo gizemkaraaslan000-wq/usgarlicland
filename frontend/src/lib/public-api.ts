@@ -171,7 +171,7 @@ export interface PublicCompany {
   email: string | null;
   phone1: string | null;
   phone2: string | null;
-  instagramHandle: string | null;
+  /* Instagram buradan çıktı — `getPublicSocial()` (kasa Sosyal-Medya). */
   latitude: number | null;
   longitude: number | null;
   geographicalIndication: PublicGeographicalIndication | null;
@@ -723,4 +723,17 @@ export interface PublicCertificate {
 
 export function getPublicCertificates(): Promise<PublicCertificate[] | null> {
   return publicGet<PublicCertificate[]>("/api/public/certificates");
+}
+
+/* ── Sosyal medya (kasa: Sosyal-Medya) ───────────────────────────────────── */
+
+/** Kasa §8: renk ve ikon DÖNMEZ; platform anahtarı yeterli. */
+export interface PublicSocialAccount {
+  platform: PublicSocialPlatform;
+  url: string;
+  sortOrder: number;
+}
+
+export function getPublicSocial(): Promise<PublicSocialAccount[] | null> {
+  return publicGet<PublicSocialAccount[]>("/api/public/social");
 }

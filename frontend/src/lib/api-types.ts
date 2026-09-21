@@ -581,7 +581,6 @@ export interface CompanyInfo {
   phone1: string | null;
   phone2: string | null;
   whatsAppNumber: string | null;
-  instagramHandle: string | null;
 }
 
 export interface SystemStatus {
@@ -1366,4 +1365,22 @@ export interface UpsertCertificateBody {
 export interface CertificateDeleteResult {
   scanDeleted: boolean;
   documentDeleted: boolean;
+}
+
+/* ── Sosyal medya (kasa: Sosyal-Medya) ───────────────────────────────────── */
+
+export interface SocialAccountItem {
+  id: number;
+  platform: SocialPlatform;
+  url: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface UpsertSocialAccountBody {
+  platform: SocialPlatform;
+  url: string;
+  isActive: boolean;
+  /** Kasa §4.2: alan adı platforma benzemiyorsa uç bir kez uyarır; bilerek onay. */
+  allowUnrecognizedHost: boolean;
 }

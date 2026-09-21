@@ -485,7 +485,6 @@ public class CompanySettingsConfiguration : IEntityTypeConfiguration<CompanySett
         e.Property(x => x.Phone1).HasMaxLength(30);
         e.Property(x => x.Phone2).HasMaxLength(30);
         e.Property(x => x.WhatsAppNumber).HasMaxLength(30);
-        e.Property(x => x.InstagramHandle).HasMaxLength(80);
         e.Property(x => x.Latitude).HasPrecision(9, 6);
         e.Property(x => x.Longitude).HasPrecision(9, 6);
 
@@ -727,5 +726,20 @@ public class MaintenanceMessageConfiguration : IEntityTypeConfiguration<Maintena
 
         e.HasOne(x => x.Language).WithMany()
             .HasForeignKey(x => x.LanguageId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class SocialAccountConfiguration : IEntityTypeConfiguration<SocialAccount>
+{
+    public void Configure(EntityTypeBuilder<SocialAccount> e)
+    {
+        e.ToTable("SocialAccounts");
+        e.Property(x => x.Url).HasMaxLength(500).IsRequired();
+
+        // Kasa Sosyal-Medya §4.4: aynı platform iki kez eklenemez.
+        e.HasIndex(x => x.Platform).IsUnique();
+
+        // Kasa §10: yayın filtresi + sıralama.
+        e.HasIndex(x => new { x.IsActive, x.SortOrder });
     }
 }

@@ -61,8 +61,15 @@ function isCurrentPath(pathname: string, path: string): boolean {
 export function SiteHeader({
   lang,
   menu,
+  social,
 }: {
   lang: LocaleCode;
+  /**
+   * Sosyal hesap ikonları (kasa Sosyal-Medya §7 "Header"). Sunucuda çizilmiş
+   * hazır öğe: ikon paketi bu istemci bileşeninin paketine girmesin.
+   * Hesap yoksa boş gelir ve hiçbir şey çizilmez.
+   */
+  social?: React.ReactNode;
   /**
    * Panelden yönetilen menü (kasa: Header-Menu). `null` ya da boşsa aşağıdaki
    * KODDAKİ yedek kullanılır.
@@ -203,6 +210,9 @@ export function SiteHeader({
 
         {/* ── Sağ blok ── */}
         <div className="ms-auto flex items-center gap-3 md:ms-0">
+          {/* Geniş ekranda: dar ekranda gezinmeyle yarışmasın diye yalnızca xl. */}
+          <div className="hidden text-text-muted xl:block">{social}</div>
+
           <LanguageSwitcher current={lang} label={t.languageLabel} className="hidden sm:flex" />
 
           {/* Altın OUTLINE buton, dolgu DEĞİL: sayfa içindeki birincil sage
@@ -273,6 +283,7 @@ export function SiteHeader({
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <LanguageSwitcher current={lang} label={t.languageLabel} />
+            <div className="text-text-muted">{social}</div>
             <Link
               href={withLang("/quote", lang)}
               onClick={() => setIsOpen(false)}
