@@ -26,7 +26,7 @@ namespace USGarlicLand.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 // Sınıf AdminPanel ile kapalı; public form ucu (POST) [AllowAnonymous] ile bilinçli olarak açık.
-[Authorize(Policy = AuthorizationPolicies.AdminPanel)]
+[Authorize(Policy = AuthorizationPolicies.RfqRead)]
 public class QuoteRequestsController(
     AppDbContext db,
     ICurrentUserProvider currentUser,

@@ -82,6 +82,12 @@ export function LoginForm() {
         />
       </Field>
 
+      {searchParams.get("changed") === "1" && !error && (
+        <p role="status" className="rounded border border-status-success-fg/30 bg-status-success-bg px-3 py-2 text-[12px] text-status-success-fg">
+          Şifreniz değişti. Yeni şifrenizle giriş yapın.
+        </p>
+      )}
+
       {error && (
         <p
           role="alert"

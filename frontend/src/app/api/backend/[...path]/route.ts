@@ -40,6 +40,12 @@ const ALLOWED_PREFIXES = [
   "api/certificates",
   "api/socialaccounts",
   "api/pageheaders",
+  // Site Ayarları (kasa Site-Ayarlari): künye + dil metinleri, SMTP testi.
+  "api/settings",
+  "api/system/smtp-test",
+  // Kendi şifresini değiştirme (kasa Yöneticiler §4.5); diğer auth uçları
+  // (login/refresh/logout) kendi Next rotalarından geçer, çerez orada yazılır.
+  "api/auth/change-password",
 ];
 
 function isAllowed(path: string): boolean {

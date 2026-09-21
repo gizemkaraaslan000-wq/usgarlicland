@@ -19,6 +19,14 @@ public static class AuthorizationPolicies
     public const string AdminPanel = nameof(AdminPanel);
     public const string CatalogWrite = nameof(CatalogWrite);
     public const string RfqWrite = nameof(RfqWrite);
+
+    /// <summary>
+    /// Teklif taleplerini OKUMAK. Talepler alıcının adı, e-postası, telefonu
+    /// ve vergi numarasını taşır — kasa Yöneticiler §4.2: içerik editörü
+    /// müşteri verisine erişmez. Önceden sınıf AdminPanel'deydi; içerik editörü
+    /// ve çevirmen tüm talepleri okuyabiliyordu. Operasyon rolleri okur.
+    /// </summary>
+    public const string RfqRead = nameof(RfqRead);
     public const string TranslationWrite = nameof(TranslationWrite);
     public const string SettingsWrite = nameof(SettingsWrite);
 

@@ -252,6 +252,18 @@ public class AuthService(
         user.PasswordHash = _hasher.HashPassword(user, newPassword);
         user.MustChangePassword = false;
 
+        // Kasa §4.7: yöneticinin sıfırlaması kayda geçiyordu, kişinin kendi
+        // değişikliği geçmiyordu. Değer (şifre) değil yalnızca olay yazılır.
+        db.AuditLogs.Add(new AuditLog
+        {
+            EntityType = "User",
+            EntityId = userId,
+            Action = AuditAction.Updated,
+            ChangedColumns = "Password",
+            UserId = userId,
+            CreatedAt = DateTime.UtcNow,
+        });
+
         // Şifre değişince diğer tüm oturumlar düşer.
         await LogoutAsync(null, userId, null, ct);
         await db.SaveChangesAsync(ct);

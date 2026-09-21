@@ -48,6 +48,13 @@ export default async function PanelLayout({
 
   const user = result.data;
 
+  // Geçici şifreyle açılmış oturum panele giremez (kasa Yöneticiler §4.4);
+  // arka uç da bu oturuma veri uçlarını kapatıyor.
+  if (user.mustChangePassword) redirect("/admin/sifre");
+
+  // Teklif talepleri müşteri verisi taşır — arka uçtaki RfqRead ile aynı küme.
+  const canReadRfq = user.roles.some((r) => r === "Admin" || r === "ExportOperator" || r === "QualityLogistics");
+
   /*
    * Gelen kutusu rozeti (Mesajlar §4.6). Yalnızca InboxAccess politikasındaki
    * roller (Admin, ExportOperator) için sorulur; diğerleri için `null` gider
@@ -72,6 +79,7 @@ export default async function PanelLayout({
         userJobTitle={user.jobTitle}
         inboxNewCount={inboxNewCount}
         canManageUsers={user.roles.includes("Admin")}
+        canReadRfq={canReadRfq}
       />
 
       <div className="md:pl-sidebar">

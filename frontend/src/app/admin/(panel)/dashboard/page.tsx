@@ -381,6 +381,8 @@ export default async function DashboardPage({
           </AnalyticsCard>
         </section>
 
+        {/* 403: rol teklif taleplerini okuyamaz (RfqRead) — kart hiç çizilmez. */}
+        {!(!rfqResult.ok && rfqResult.status === 403) && (
         <section className="mt-6 overflow-hidden rounded border border-border-light bg-card">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-light px-6 py-4">
             <div>
@@ -407,6 +409,7 @@ export default async function DashboardPage({
             <LoadFailure message={rfqResult.error} />
           )}
         </section>
+        )}
       </main>
     </>
   );

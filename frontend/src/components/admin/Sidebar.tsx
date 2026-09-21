@@ -64,6 +64,8 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 interface SidebarProps {
+  /** Teklif talepleri (RfqRead): içerik editörü ve çevirmen görmez. */
+  canReadRfq?: boolean;
   userFullName: string;
   userInitials: string;
   userJobTitle: string | null;
@@ -83,12 +85,14 @@ export function Sidebar({
   userJobTitle,
   inboxNewCount,
   canManageUsers = false,
+  canReadRfq = false,
 }: SidebarProps) {
   const pathname = usePathname();
 
   const navItems = NAV_ITEMS.flatMap<NavItem>((item) => {
     // Admin'e özel öğeler: yetkisi olmayana 403 alacak bir bağlantı sunulmaz.
     if (item.href === "/admin/users" || item.adminOnly) return canManageUsers ? [item] : [];
+    if (item.href === "/admin/quote-requests") return canReadRfq ? [item] : [];
     if (item.href !== "/admin/messages") return [item];
     if (inboxNewCount === null) return [];
     return [{ ...item, badge: inboxNewCount && inboxNewCount > 0 ? inboxNewCount : undefined }];
@@ -175,6 +179,10 @@ export function Sidebar({
             )}
           </span>
         </div>
+
+        <Link href="/admin/sifre" className="mt-2 block text-[11px] text-[#D5DCC8] underline-offset-2 hover:text-white hover:underline">
+          Şifremi değiştir
+        </Link>
 
         {/* Panelin ARAYÜZ dili — sitenin dört içerik dilinden (TR/EN/DE/AR) ayrıdır */}
         <div className="mt-3">

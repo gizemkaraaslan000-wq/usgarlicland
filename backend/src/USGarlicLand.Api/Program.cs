@@ -212,6 +212,8 @@ builder.Services.AddAuthorizationBuilder()
         RoleNames.Admin, RoleNames.ExportOperator))
     .AddPolicy(AuthorizationPolicies.TranslationWrite, p => p.RequireRole(
         RoleNames.Admin, RoleNames.Translator, RoleNames.ContentEditor))
+    .AddPolicy(AuthorizationPolicies.RfqRead, p => p.RequireRole(
+        RoleNames.Admin, RoleNames.ExportOperator, RoleNames.QualityLogistics))
     .AddPolicy(AuthorizationPolicies.SettingsWrite, p => p.RequireRole(RoleNames.Admin))
     .AddPolicy(AuthorizationPolicies.InboxAccess, p => p.RequireRole(
         RoleNames.Admin, RoleNames.ExportOperator))
@@ -472,6 +474,34 @@ app.UseAuthentication();
  * çağrıları önce FallbackPolicy'ye takılırdı.
  */
 app.UseMiddleware<MaintenanceGateMiddleware>();
+
+/*
+ * GEÇİCİ ŞİFRE KAPISI — kasa Yöneticiler §4.4/§5.
+ *
+ * Yönetici geçici şifre ürettiğinde kullanıcı işaretleniyordu
+ * (MustChangePassword) ama hiçbir şey bunu ZORLAMIYORDU: geçici şifre —
+ * yöneticinin gördüğü ve elden ilettiği şifre — süresiz kullanılabiliyordu.
+ * Artık işaretli oturum yalnızca şifre değiştirme, kimlik ve çıkış uçlarını
+ * çağırabilir. Şifre değişince tüm oturumlar düşer; yeni girişte işaret yoktur.
+ */
+app.Use(async (context, next) =>
+{
+    if (context.User.HasClaim(TokenService.MustChangePasswordClaim, "true")
+        && context.Request.Path.StartsWithSegments("/api")
+        && !context.Request.Path.StartsWithSegments("/api/auth"))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new
+        {
+            title = "Önce şifrenizi değiştirin.",
+            status = 403,
+            detail = "Geçici şifreyle giriş yaptınız; panel, şifre değiştirilene kadar kapalı.",
+        });
+        return;
+    }
+
+    await next();
+});
 
 app.UseAuthorization();
 

@@ -24,6 +24,8 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
 {
     private readonly JwtSettings _settings = options.Value;
 
+    public const string MustChangePasswordClaim = "must_change_pw";
+
     public (string Token, DateTime ExpiresAt) CreateAccessToken(User user, IReadOnlyCollection<string> roles)
     {
         var now = DateTime.UtcNow;
@@ -41,6 +43,9 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
         };
 
         claims.AddRange(roles.Select(r => new Claim(ClaimTypes.Role, r)));
+
+        // Geçici şifreyle açılan oturum: Program.cs'teki kapı bununla kapatır.
+        if (user.MustChangePassword) claims.Add(new Claim(MustChangePasswordClaim, "true"));
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_settings.SigningKey));
         var token = new JwtSecurityToken(

@@ -249,8 +249,14 @@ public class UsersController(
 
         var after = wantedNames.OrderBy(n => n).ToList();
         if (!before.SequenceEqual(after))
+        {
             WriteAudit(AuditAction.Updated, user.Id, $"{{\"roles\":[{string.Join(",", after.Select(n => $"\"{n}\""))}]}}",
                 $"{{\"roles\":[{string.Join(",", before.Select(n => $"\"{n}\""))}]}}", "Roles");
+
+            // Roller jetonun içinde taşınıyor: eski rolle açılmış oturum
+            // yenilenmeye devam etseydi, alınan yetki oturum boyunca sürerdi.
+            await RevokeSessionsAsync(user.Id, ct);
+        }
 
         await db.SaveChangesAsync(ct);
         return NoContent();
