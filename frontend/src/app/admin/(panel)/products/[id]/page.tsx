@@ -21,12 +21,9 @@ import { Topbar } from "@/components/admin/Topbar";
 import {
   DefinitionRow,
   EmptyValue,
-  Field,
   Meter,
   MissingCountBadge,
   ProductStatusPill,
-  TextInput,
-  ToggleField,
 } from "@/components/admin/products/FormField";
 import {
   TabbedPanel,
@@ -39,7 +36,7 @@ import {
   type VarietalSpecification,
 } from "@/components/admin/products/InheritedSpecBlock";
 import {
-  LogisticsSection,
+  ContainerSummaryCard,
   REQUIRED_LOGISTICS_FIELD_COUNT,
   countMissingLogisticsFields,
   type ProductHsCode,
@@ -50,6 +47,8 @@ import { ProductBasicsForm } from "@/components/admin/products/ProductBasicsForm
 import { ProductTextsForm } from "@/components/admin/products/ProductTextsForm";
 import { ProductGalleryEditor } from "@/components/admin/products/ProductGalleryEditor";
 import { ProductActions } from "@/components/admin/products/ProductActions";
+import { LogisticsForm } from "@/components/admin/products/LogisticsForm";
+import { HsCodeEditor } from "@/components/admin/products/HsCodeEditor";
 
 export const metadata: Metadata = {
   title: "Ürün detayı · US Garlic Land",
@@ -108,7 +107,6 @@ const numberFormat = new Intl.NumberFormat("tr-TR");
 const decimalFormat = new Intl.NumberFormat("tr-TR", {
   maximumFractionDigits: 1,
 });
-
 
 
 
@@ -194,7 +192,7 @@ const PRODUCT_SECTION_META = [
   {
     id: "ambalaj",
     label: "Ambalaj",
-    description: "Perakende ve toptan sunum biçimi.",
+    description: "Ambalaj malzemesi — düzenleme Lojistik sekmesinde.",
   },
   {
     id: "cesit-ozellikleri",
@@ -414,8 +412,8 @@ export default async function ProductDetailPage({
       fillTitle: product.media.length > 0 ? `${product.media.length} görsel` : "Görsel yok",
     },
     ambalaj: {
-      fill: fillOf(packagingFilled, 4),
-      fillTitle: `${packagingFilled} / 4 alan dolu · üç alanın API karşılığı henüz yok`,
+      fill: fillOf(packagingFilled, 1),
+      fillTitle: packagingFilled ? "Ambalaj malzemesi girilmiş" : "Ambalaj malzemesi girilmemiş",
     },
     "cesit-ozellikleri": {
       fill: fillOf(specFilled, specValues.length),
@@ -550,10 +548,9 @@ export default async function ProductDetailPage({
           Lojistik hâlâ yalnızca GÖRÜNTÜLÜYOR.
         */}
         <p className="mt-4 rounded border border-border-light bg-surface-subtle px-4 py-2.5 text-[12px] text-text-muted">
-          <span className="font-medium text-text-main">Temel Bilgiler, Metinler, Görseller ve
-          Belgeler</span> sekmeleri kaydediyor.{" "}
-          <span className="font-medium text-text-main">Ambalaj ve Lojistik</span> şimdilik
-          yalnızca görüntülüyor; oradaki alanlar kaydedilmez.
+          <span className="font-medium text-text-main">Temel Bilgiler, Metinler, Görseller, Lojistik ve
+          Belgeler</span> sekmeleri kaydediyor. Çeşit Özellikleri ve Coğrafi İşaret salt okunur
+          referans veridir.
         </p>
 
         <div className="mt-6">
@@ -608,50 +605,23 @@ export default async function ProductDetailPage({
 
             {/* ── AMBALAJ ── */}
             {activeSection === "ambalaj" && (
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                <Field
-                  label="Ambalaj tipi"
-                  htmlFor="packaging-cartonMaterial"
-                  missing={!product.logistics?.cartonMaterial}
-                  note="Kaynak: lojistik kaydındaki koli malzemesi alanı."
-                >
-                  <TextInput
-                    id="packaging-cartonMaterial"
-                    value={product.logistics?.cartonMaterial ?? null}
-                    placeholder="örn. file torba, oluklu mukavva koli"
-                  />
-                </Field>
-
-                <Field
-                  label="File rengi"
-                  htmlFor="packaging-netColor"
-                  note="Veri kaynağı yok: ürün modelinde bu alanın karşılığı henüz tanımlı değil."
-                >
-                  <TextInput
-                    id="packaging-netColor"
-                    value={null}
-                    placeholder="veri kaynağı bekleniyor"
-                  />
-                </Field>
-
-                <Field
-                  label="Kapatma şekli"
-                  htmlFor="packaging-closure"
-                  note="Veri kaynağı yok: ürün modelinde bu alanın karşılığı henüz tanımlı değil."
-                >
-                  <TextInput
-                    id="packaging-closure"
-                    value={null}
-                    placeholder="veri kaynağı bekleniyor"
-                  />
-                </Field>
-
-                <ToggleField
-                  label="Perakende etiketi"
-                  id="packaging-retailLabel"
-                  checked={false}
-                  description="Veri kaynağı yok — anahtar kapalı başlar, bu bir kayıt değeri değildir."
-                />
+              <div className="space-y-4 text-[13px] text-text-main">
+                <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div>
+                    <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-text-muted">
+                      Koli / ambalaj malzemesi
+                    </dt>
+                    <dd className="mt-1">
+                      {product.logistics?.cartonMaterial ?? <EmptyValue hint="Girilmemiş" />}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="rounded border border-border-light bg-surface-subtle px-4 py-2.5 text-[12px] leading-6 text-text-muted">
+                  Ambalaj malzemesi <a href={sectionHref("lojistik")} className="font-medium text-sage-deep underline underline-offset-2">Lojistik</a>{" "}
+                  sekmesinden düzenlenir (aynı alan). File rengi, kapatma şekli ve perakende etiketi
+                  için ürün modelinde henüz alan yok; önceden burada kutu olarak duruyorlardı ama
+                  yazılanlar hiçbir yere kaydedilmiyordu.
+                </p>
               </div>
             )}
 
@@ -669,9 +639,18 @@ export default async function ProductDetailPage({
                   <MissingCountBadge count={missingLogistics} />
                 </div>
 
-                <LogisticsSection
+                <LogisticsForm
+                  productId={product.id}
                   logistics={product.logistics}
+                  canWrite={canWriteCatalog}
+                />
+
+                <ContainerSummaryCard logistics={product.logistics} />
+
+                <HsCodeEditor
+                  productId={product.id}
                   hsCodes={product.hsCodes}
+                  canWrite={canWriteCatalog}
                 />
               </div>
             )}
