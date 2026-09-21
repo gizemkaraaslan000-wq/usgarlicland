@@ -30,6 +30,14 @@ import { getPublicTeam, type PublicTeamMember } from "@/lib/public-api";
  * DOĞRULANABİLİR SAYILAR bu sayfada YAZILMAZ — böyle bir değer gerekiyorsa
  * `/api/public/company` ucundan gelir ya da hiç gösterilmez.
  *
+ * ── KASA "HAKKIMIZDA" MODÜLÜ BİLİNÇLİ OLARAK KURULMADI (21.09.2026) ───────
+ * Kasa Hakkimizda §1: "Ayrı modül olmasının tek gerekçesi gömme yeteneği.
+ * Gömme gerekmiyorsa bu modülü kurma, serbest sayfa yeterli." Kullanıcı
+ * kararıyla kurulmadı: bu sayfanın metinleri Çeviriler'den dört dilde
+ * yönetiliyor, ekip bölümü zaten gömülü. `Pages`/`PageSections` tablolarının
+ * boş olması bu yüzden bir eksik DEĞİL. Misyon/Tarihçe gibi ek kurumsal
+ * sayfalar gerekirse Serbest Sayfalar (/admin/pages) ile yazılır.
+ *
  * ⚠ `.admin-surface` sınıfı bu ağaçta ASLA kullanılmaz: o sınıf h1–h4'ü Inter'a
  * çevirir, public sitenin başlıkları Fraunces olmalıdır (globals.css base katmanı).
  *
