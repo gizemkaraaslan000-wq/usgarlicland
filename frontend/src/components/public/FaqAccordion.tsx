@@ -1,4 +1,5 @@
 import type { PublicFaqItem } from "@/lib/public-api";
+import { FaqHashOpener } from "./FaqHashOpener";
 
 /**
  * SSS akordeonu.
@@ -14,8 +15,9 @@ import type { PublicFaqItem } from "@/lib/public-api";
  *
  * ── ÇAPA (§4.5) ──────────────────────────────────────────────────────────
  * Her sorunun kendi kimliği var: `#soru-<slug>`. Destek ekibi tek bir soruya
- * bağlantı verebilir. `target:open` ile çapayla gelinen soru AÇIK başlar —
- * CSS ile, JavaScript'siz.
+ * bağlantı verebilir. Çapayla gelinen soruyu FaqHashOpener açar: CSS
+ * `open` özniteliğini değiştiremez (önceki `target:[&]:open` sınıfı hiçbir
+ * şey yapmıyordu — soruya kayıyor ama kapalı bırakıyordu).
  *
  * ── İLK SORU AÇIK (§4.4) ─────────────────────────────────────────────────
  * Sayfa boş görünmesin diye ilki `open` gelir. Kasa "birden fazla açılabilsin"
@@ -25,12 +27,13 @@ import type { PublicFaqItem } from "@/lib/public-api";
 export function FaqAccordion({ items }: { items: PublicFaqItem[] }) {
   return (
     <div className="divide-y divide-border-light border-y border-border-light">
+      <FaqHashOpener />
       {items.map((item, index) => (
         <details
           key={item.slug}
           id={`soru-${item.slug}`}
           open={index === 0}
-          className="group scroll-mt-24 target:[&]:open"
+          className="group scroll-mt-24"
         >
           <summary className="flex cursor-pointer list-none items-start justify-between gap-4 py-5 text-[16px] font-medium text-text-main transition-colors duration-[120ms] hover:text-sage-deep md:text-[17px]">
             <bdi>{item.question}</bdi>

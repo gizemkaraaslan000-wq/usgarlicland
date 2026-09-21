@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { PageHeaderStrip } from "@/components/public/PageHeaderStrip";
 import { cache } from "react";
 import type { Metadata } from "next";
@@ -51,6 +52,11 @@ export default async function FaqPage({
   const t = chrome(lang);
 
   const [items, bundle] = await Promise.all([getPublicFaq(lang), loadBundle(lang)]);
+
+  // Kasa SSS §3/§14: "Hiç soru yoksa sayfa gizlenir." Boş bir SSS sayfası
+  // hem ziyaretçiye hem arama motoruna değersiz; 404. Uç yanıt vermezse
+  // (null) hata mesajı kalır — o geçici bir durum, sayfa yok değil.
+  if (items !== null && items.length === 0) notFound();
   const tr = translator(bundle);
 
   return (
@@ -86,8 +92,6 @@ export default async function FaqPage({
         <div className="mx-auto max-w-[900px]">
           {items === null ? (
             <LoadFailure tr={tr} />
-          ) : items.length === 0 ? (
-            <EmptyState tr={tr} />
           ) : (
             <>
               <FaqAccordion items={items} />
@@ -146,15 +150,3 @@ function LoadFailure({ tr }: { tr: Tr }) {
   );
 }
 
-function EmptyState({ tr }: { tr: Tr }) {
-  return (
-    <p className="rounded border border-border-light bg-card p-5 text-[14px] leading-6 text-text-muted">
-      <bdi>
-        {tr(
-          "faq.empty",
-          "Bu dilde henüz yayımlanmış soru yok. Sorularınızı iletişim formundan iletebilirsiniz.",
-        )}
-      </bdi>
-    </p>
-  );
-}

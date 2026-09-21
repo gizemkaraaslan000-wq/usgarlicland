@@ -37,6 +37,8 @@ public class PublicContentController(
     /// Sık sorulan sorular. `onlyHome=true` ana sayfa şeridi için seçilmişleri verir.
     /// Sayfalama YOK: kasa §7, SSS listesi tek sayfada okunur.
     /// </summary>
+    private const int HomeFaqLimit = 6;
+
     [HttpGet("faq")]
     [ProducesResponseType(typeof(IReadOnlyList<PublicFaqItemDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<PublicFaqItemDto>>> GetFaq(
@@ -52,19 +54,28 @@ public class PublicContentController(
             .Select(x => new { x.Id, x.Slug })
             .ToListAsync(ct);
 
-        var text = await translations.ResolvePublishedAsync("FaqItem", languageId, fallbackId, ct);
+        /*
+         * SORU VE CEVAP AYNI DİLDEN GELİR.
+         * Önceden her alan kendi başına varsayılana düşüyordu: Almanca sorusu
+         * onaylı, cevabı onaysız bir madde "Almanca soru + Türkçe cevap" olarak
+         * çıkıyordu (FAQPage yapılandırılmış verisi de öyle). Artık çift ya
+         * istenen dilde TAM, ya varsayılan dilde TAM; ikisi de değilse düşer.
+         */
+        var requested = await translations.ResolvePublishedAsync("FaqItem", languageId, languageId, ct);
+        var fallback = languageId == fallbackId
+            ? requested
+            : await translations.ResolvePublishedAsync("FaqItem", fallbackId, fallbackId, ct);
 
-        // Soru VEYA cevap çözülemediyse satır düşer: yarım bir akordeon,
-        // ziyaretçiye cevabı olmayan bir soru göstermek demektir.
+        PublicFaqItemDto? Pair(Dictionary<(int, string), string> text, int id, string slug) =>
+            text.TryGetValue((id, "Question"), out var q) && text.TryGetValue((id, "Answer"), out var a)
+                ? new PublicFaqItemDto(slug, q, a)
+                : null;
+
         var result = items
-            .Select(x => new
-            {
-                x.Slug,
-                Question = text.GetValueOrDefault((x.Id, "Question")),
-                Answer = text.GetValueOrDefault((x.Id, "Answer")),
-            })
-            .Where(x => x.Question is not null && x.Answer is not null)
-            .Select(x => new PublicFaqItemDto(x.Slug, x.Question!, x.Answer!))
+            .Select(x => Pair(requested, x.Id, x.Slug) ?? Pair(fallback, x.Id, x.Slug))
+            .OfType<PublicFaqItemDto>()
+            // Kasa §7 vitrin "limite göre": ana sayfa şeridi uzun bir listeye dönmesin.
+            .Take(onlyHome ? HomeFaqLimit : int.MaxValue)
             .ToList();
 
         return Ok(result);
