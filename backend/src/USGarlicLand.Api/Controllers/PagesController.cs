@@ -11,6 +11,7 @@ using USGarlicLand.Domain.Enums;
 using USGarlicLand.Infrastructure.Data;
 using USGarlicLand.Infrastructure.Identity;
 using USGarlicLand.Infrastructure.Localization;
+using USGarlicLand.Infrastructure.Storage;
 
 namespace USGarlicLand.Api.Controllers;
 
@@ -42,6 +43,7 @@ public class PagesController(
     EntityTranslationService translations,
     ICurrentUserProvider currentUser,
     IStorageService storage,
+    IMediaUsageTracker mediaUsage,
     MenuCache menuCache) : ControllerBase
 {
     private const string PageEntity = "Page";
@@ -140,6 +142,9 @@ public class PagesController(
         await WriteTextsAsync(page, texts, ct);
         await db.SaveChangesAsync(ct);
 
+        if (page.HeroMediaAssetId is { } heroId)
+            await mediaUsage.RecalculateAsync([heroId], ct);
+
         return Created($"/api/pages/{page.Id}", new { page.Id, page.Slug });
     }
 
@@ -187,6 +192,9 @@ public class PagesController(
 
         var wasPublished = page.Status == PageStatus.Published;
 
+        // Eski ve yeni şerit görseli: bağı kopanın "kullanılıyor" bayrağı da tazelenmeli.
+        int[] touchedMedia = [.. new[] { page.HeroMediaAssetId, request.HeroMediaAssetId }.OfType<int>().Distinct()];
+
         page.Slug = slug;
         page.InternalName = request.InternalName.Trim();
         page.Status = request.Status;
@@ -204,6 +212,7 @@ public class PagesController(
         if (changed) page.ContentUpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
+        await mediaUsage.RecalculateAsync(touchedMedia, ct);
 
         /*
          * MENÜ ÖNBELLEĞİ GEÇERSİZ KILINIR.
@@ -287,6 +296,9 @@ public class PagesController(
         page.DeletedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
+
+        if (page.HeroMediaAssetId is { } deletedHero)
+            await mediaUsage.RecalculateAsync([deletedHero], ct);
 
         // Silinen sayfaya bağlantı kalmamış olmalı (yukarıda 409 verdik),
         // yine de menü önbelleği tazelenir: ucuz ve yanlış olamaz.

@@ -24,6 +24,16 @@ public class MediaAsset : BaseEntity, ISoftDeletable
     public int? Width { get; set; }
     public int? Height { get; set; }
 
+    /// <summary>
+    /// Önizleme (küçük boyut) — yalnızca görseller için, yükleme anında
+    /// üretilir. Null ise görsel zaten küçüktür ya da üretim başarısız oldu;
+    /// her iki durumda da orijinal kullanılır. Büyük boyut orijinalin
+    /// kendisidir (kasa Belgeler §4.3, §9).
+    /// </summary>
+    public string? ThumbnailStoragePath { get; set; }
+    public int? ThumbnailWidth { get; set; }
+    public int? ThumbnailHeight { get; set; }
+
     /// <summary>PDF sayfa sayısı — UI'da "PDF · 3 sayfa".</summary>
     public int? PageCount { get; set; }
 

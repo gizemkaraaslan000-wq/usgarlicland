@@ -4,17 +4,24 @@ import Link from "next/link";
 import { PublicShell } from "@/components/public/PublicShell";
 import {
   chrome,
-  formatDateOnly,
   resolveLocale,
   withLang,
   type LocaleCode,
 } from "@/lib/locale";
 import {
-  assetUrl,
+  getPublicCertificates,
   getPublicCompany,
-  type PublicCertificate,
   type PublicProcessStep,
 } from "@/lib/public-api";
+import {
+  CERTIFICATE_LABEL_KEYS,
+  certificateLabels,
+  toCertificateViews,
+} from "@/lib/certificates";
+import {
+  CertificateGallery,
+  type CertificateView,
+} from "@/components/public/CertificateGallery";
 import { getTranslations, hasUntranslated, translator } from "@/lib/translations";
 
 /**
@@ -24,7 +31,7 @@ import { getTranslations, hasUntranslated, translator } from "@/lib/translations
  * PublicShell'de verilir (gerekçe: `(public)/layout.tsx` başındaki not).
  *
  * ⚠ DÜRÜSTLÜK SINIRI — bu sayfa kalite İDDİASI değil, kalite YÖNTEMİ anlatır:
- *  • Sertifikalar `/api/public/company` ucundan gelir ve backend yalnızca
+ *  • Sertifikalar `/api/public/certificates` ucundan gelir ve backend yalnızca
  *    DOĞRULANMIŞ + taraması yüklenmiş kayıtları yayınlar. Liste boşsa bölümde
  *    dürüst bir satır çıkar; sertifika adı ya da numarası UYDURULMAZ.
  *  • Üretim döngüsü adımları da API'den gelir; kayıt yoksa bölüm hiç çizilmez.
@@ -84,13 +91,14 @@ export default async function QualityPage({
   const t = chrome(lang);
 
   // Firma verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
-  const [company, bundle] = await Promise.all([
+  const [company, certificateList, bundle] = await Promise.all([
     getPublicCompany(),
+    getPublicCertificates(),
     loadBundle(lang),
   ]);
 
   const steps = company?.processSteps ?? [];
-  const certificates = company?.certificates ?? [];
+  const certificates = toCertificateViews(certificateList ?? [], lang);
 
   const tr = translator(bundle);
 
@@ -212,8 +220,8 @@ const QUALITY_KEYS = [
   "quality.certificates.empty",
   "quality.certificate.number.label",
   "quality.certificate.issuer.label",
-  "quality.certificate.validity.label",
-  "quality.certificate.view",
+  "quality.certificates.all",
+  ...CERTIFICATE_LABEL_KEYS,
   "quality.export.eyebrow",
   "quality.export.heading",
   "quality.export.body1",
@@ -294,15 +302,23 @@ function ProcessSection({ steps, tr }: { steps: PublicProcessStep[]; tr: Tr }) {
 
 /* ═══════════════════ 2 · Sertifikalar (API) ═══════════════════ */
 
+/**
+ * Kasa Belgeler §3: "hiç yayında belge yoksa alan GİZLENİR." Önceden burada
+ * boş durum satırı çıkıyordu; o satır artık /belgeler sayfasında — orası
+ * adresle doğrudan açılabildiği için boş kalmamalı, bu sayfa ise belge
+ * olmadan da eksiksiz bir anlatı.
+ */
 function CertificateSection({
   lang,
   certificates,
   tr,
 }: {
   lang: LocaleCode;
-  certificates: PublicCertificate[];
+  certificates: CertificateView[];
   tr: Tr;
 }) {
+  if (certificates.length === 0) return null;
+
   return (
     <section className="bg-canvas px-6 py-20 md:py-24">
       <div className="mx-auto max-w-[1440px]">
@@ -326,114 +342,18 @@ function CertificateSection({
           </bdi>
         </p>
 
-        {certificates.length > 0 ? (
-          <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {certificates.map((certificate) => (
-              <CertificateCard
-                key={`${certificate.name}-${certificate.certificateNumber ?? "yok"}`}
-                lang={lang}
-                certificate={certificate}
-                tr={tr}
-              />
-            ))}
-          </div>
-        ) : (
-          /* Liste boş VEYA firma kaydı okunamadı — ikisi de aynı dürüst satır. */
-          <div className="mt-12 rounded border border-dashed border-border-light bg-surface-subtle p-8">
-            <p className="max-w-[62ch] text-[14px] leading-6 text-text-muted">
-              <bdi>
-                {tr(
-                  "quality.certificates.empty",
-                  "Yayınlanabilir belge kaydı şu anda görüntülenemiyor. Belgelerin güncel hâli talep üzerine, teklif yazışması sırasında paylaşılır.",
-                )}
-              </bdi>
-            </p>
-          </div>
-        )}
+        <div className="mt-12">
+          <CertificateGallery certificates={certificates} labels={certificateLabels(tr)} />
+        </div>
+
+        <Link
+          href={withLang("/belgeler", lang)}
+          className="mt-10 inline-flex items-center rounded border border-border-light px-5 py-2.5 text-[13px] font-semibold text-text-main transition-colors duration-[120ms] ease-out hover:bg-surface-subtle"
+        >
+          <bdi>{tr("quality.certificates.all", "Tüm belgeler")}</bdi>
+        </Link>
       </div>
     </section>
-  );
-}
-
-function CertificateCard({
-  lang,
-  certificate,
-  tr,
-}: {
-  lang: LocaleCode;
-  certificate: PublicCertificate;
-  tr: Tr;
-}) {
-  const validUntil = formatDateOnly(certificate.validUntil, lang);
-
-  return (
-    <article className="flex flex-col rounded border border-border-light bg-card p-6">
-      <h3 className="text-[17px] font-semibold text-text-main">
-        <bdi>{certificate.name}</bdi>
-      </h3>
-
-      {certificate.standard ? (
-        <p className="mt-1 text-[13px] text-text-muted">
-          <bdi>{certificate.standard}</bdi>
-        </p>
-      ) : null}
-
-      <span aria-hidden="true" className="mt-4 block h-px w-full bg-gold-accent/50" />
-
-      <dl className="mt-4 space-y-2 text-[13px] leading-5">
-        {/* Değerler API'den gelir ve çevrilmez; yalnızca ETİKETLER çeviri anahtarına bağlıdır. */}
-        <CertificateRow
-          label={tr("quality.certificate.number.label", "Belge No")}
-          value={certificate.certificateNumber}
-          mono
-        />
-        <CertificateRow
-          label={tr("quality.certificate.issuer.label", "Veren Kurum")}
-          value={certificate.issuingBody}
-        />
-        <CertificateRow
-          label={tr("quality.certificate.validity.label", "Geçerlilik")}
-          value={validUntil}
-          mono
-        />
-      </dl>
-
-      {certificate.scanUrl ? (
-        <a
-          href={assetUrl(certificate.scanUrl)}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="mt-6 inline-flex w-fit items-center rounded border border-border-light px-4 py-2 text-[13px] font-medium text-text-main transition-colors duration-[120ms] ease-out hover:bg-surface-subtle"
-        >
-          <bdi>{tr("quality.certificate.view", "Belgeyi görüntüleyin")}</bdi>
-        </a>
-      ) : null}
-    </article>
-  );
-}
-
-function CertificateRow({
-  label,
-  value,
-  mono = false,
-}: {
-  label: string;
-  value: string | null;
-  mono?: boolean;
-}) {
-  // Alan boşsa satır HİÇ çizilmez — "—" bile yazılmaz, çünkü o da bir iddiadır.
-  if (!value) return null;
-
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <dt className="text-[12px] uppercase tracking-[0.06em] text-text-muted">
-        <bdi>{label}</bdi>
-      </dt>
-      {/* Sınıf B — belge numarası ve tarih rakamla başlar; yön SABİTLENİR. */}
-      <dd className={`text-end text-text-main ${mono ? "font-mono" : "font-medium"}`}>
-        {mono ? <bdi dir="ltr">{value}</bdi> : <bdi>{value}</bdi>}
-      </dd>
-    </div>
   );
 }
 

@@ -68,8 +68,22 @@ public class CompanyCertificate : BaseEntity
     public DateOnly? ValidFrom { get; set; }
     public DateOnly? ValidUntil { get; set; }
 
-    /// <summary>Sertifika taraması (PDF). Yüklenmeden public sitede gösterilmez.</summary>
+    /// <summary>
+    /// Sertifika taramasının GÖRSELİ. Yüklenmeden public sitede gösterilmez.
+    ///
+    /// Önceden notu "(PDF)" diyordu ama hiçbir kayıtta dolu değildi. Kasa
+    /// Belgeler §2 görseli zorunlu, PDF'i ayrı ve isteğe bağlı alan olarak
+    /// tanımlıyor: şerit ve ışık kutusu görsel ister; PDF'ten görsel üretmek
+    /// ayrı bir işleyici (PDF render) gerektirir. Bu alan artık yalnızca
+    /// MediaType.Image kabul eder; PDF <see cref="DocumentMediaAssetId"/>'de.
+    /// </summary>
     public int? ScanMediaAssetId { get; set; }
+
+    /// <summary>
+    /// Belgenin indirilebilir PDF hâli — isteğe bağlı (kasa §15 "Ekle").
+    /// Private depodadır; public indirme yalnızca yayındaki belge için açılır.
+    /// </summary>
+    public int? DocumentMediaAssetId { get; set; }
 
     /// <summary>Müşteri tarafından yazılı olarak beyan edildi mi.</summary>
     public bool IsVerified { get; set; }
@@ -81,6 +95,7 @@ public class CompanyCertificate : BaseEntity
     public bool IsActive { get; set; } = true;
 
     public MediaAsset? ScanMediaAsset { get; set; }
+    public MediaAsset? DocumentMediaAsset { get; set; }
 }
 
 /// <summary>Sistem tercihleri — tekil kayıt (Id = 1). Kaynak: Ayarlar "Diller ve Bölge".</summary>

@@ -39,6 +39,7 @@ public static class ReservedSlugs
         "foto-galeri", "galeri", "gallery",
         "video-galeri", "video", "videolar", "videos",
         "bulten", "newsletter",
+        "belgeler", "certificates", "sertifikalar",
 
         // Uygulama yolları — sayfa buralara yazılamaz
         "admin", "api", "_next", "uploads",

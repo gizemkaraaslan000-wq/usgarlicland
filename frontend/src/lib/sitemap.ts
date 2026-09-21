@@ -61,6 +61,9 @@ const STATIC_ROUTES: { path: string; section?: SectionKey | "all" }[] = [
   { path: "/e-katalog", section: "catalogs" },
   { path: "/about" },
   { path: "/quality" },
+  // Kasa Belgeler §9: güven unsuru, indekslenmesi istenir. Tarih kaynağı yok;
+  // lastModified uydurulmaz.
+  { path: "/belgeler" },
   { path: "/taskopru" },
   { path: "/contact" },
   // Teklif formu: sepet/ödeme değil, alıcının girdiği bir iniş sayfası.

@@ -11,6 +11,7 @@ using USGarlicLand.Domain.Enums;
 using USGarlicLand.Infrastructure.Data;
 using USGarlicLand.Infrastructure.Identity;
 using USGarlicLand.Infrastructure.Localization;
+using USGarlicLand.Infrastructure.Storage;
 
 namespace USGarlicLand.Api.Controllers;
 
@@ -38,6 +39,7 @@ public class CategoriesController(
     IStorageService storage,
     EntityTranslationService translations,
     ICurrentUserProvider currentUser,
+    IMediaUsageTracker mediaUsage,
     CategoryCache cache) : ControllerBase
 {
     private const string CategoryEntity = "Category";
@@ -177,6 +179,9 @@ public class CategoriesController(
         await WriteTextsAsync(category, texts, ct);
         await db.SaveChangesAsync(ct);
 
+        if (category.CoverMediaAssetId is { } coverId)
+            await mediaUsage.RecalculateAsync([coverId], ct);
+
         cache.Invalidate();
         return Created($"/api/categories/{category.Id}", new { category.Id, category.Slug });
     }
@@ -200,6 +205,9 @@ public class CategoriesController(
         var slug = await ResolveSlugAsync(request, texts, id, ct);
         if (slug is null) return ValidationProblem(ModelState);
 
+        // Eski ve yeni kapak: bağı kopanın "kullanılıyor" bayrağı da tazelenmeli.
+        int[] touchedMedia = [.. new[] { category.CoverMediaAssetId, request.CoverMediaAssetId }.OfType<int>().Distinct()];
+
         category.Slug = slug;
         category.ParentCategoryId = request.ParentCategoryId;
         category.IconName = NullIfBlank(request.IconName);
@@ -211,6 +219,7 @@ public class CategoriesController(
 
         await WriteTextsAsync(category, texts, ct);
         await db.SaveChangesAsync(ct);
+        await mediaUsage.RecalculateAsync(touchedMedia, ct);
 
         cache.Invalidate();
         return NoContent();
@@ -329,6 +338,9 @@ public class CategoriesController(
         category.DeletedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
+
+        if (category.CoverMediaAssetId is { } deletedCover)
+            await mediaUsage.RecalculateAsync([deletedCover], ct);
 
         cache.Invalidate();
         return NoContent();

@@ -295,6 +295,7 @@ builder.Services.AddScoped<EntityTranslationService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.MenuCache>();
 builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.CategoryCache>();
+builder.Services.AddSingleton<USGarlicLand.Api.Infrastructure.CertificateCache>();
 
 // ─────────────────────────────── Dosya deposu ───────────────────────────────
 
@@ -311,6 +312,8 @@ builder.Services.PostConfigure<LocalStorageOptions>(o =>
 // Buluta taşırken DEĞİŞECEK TEK SATIR: S3StorageService veya AzureBlobStorageService.
 builder.Services.AddSingleton<IStorageService, LocalFileStorageService>();
 builder.Services.AddScoped<IMediaUsageTracker, MediaUsageTracker>();
+builder.Services.AddSingleton<IImageVariantService, SkiaImageVariantService>();
+builder.Services.AddScoped<MediaAssetFiles>();
 
 // Yükleme boyutu: en büyük izinli dosya (15 MB görsel) + çokparçalı form payı.
 builder.Services.Configure<FormOptions>(o =>

@@ -28,7 +28,7 @@ namespace USGarlicLand.Api.Controllers;
 ///  4. ProductLogistics: dokuz zorunlu alan tamamlanmadan HİÇBİRİ dönmez.
 ///     Yarım bir yükleme tablosu alıcıyı yanlış hesaba götürür.
 ///  5. CompanyCertificate: IsVerified = true VE taraması yüklenmiş olmalı.
-///     Belgesiz sertifika numarası yayınlanmaz.
+///     Belgesiz sertifika numarası yayınlanmaz. (Uç: PublicCertificatesController.)
 ///  6. ProductDocument: YALNIZCA IsPubliclyDownloadable ve güncel sürüm.
 ///  7. Çeviri: YALNIZCA Approved. Taslak/güncel değil çeviri siteye çıkmaz.
 ///     Bu kural iki yerde geçerlidir: ürün adları (ResolveProductNamesAsync) VE
@@ -259,16 +259,7 @@ public class PublicCatalogController(
                 g.RegistrationNumber, g.RegistrationDate, g.ProductGroup, g.Province, g.Applicant))
             .FirstOrDefaultAsync(ct);
 
-        // Kural 5: doğrulanmış VE taraması yüklenmiş sertifikalar.
-        var certificates = await db.CompanyCertificates.AsNoTracking()
-            .Where(c => c.IsActive && c.IsVerified && c.ScanMediaAssetId != null)
-            .OrderBy(c => c.SortOrder)
-            .Select(c => new
-            {
-                c.Name, c.Standard, c.CertificateNumber, c.IssuingBody, c.ValidUntil,
-                ScanPath = c.ScanMediaAsset!.StoragePath,
-            })
-            .ToListAsync(ct);
+        // Kural 5 (sertifikalar) PublicCertificatesController'a taşındı.
 
         var steps = await db.ProcessSteps.AsNoTracking()
             .Where(s => s.IsActive)
@@ -288,9 +279,6 @@ public class PublicCatalogController(
             company.Latitude,
             company.Longitude,
             gi,
-            certificates.Select(c => new PublicCertificateDto(
-                c.Name, c.Standard, c.CertificateNumber, c.IssuingBody, c.ValidUntil,
-                storage.GetPublicUrl(c.ScanPath))).ToList(),
             steps));
     }
 

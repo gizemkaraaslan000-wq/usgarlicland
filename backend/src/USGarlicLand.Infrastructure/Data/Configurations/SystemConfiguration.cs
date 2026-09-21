@@ -143,6 +143,7 @@ public class MediaAssetConfiguration : IEntityTypeConfiguration<MediaAsset>
         e.Property(x => x.MimeType).HasMaxLength(100).IsRequired();
         e.Property(x => x.Hash).HasMaxLength(64);
         e.Property(x => x.Title).HasMaxLength(200);
+        e.Property(x => x.ThumbnailStoragePath).HasMaxLength(500);
 
         // Mükerrer yükleme engeli
         e.HasIndex(x => x.Hash).IsUnique().HasFilter("[Hash] IS NOT NULL AND [IsDeleted] = 0");
@@ -506,8 +507,14 @@ public class CompanyCertificateConfiguration : IEntityTypeConfiguration<CompanyC
 
         e.HasIndex(x => x.CertificateNumber).IsUnique().HasFilter("[CertificateNumber] IS NOT NULL");
 
+        // Kasa Belgeler §10: yayın filtresi + sıralama.
+        e.HasIndex(x => new { x.IsActive, x.SortOrder });
+
         e.HasOne(x => x.ScanMediaAsset).WithMany()
             .HasForeignKey(x => x.ScanMediaAssetId).OnDelete(DeleteBehavior.Restrict);
+
+        e.HasOne(x => x.DocumentMediaAsset).WithMany()
+            .HasForeignKey(x => x.DocumentMediaAssetId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

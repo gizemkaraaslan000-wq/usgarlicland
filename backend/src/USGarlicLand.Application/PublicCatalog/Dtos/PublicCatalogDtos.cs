@@ -135,18 +135,10 @@ public record PublicGeographicalIndicationDto(
     string Applicant);
 
 /// <summary>
-/// Firma sertifikası. YAYIN KURALI: IsVerified = true VE taraması yüklenmiş
-/// olmalı. Belgesi olmayan bir sertifika numarası yayınlanmaz — GlobalG.A.P.
-/// numaraları alıcı tarafından herkese açık veritabanından doğrulanabilir.
+/// Sertifikalar bu sözleşmeden ÇIKTI (kasa Belgeler §8): kendi uçları var,
+/// <c>/api/public/certificates</c>. Aynı liste iki uçtan dönseydi yayın
+/// kuralı iki yerde yazılır ve er ya da geç ayrışırdı.
 /// </summary>
-public record PublicCertificateDto(
-    string Name,
-    string? Standard,
-    string? CertificateNumber,
-    string? IssuingBody,
-    DateOnly? ValidUntil,
-    string? ScanUrl);
-
 public record PublicCompanyDto(
     string DisplayName,
     string? AddressLine,
@@ -159,7 +151,6 @@ public record PublicCompanyDto(
     decimal? Latitude,
     decimal? Longitude,
     PublicGeographicalIndicationDto? GeographicalIndication,
-    IReadOnlyList<PublicCertificateDto> Certificates,
     IReadOnlyList<PublicProcessStepDto> ProcessSteps);
 
 public record PublicProcessStepDto(int StepNumber, string Slug, string? IconName);

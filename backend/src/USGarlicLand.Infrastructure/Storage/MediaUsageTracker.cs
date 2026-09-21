@@ -91,9 +91,18 @@ public class MediaUsageTracker(AppDbContext db) : IMediaUsageTracker
         await Collect(db.TeamMembers.Select(x => x.PhotoMediaAssetId));
         await Collect(db.Users.Select(x => x.AvatarMediaAssetId));
         await Collect(db.CompanyCertificates.Select(x => x.ScanMediaAssetId));
+        await Collect(db.CompanyCertificates.Select(x => x.DocumentMediaAssetId));
         await Collect(db.CompanySettings.Select(x => x.LogoMediaAssetId));
         await Collect(db.GeographicalIndications.Select(x => x.CertificateMediaAssetId));
         await Collect(db.TranslationKeys.Select(x => x.ContextMediaAssetId));
+
+        // Katalog/Galeri ve Videolar bu listeye eklenmeden kurulmuştu (21.09.2026'da
+        // fark edildi): kullanımdaki kapaklar "kullanılmıyor" görünüyordu.
+        await Collect(db.Catalogs.Select(x => (int?)x.CoverMediaAssetId));
+        await Collect(db.Catalogs.Select(x => x.FileMediaAssetId));
+        await Collect(db.PhotoAlbums.Select(x => x.CoverMediaAssetId));
+        await Collect(db.AlbumPhotos.Select(x => (int?)x.MediaAssetId));
+        await Collect(db.Videos.Select(x => x.ThumbnailMediaAssetId));
 
         // MediaAssetAltText ve MediaAssetTag bilerek YOK: bunlar medyanın kendi alt
         // kayıtlarıdır, başka bir yerde kullanıldığı anlamına gelmez. Sayılsalardı

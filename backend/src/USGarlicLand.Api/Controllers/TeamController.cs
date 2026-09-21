@@ -36,6 +36,7 @@ public class TeamController(
     AppDbContext db,
     IStorageService storage,
     EntityTranslationService translations,
+    MediaAssetFiles files,
     IMediaUsageTracker mediaUsage,
     ICurrentUserProvider currentUser) : ControllerBase
 {
@@ -128,6 +129,9 @@ public class TeamController(
 
         await db.SaveChangesAsync(ct);
 
+        if (member.PhotoMediaAssetId is { } photoId)
+            await mediaUsage.RecalculateAsync([photoId], ct);
+
         return Created($"/api/team/{member.Id}", new { member.Id });
     }
 
@@ -152,6 +156,9 @@ public class TeamController(
 
         if (!await ValidatePhotoAsync(request.PhotoMediaAssetId, ct)) return ValidationProblem(ModelState);
 
+        // Eski ve yeni portre: bağı kopanın da "kullanılıyor" bayrağı tazelenmeli.
+        int[] touched = [.. new[] { member.PhotoMediaAssetId, request.PhotoMediaAssetId }.OfType<int>().Distinct()];
+
         member.FullName = request.FullName.Trim();
         member.PhotoMediaAssetId = request.PhotoMediaAssetId;
         member.Email = NullIfBlank(request.Email);
@@ -162,6 +169,8 @@ public class TeamController(
         WriteLinks(id, links, member.SocialLinks.ToList());
 
         await db.SaveChangesAsync(ct);
+        await mediaUsage.RecalculateAsync(touched, ct);
+
         return NoContent();
     }
 
@@ -224,22 +233,9 @@ public class TeamController(
 
         if (photoId is null) return Ok(new TeamDeleteResultDto(false, false));
 
-        // Sayım kişi silindikten SONRA yapılır; önce yapılsaydı kişinin kendi
-        // bağı sayılır ve dosya hiçbir zaman silinemezdi.
-        var stillUsed = await mediaUsage.CountUsagesAsync(photoId.Value, ct) > 0;
-        if (stillUsed) return Ok(new TeamDeleteResultDto(true, false));
-
-        var asset = await db.MediaAssets.FirstOrDefaultAsync(m => m.Id == photoId, ct);
-        if (asset is null) return Ok(new TeamDeleteResultDto(true, false));
-
-        var storagePath = asset.StoragePath;
-
-        db.MediaAssets.Remove(asset);
-        await db.SaveChangesAsync(ct);
-
-        await storage.DeleteAsync(storagePath, ct);
-
-        return Ok(new TeamDeleteResultDto(true, true));
+        // Sayım kişi silindikten SONRA yapılır (MediaAssetFiles notu).
+        var deleted = await files.DeleteIfUnusedAsync(photoId.Value, ct);
+        return Ok(new TeamDeleteResultDto(true, deleted));
     }
 
     // ═══════════════════════════ Yardımcılar ═══════════════════════════

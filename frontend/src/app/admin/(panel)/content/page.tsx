@@ -110,11 +110,7 @@ const PAGES: PageEntry[] = [
     summary: "Sertifikalar, kalite kontrol süreci ve ihracat kabiliyeti.",
     sources: [
       { label: "Metinler (quality.*)", href: translationsHref("quality.") },
-      {
-        label: "Firma sertifikaları",
-        href: null,
-        note: "CompanyCertificates tablosu — panelden düzenleme ucu henüz yok",
-      },
+      { label: "Firma sertifikaları", href: "/admin/certificates" },
     ],
   },
   {

@@ -17,8 +17,11 @@ import {
   getPublicFaq,
   getPublicFeatures,
   getNewsletterAvailability,
+  getPublicCertificates,
   type PublicGeographicalIndication,
 } from "@/lib/public-api";
+import { CertificateGallery } from "@/components/public/CertificateGallery";
+import { certificateLabels, toCertificateViews } from "@/lib/certificates";
 import {
   CounterStrip,
   FaqTeaser,
@@ -100,7 +103,7 @@ export default async function HomePage({
    * birbirini beklemez. Biri yanıt vermezse `null` döner ve o bölüm hiç
    * basılmaz — sayfanın geri kalanı ayakta kalır.
    */
-  const [company, bundle, features, counters, faq, newsletterAvailable] = await Promise.all([
+  const [company, bundle, features, counters, faq, newsletterAvailable, certificateList] = await Promise.all([
     getPublicCompany(),
     loadBundle(lang),
     getPublicFeatures(lang, true),
@@ -109,6 +112,7 @@ export default async function HomePage({
     // Kasa E-Bulten §4.1: çift onay e-posta gerektiriyor. Gönderim
     // yapılandırılmamışsa blok hiç çizilmez.
     getNewsletterAvailability(),
+    getPublicCertificates(),
   ]);
 
   const gi = company?.geographicalIndication ?? null;
@@ -142,6 +146,7 @@ export default async function HomePage({
         <GeographicalIndicationSection lang={lang} gi={gi} tr={tr} />
         <FeatureGrid items={features ?? []} tr={tr} />
         <WhyUsSection steps={steps} tr={tr} />
+        <CertificateStrip certificates={certificateList ?? []} lang={lang} tr={tr} />
         <CounterStrip items={counters ?? []} lang={lang} tr={tr} />
         <FaqTeaser items={faq ?? []} lang={lang} tr={tr} />
 
@@ -162,6 +167,63 @@ export default async function HomePage({
 
 /** `translator()` çıktısı: (anahtar, koddaki Türkçe) → gösterilecek metin. */
 type Tr = (key: string, kodIcindekiTurkce: string) => string;
+
+/* ═══════════════════════════ Belge şeridi ═══════════════════════════ */
+
+/** Kasa Belgeler §7 "Vitrin ... limite göre". Tümü /belgeler'de. */
+const CERTIFICATE_STRIP_LIMIT = 5;
+
+/**
+ * Belge şeridi — kasa: Belgeler §1, §7.
+ *
+ * Yayında belge yoksa bölüm HİÇ ÇİZİLMEZ (§3). Şu an müşteriden taramalar
+ * bekleniyor; kayıtlar panelde duruyor ama taramasız belge yayınlanmıyor.
+ *
+ * Yerleşim sabit (WhyUs'un altında): kasa §12 [[Modul-Sirasi]] bekliyor,
+ * projede o modül henüz yok.
+ */
+function CertificateStrip({
+  certificates,
+  lang,
+  tr,
+}: {
+  certificates: Parameters<typeof toCertificateViews>[0];
+  lang: LocaleCode;
+  tr: Tr;
+}) {
+  if (certificates.length === 0) return null;
+
+  const views = toCertificateViews(certificates.slice(0, CERTIFICATE_STRIP_LIMIT), lang);
+
+  return (
+    <section className="bg-card px-6 py-16 md:py-20">
+      <div className="mx-auto max-w-[1440px]">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
+              <bdi>{tr("home.certificates.eyebrow", "Belgeler")}</bdi>
+            </p>
+            <span aria-hidden="true" className="mt-3 block h-px w-16 bg-gold-accent" />
+            <h2 className="mt-5 max-w-[26ch] text-[24px] leading-tight font-semibold text-text-main md:text-[30px]">
+              <bdi>{tr("home.certificates.heading", "Taramasıyla birlikte yayınlanan belgeler.")}</bdi>
+            </h2>
+          </div>
+
+          <Link
+            href={withLang("/belgeler", lang)}
+            className="inline-flex items-center rounded border border-border-light px-5 py-2.5 text-[13px] font-semibold text-text-main transition-colors duration-[120ms] ease-out hover:bg-surface-subtle"
+          >
+            <bdi>{tr("quality.certificates.all", "Tüm belgeler")}</bdi>
+          </Link>
+        </div>
+
+        <div className="mt-10">
+          <CertificateGallery certificates={views} labels={certificateLabels(tr)} variant="strip" />
+        </div>
+      </div>
+    </section>
+  );
+}
 
 /* ═══════════════════════════ 1 · HERO ═══════════════════════════ */
 
@@ -552,6 +614,8 @@ const HOME_KEYS = [
   "home.gi.body2",
   "home.whyus.heading",
   ...REASONS.flatMap((r) => [r.titleKey, r.bodyKey]),
+  "home.certificates.eyebrow",
+  "home.certificates.heading",
 ];
 
 function WhyUsSection({

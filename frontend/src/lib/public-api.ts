@@ -157,16 +157,6 @@ export interface PublicProductDetail {
   geographicalIndication: PublicGeographicalIndication | null;
 }
 
-/** Yayın kuralı: doğrulanmış VE taraması yüklenmiş sertifikalar. Boşsa rozet çizilmez. */
-export interface PublicCertificate {
-  name: string;
-  standard: string | null;
-  certificateNumber: string | null;
-  issuingBody: string | null;
-  validUntil: string | null;
-  scanUrl: string | null;
-}
-
 export interface PublicProcessStep {
   stepNumber: number;
   slug: string;
@@ -185,7 +175,7 @@ export interface PublicCompany {
   latitude: number | null;
   longitude: number | null;
   geographicalIndication: PublicGeographicalIndication | null;
-  certificates: PublicCertificate[];
+  /* Sertifikalar bu sözleşmeden çıktı — `getPublicCertificates()`. */
   processSteps: PublicProcessStep[];
 }
 
@@ -707,4 +697,30 @@ export interface PublicTeamMember {
 
 export function getPublicTeam(lang: LocaleCode): Promise<PublicTeamMember[] | null> {
   return publicGet<PublicTeamMember[]>(`/api/public/team?lang=${lang}`);
+}
+
+/* ── Belgeler (kasa: Belgeler) ───────────────────────────────────────────── */
+
+/**
+ * Yayın kuralı backend'de: aktif + müşteri tarafından yazılı beyan edilmiş +
+ * taraması yüklenmiş. Kasa §8: küçük VE büyük adres birlikte döner; dil
+ * parametresi yoktur. Adresler GÖRELİDİR — `assetUrl` ile çözülmeli.
+ */
+export interface PublicCertificate {
+  id: number;
+  name: string;
+  standard: string | null;
+  certificateNumber: string | null;
+  issuingBody: string | null;
+  validUntil: string | null;
+  thumbnailUrl: string;
+  fullUrl: string;
+  fullWidth: number | null;
+  fullHeight: number | null;
+  documentUrl: string | null;
+  sortOrder: number;
+}
+
+export function getPublicCertificates(): Promise<PublicCertificate[] | null> {
+  return publicGet<PublicCertificate[]>("/api/public/certificates");
 }

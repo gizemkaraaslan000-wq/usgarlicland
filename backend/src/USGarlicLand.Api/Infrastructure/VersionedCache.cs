@@ -46,3 +46,9 @@ public sealed class MenuCache(IMemoryCache cache) : VersionedCache(cache, "menu"
 /// TAMAMEN ÖNBELLEKLENMELİ, yazma işleminde geçersiz kılınmalı."
 /// </summary>
 public sealed class CategoryCache(IMemoryCache cache) : VersionedCache(cache, "category");
+
+/// <summary>
+/// Belge listesi — kasa Belgeler §10: "Küçük tablo, nadiren değişir —
+/// tamamen önbelleklenir." Belge VE bağlı medya yazıldığında geçersiz kılınır.
+/// </summary>
+public sealed class CertificateCache(IMemoryCache cache) : VersionedCache(cache, "certificate");

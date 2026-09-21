@@ -314,6 +314,9 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedByUserId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("DocumentMediaAssetId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -360,7 +363,11 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                         .IsUnique()
                         .HasFilter("[CertificateNumber] IS NOT NULL");
 
+                    b.HasIndex("DocumentMediaAssetId");
+
                     b.HasIndex("ScanMediaAssetId");
+
+                    b.HasIndex("IsActive", "SortOrder");
 
                     b.ToTable("CompanyCertificates", (string)null);
                 });
@@ -1052,6 +1059,16 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("ThumbnailHeight")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ThumbnailStoragePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("ThumbnailWidth")
+                        .HasColumnType("int");
 
                     b.Property<string>("Title")
                         .HasMaxLength(200)
@@ -3563,10 +3580,17 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("USGarlicLand.Domain.Entities.CompanyCertificate", b =>
                 {
+                    b.HasOne("USGarlicLand.Domain.Entities.MediaAsset", "DocumentMediaAsset")
+                        .WithMany()
+                        .HasForeignKey("DocumentMediaAssetId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("USGarlicLand.Domain.Entities.MediaAsset", "ScanMediaAsset")
                         .WithMany()
                         .HasForeignKey("ScanMediaAssetId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("DocumentMediaAsset");
 
                     b.Navigation("ScanMediaAsset");
                 });

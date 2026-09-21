@@ -11,6 +11,7 @@ using USGarlicLand.Domain.Entities;
 using USGarlicLand.Domain.Enums;
 using USGarlicLand.Infrastructure.Data;
 using USGarlicLand.Infrastructure.Identity;
+using USGarlicLand.Infrastructure.Storage;
 
 namespace USGarlicLand.Api.Controllers;
 
@@ -35,7 +36,11 @@ namespace USGarlicLand.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Policy = AuthorizationPolicies.AdminPanel)]
-public class MediaController(AppDbContext db, IStorageService storage) : ControllerBase
+public class MediaController(
+    AppDbContext db,
+    IStorageService storage,
+    IImageVariantService variants,
+    MediaAssetFiles files) : ControllerBase
 {
     /// <summary>
     /// İstek gövdesi üst sınırı. UploadPolicy'nin kendi sınırlarından (görsel 15 MB,
@@ -274,10 +279,20 @@ public class MediaController(AppDbContext db, IStorageService storage) : Control
         int? height = null;
         int? pageCount = null;
 
+        ImageVariant? thumbnail = null;
+
         if (kind == UploadKind.Image)
+        {
             (width, height) = TryReadImageDimensions(header.Span);
+
+            // Önizleme yükleme ANINDA üretilir (kasa Belgeler §13). Başarısız
+            // olursa null kalır ve orijinal kullanılır — yükleme düşmez.
+            thumbnail = await variants.CreateThumbnailAsync(stored.StoragePath, ct);
+        }
         else
+        {
             pageCount = await TryReadPdfPageCountAsync(file, ct);
+        }
 
         // 7) Kayıt. MediaType her zaman imzadan türetilen gerçek türdür:
         //    UploadPolicy belge olarak yalnızca PDF'e izin verdiği için Document
@@ -293,6 +308,9 @@ public class MediaController(AppDbContext db, IStorageService storage) : Control
             MediaType = kind == UploadKind.Image ? MediaType.Image : MediaType.Pdf,
             Width = width,
             Height = height,
+            ThumbnailStoragePath = thumbnail?.StoragePath,
+            ThumbnailWidth = thumbnail?.Width,
+            ThumbnailHeight = thumbnail?.Height,
             PageCount = pageCount,
             Hash = stored.Sha256Hash,
 
@@ -526,13 +544,9 @@ public class MediaController(AppDbContext db, IStorageService storage) : Control
             return Conflict(problem);
         }
 
-        var storagePath = asset.StoragePath;
-
         // ISoftDeletable: SaveChanges bu isteği güncellemeye çevirir, satır kalır.
-        db.MediaAssets.Remove(asset);
-        await db.SaveChangesAsync(ct);
-
-        await storage.DeleteAsync(storagePath, ct);
+        // Orijinal VE önizleme dosyası birlikte gider (MediaAssetFiles).
+        await files.DeleteAsync(asset, ct);
 
         return NoContent();
     }
@@ -663,6 +677,40 @@ public class MediaController(AppDbContext db, IStorageService storage) : Control
         usages.AddRange(await db.CompanyCertificates.AsNoTracking()
             .Where(x => x.ScanMediaAssetId == mediaAssetId)
             .Select(x => new MediaUsageDto("CompanyCertificate", x.Id, "Sertifika taraması: " + x.Name))
+            .ToListAsync(ct));
+
+        /*
+         * Katalog/Galeri ve Videolar bu listeye eklenmeden kurulmuştu (21.09.2026'da
+         * fark edildi). Silme soft-delete olduğu için FK Restrict bunu YAKALAMIYOR:
+         * kullanımdaki bir katalog PDF'i, albüm fotoğrafı veya video kapağı
+         * kitaplıktan silinebiliyor, dosya diskten gidiyor ve sitede kırık görsel
+         * ya da 404 veren indirme kalıyordu.
+         */
+        usages.AddRange(await db.Catalogs.AsNoTracking()
+            .Where(x => x.CoverMediaAssetId == mediaAssetId || x.FileMediaAssetId == mediaAssetId)
+            .Select(x => new MediaUsageDto("Catalog", x.Id, "E-katalog: " + x.Slug))
+            .ToListAsync(ct));
+
+        usages.AddRange(await db.PhotoAlbums.AsNoTracking()
+            .Where(x => x.CoverMediaAssetId == mediaAssetId)
+            .Select(x => new MediaUsageDto("PhotoAlbum", x.Id, "Albüm kapağı: " + x.Slug))
+            .ToListAsync(ct));
+
+        usages.AddRange(await db.AlbumPhotos.AsNoTracking()
+            .Where(x => x.MediaAssetId == mediaAssetId)
+            .Select(x => new MediaUsageDto("AlbumPhoto", x.PhotoAlbumId, "Albüm fotoğrafı: " + x.PhotoAlbum.Slug))
+            .ToListAsync(ct));
+
+        usages.AddRange(await db.Videos.AsNoTracking()
+            .Where(x => x.ThumbnailMediaAssetId == mediaAssetId)
+            .Select(x => new MediaUsageDto("Video", x.Id, "Video kapağı: " + x.Slug))
+            .ToListAsync(ct));
+
+        // Silme soft-delete olduğu için FK bunu YAKALAMAZ: listelenmeseydi PDF
+        // kitaplıktan silinir, belge de dosyası olmayan bir kayda işaret ederdi.
+        usages.AddRange(await db.CompanyCertificates.AsNoTracking()
+            .Where(x => x.DocumentMediaAssetId == mediaAssetId)
+            .Select(x => new MediaUsageDto("CompanyCertificate", x.Id, "Sertifika PDF'i: " + x.Name))
             .ToListAsync(ct));
 
         usages.AddRange(await db.CompanySettings.AsNoTracking()

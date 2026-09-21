@@ -37,6 +37,7 @@ const ALLOWED_PREFIXES = [
   "api/newsletter",
   "api/categories",
   "api/team",
+  "api/certificates",
 ];
 
 function isAllowed(path: string): boolean {

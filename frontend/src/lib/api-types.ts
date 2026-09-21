@@ -1320,3 +1320,50 @@ export interface UpsertTeamMemberBody {
   /** Kasa §6: sosyal bağlantılar kişi formunun İÇİNDE, aynı istekte. */
   socialLinks: { platform: SocialPlatform; url: string | null }[];
 }
+
+/* ── Belgeler (kasa: Belgeler) ───────────────────────────────────────────── */
+
+export interface CertificateItem {
+  id: number;
+  name: string;
+  standard: string | null;
+  certificateNumber: string | null;
+  issuingBody: string | null;
+  /** DateOnly — "2027-03-31". */
+  validFrom: string | null;
+  validUntil: string | null;
+  isVerified: boolean;
+  isActive: boolean;
+  sortOrder: number;
+  sourceNote: string | null;
+  scanMediaAssetId: number | null;
+  /** Önizleme varsa o, yoksa orijinal — GÖRELİ yol. */
+  scanPreviewUrl: string | null;
+  scanWidth: number | null;
+  scanHeight: number | null;
+  documentMediaAssetId: number | null;
+  documentFileName: string | null;
+  /** Backend'in yayın kuralından hesaplanır — panel kuralı yeniden kurmaz. */
+  isPublished: boolean;
+  isExpired: boolean;
+  isLowResolution: boolean;
+}
+
+export interface UpsertCertificateBody {
+  name: string;
+  standard: string | null;
+  certificateNumber: string | null;
+  issuingBody: string | null;
+  validFrom: string | null;
+  validUntil: string | null;
+  scanMediaAssetId: number | null;
+  documentMediaAssetId: number | null;
+  isVerified: boolean;
+  isActive: boolean;
+  sourceNote: string | null;
+}
+
+export interface CertificateDeleteResult {
+  scanDeleted: boolean;
+  documentDeleted: boolean;
+}
