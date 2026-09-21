@@ -178,6 +178,10 @@ builder.Services.AddScoped<IEmailSender, QueuedEmailSender>();
 builder.Services.AddSingleton<SmtpEmailTransport>();
 builder.Services.AddHostedService<EmailDispatcher>();
 
+// Kişisel veri saklama süresi (kasa Teklif-Formu §4.6): 2 yıl sonra anonimleştirme.
+builder.Services.AddScoped<USGarlicLand.Infrastructure.Privacy.PersonalDataRetention>();
+builder.Services.AddHostedService<USGarlicLand.Infrastructure.Privacy.PersonalDataRetentionService>();
+
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

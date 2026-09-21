@@ -67,6 +67,12 @@ public class QuoteRequest : BaseEntity, ISoftDeletable
     public DateTime? FirstRespondedAt { get; set; }
     public DateTime? ClosedAt { get; set; }
 
+    /// <summary>
+    /// Kişisel alanların temizlendiği an — kasa Teklif-Formu §4.6 saklama süresi
+    /// (2 yıl, kullanıcı kararı 21.09.2026). Null = kişisel veri hâlâ duruyor.
+    /// </summary>
+    public DateTime? AnonymizedAt { get; set; }
+
     // Spam analizi
     public string? IpAddress { get; set; }
     public string? UserAgent { get; set; }

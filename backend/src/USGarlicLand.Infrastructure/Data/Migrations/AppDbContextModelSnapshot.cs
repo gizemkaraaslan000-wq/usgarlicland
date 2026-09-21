@@ -484,6 +484,9 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AnonymizedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("ConsentAt")
                         .HasColumnType("datetime2");
 
@@ -2463,6 +2466,9 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AnonymizedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<int?>("AssignedUserId")
                         .HasColumnType("int");

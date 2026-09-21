@@ -32,6 +32,9 @@ public class ContactMessage : BaseEntity, ISoftDeletable
     public string? IpAddress { get; set; }
     public string? UserAgent { get; set; }
 
+    /// <summary>Kişisel alanların temizlendiği an (saklama süresi 2 yıl). Null = veri duruyor.</summary>
+    public DateTime? AnonymizedAt { get; set; }
+
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }
 
