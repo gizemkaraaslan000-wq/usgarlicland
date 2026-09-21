@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using USGarlicLand.Application.Common;
+using USGarlicLand.Application.Notifications;
 using USGarlicLand.Application.Rfq;
 using USGarlicLand.Domain.Entities;
 using USGarlicLand.Domain.Enums;
@@ -24,9 +25,13 @@ namespace USGarlicLand.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
-// Public katalog uclari henuz yazilmadi: bu controller tamamen panel icidir.
+// Sınıf AdminPanel ile kapalı; public form ucu (POST) [AllowAnonymous] ile bilinçli olarak açık.
 [Authorize(Policy = AuthorizationPolicies.AdminPanel)]
-public class QuoteRequestsController(AppDbContext db, ICurrentUserProvider currentUser) : ControllerBase
+public class QuoteRequestsController(
+    AppDbContext db,
+    ICurrentUserProvider currentUser,
+    IEmailSender emailSender,
+    ILogger<QuoteRequestsController> logger) : ControllerBase
 {
     /// <summary>Won/Lost/Irrelevant kapanış durumlarıdır: ClosedAt bunlara girişte damgalanır.</summary>
     private static readonly QuoteRequestStatus[] ClosedStatuses =
@@ -151,6 +156,19 @@ public class QuoteRequestsController(AppDbContext db, ICurrentUserProvider curre
         [FromBody] CreateQuoteRequestRequest request,
         CancellationToken ct)
     {
+        /*
+         * TUZAK ALAN (kasa §4.1). Bota "reddedildi" demek hangi alanın tuzak
+         * olduğunu öğretir; bu yüzden gerçekçi görünen SAHTE bir makbuz döner ve
+         * kayıt açılmaz. Günlüğe yalnızca IP — gövde kişisel veri olabilir.
+         */
+        if (!string.IsNullOrWhiteSpace(request.Nickname))
+        {
+            logger.LogWarning("Teklif formu tuzak alanı doldu — bot şüphesi. IP: {Ip}",
+                HttpContext.Connection.RemoteIpAddress?.ToString());
+            return StatusCode(StatusCodes.Status201Created, new QuoteRequestReceiptDto(
+                $"XX-{DateTime.UtcNow.Year}-{Random.Shared.Next(1000, 9999)}", DateTime.UtcNow, request.ProductIds.Length));
+        }
+
         // ── KVKK: onay yoksa kayıt HİÇ açılmaz ──
         // Kişisel veri (ad, kurumsal e-posta, telefon) açık rıza olmadan işlenemez;
         // "sonra onaylatırız" diye taslak kayıt bırakmak da ihlaldir.
@@ -190,8 +208,10 @@ public class QuoteRequestsController(AppDbContext db, ICurrentUserProvider curre
         // Aynı ürün formda iki kez işaretlenemez ama istemci yine de tekrar gönderebilir;
         // (QuoteRequestId, ProductId) benzersiz olduğu için önce tekilleştiriyoruz.
         var productIds = request.ProductIds.Distinct().ToArray();
+        // Yalnızca YAYINDAKİ ürünler: anonim form taslak ya da arşivlenmiş ürünün
+        // kimliğini bağlayamamalı (hangi kimliklerin var olduğunu da sızdırmamalı).
         var existingProductIds = await db.Products.AsNoTracking()
-            .Where(p => productIds.Contains(p.Id))
+            .Where(p => productIds.Contains(p.Id) && p.Status == ProductStatus.Published)
             .Select(p => p.Id)
             .ToListAsync(ct);
 
@@ -298,6 +318,9 @@ public class QuoteRequestsController(AppDbContext db, ICurrentUserProvider curre
          * Gönderenin ihtiyacı olan tek şey referans numarası. Location başlığı
          * yine admin ucunu gösterir; anonim çağıran onu izleyemez, izlememeli de.
          */
+        // Kasa §4.4: bildirim kayıttan SONRA denenir ve hiçbir durumda yanıtı düşürmez.
+        await NotifySalesAsync(entity, ct);
+
         var receipt = new QuoteRequestReceiptDto(
             entity.ReferenceNo,
             entity.CreatedAt,
@@ -524,6 +547,109 @@ public class QuoteRequestsController(AppDbContext db, ICurrentUserProvider curre
         // Eşit değerlerde sayfalar arası tekrar/atlama olmaması için kararlı ikincil anahtar.
         return ordered.ThenByDescending(x => x.Id);
     }
+
+    /// <summary>
+    /// Satış ekibine yeni talep bildirimi — kasa Teklif-Formu §4.4: "Teklif talebi
+    /// zamana duyarlıdır; bildirim Mesajlar'dakinden daha kritiktir. Gönderim
+    /// başarısız olsa bile kayıt kaydedilmeli."
+    ///
+    /// Önceden HİÇ bildirim yoktu: NotificationType.NewRfqEmail tanımlıydı ama
+    /// kullanılmıyordu — yeni talep ancak biri paneli açınca fark ediliyordu.
+    ///
+    /// E-posta kuyruğa yazılır (arka plan dağıtıcı gönderir); SMTP tanımlı
+    /// değilse kuyrukta bekler ve Ayarlar ekranı bunu uyarır. Hiçbir hata
+    /// dışarı sızmaz: kayıt zaten yazıldı, alıcı makbuzunu alacak.
+    /// </summary>
+    private async Task NotifySalesAsync(QuoteRequest entity, CancellationToken ct)
+    {
+        try
+        {
+            var enabled = await db.NotificationSettings.AsNoTracking()
+                .Where(n => n.NotificationType == NotificationType.NewRfqEmail && n.UserId == null)
+                .Select(n => (bool?)n.IsEnabled)
+                .FirstOrDefaultAsync(ct);
+
+            // Ayar satırı yoksa bildirim AÇIK sayılır: kaçan bir teklif talebi,
+            // fazladan bir e-postadan çok daha pahalıdır.
+            if (enabled == false) return;
+
+            var recipient = await db.CompanySettings.AsNoTracking()
+                .Select(c => c.Email)
+                .FirstOrDefaultAsync(ct);
+
+            if (string.IsNullOrWhiteSpace(recipient))
+            {
+                logger.LogWarning("Teklif talebi {Ref} için bildirim alıcısı yok (CompanySettings.Email boş).", entity.ReferenceNo);
+                return;
+            }
+
+            var details = await db.QuoteRequests.AsNoTracking()
+                .Where(q => q.Id == entity.Id)
+                .Select(q => new
+                {
+                    Country = q.Country.NameTr,
+                    Incoterm = q.Incoterm != null ? q.Incoterm.Code : null,
+                    Skus = q.Items.Select(i => i.Product.Sku).ToList(),
+                    Language = q.SubmittedLanguage != null ? q.SubmittedLanguage.Code : null,
+                })
+                .FirstAsync(ct);
+
+            var phone = string.Join(" ", new[] { entity.PhoneCountryCode, entity.PhoneNumber }.Where(p => !string.IsNullOrWhiteSpace(p)));
+
+            var body = string.Join("\n", new[]
+            {
+                $"Referans: {entity.ReferenceNo}",
+                $"Firma: {entity.CompanyLegalName}",
+                $"Yetkili: {entity.ContactPerson}",
+                $"E-posta: {entity.CorporateEmail}",
+                phone.Length > 0 ? $"Telefon: {phone}" : null,
+                $"Ülke: {details.Country}",
+                entity.DischargePortText is { Length: > 0 } port ? $"Boşaltma limanı: {port}" : null,
+                $"Miktar: {entity.VolumeAmount:0.##} {UnitLabel(entity.VolumeUnit)} · {FrequencyLabel(entity.Frequency)}",
+                details.Incoterm is not null ? $"Teslim şekli: {details.Incoterm}" : null,
+                $"Sevkiyat: {WindowLabel(entity.ShipmentWindow)}",
+                details.Skus.Count > 0 ? $"Ürünler: {string.Join(", ", details.Skus)}" : "Ürünler: seçilmedi",
+                entity.RequestsSamples ? "Numune istiyor." : null,
+                entity.RequestsCatalogue ? "Katalog istiyor." : null,
+                details.Language is not null ? $"Form dili: {details.Language} (yanıtı bu dilde verin)" : null,
+                entity.SpecialRequirements is { Length: > 0 } special ? $"\nÖzel istekler:\n{special}" : null,
+                "\nDurumu panelden güncelleyin: Teklif Talepleri.",
+            }.Where(line => line is not null));
+
+            await emailSender.QueueAsync(new EmailMessage(
+                To: recipient,
+                Subject: $"[Site] Yeni teklif talebi — {entity.ReferenceNo} · {entity.CompanyLegalName}",
+                TextBody: body,
+                // "Yanıtla" doğrudan alıcıya gider.
+                ReplyTo: entity.CorporateEmail), ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Teklif talebi {Ref} için bildirim kuyruğa yazılamadı.", entity.ReferenceNo);
+        }
+    }
+
+    // Bildirim e-postası satış ekibi içindir: kod adı ("MetricTon") değil Türkçe etiket.
+    private static string UnitLabel(VolumeUnit u) => u switch
+    {
+        VolumeUnit.Kg => "kg", VolumeUnit.MetricTon => "ton",
+        VolumeUnit.Fcl20Reefer => "× 20ft reefer konteyner", VolumeUnit.Fcl40Reefer => "× 40ft reefer konteyner",
+        _ => u.ToString(),
+    };
+
+    private static string FrequencyLabel(RequestFrequency f) => f switch
+    {
+        RequestFrequency.Spot => "tek seferlik", RequestFrequency.Monthly => "aylık",
+        RequestFrequency.Quarterly => "üç aylık", RequestFrequency.Annual => "yıllık",
+        _ => f.ToString(),
+    };
+
+    private static string WindowLabel(ShipmentWindow w) => w switch
+    {
+        ShipmentWindow.Immediate => "hemen", ShipmentWindow.Within15Days => "15 gün içinde",
+        ShipmentWindow.Within30Days => "30 gün içinde", ShipmentWindow.NextHarvest => "sonraki hasat",
+        _ => w.ToString(),
+    };
 
     /// <summary>Tanımsız enum değerini ModelState'e hata olarak ekler.</summary>
     private void ValidateEnum<TEnum>(TEnum value, string fieldName) where TEnum : struct, Enum

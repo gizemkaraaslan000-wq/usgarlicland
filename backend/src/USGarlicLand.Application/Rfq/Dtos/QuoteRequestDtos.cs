@@ -266,6 +266,14 @@ public record CreateQuoteRequestRequest
     /// </summary>
     [MaxLength(5)]
     public string? LanguageCode { get; init; }
+
+    /// <summary>
+    /// TUZAK ALAN (kasa Teklif-Formu §4.1 → Mesajlar §4.1). Görsel olarak gizli;
+    /// insan doldurmaz, bot doldurur. Doluysa kayıt AÇILMAZ ama sahte makbuz döner
+    /// (bota hangi alanın tuzak olduğunu öğretmemek için). İletişim formuyla aynı kalıp.
+    /// </summary>
+    [MaxLength(200)]
+    public string? Nickname { get; init; }
 }
 
 /// <summary>

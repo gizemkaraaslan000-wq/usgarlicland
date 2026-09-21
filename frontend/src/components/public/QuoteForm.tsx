@@ -170,6 +170,8 @@ interface FormState {
   requestsCatalogue: boolean;
   requestsSamples: boolean;
   consentGiven: boolean;
+  /** Tuzak alan (kasa §4.1) — insan görmez, bot doldurur. */
+  nickname: string;
 }
 
 function initialState(preselectedProductId: number | null): FormState {
@@ -193,6 +195,7 @@ function initialState(preselectedProductId: number | null): FormState {
     requestsCatalogue: false,
     requestsSamples: false,
     consentGiven: false,
+    nickname: "",
   };
 }
 
@@ -291,6 +294,7 @@ export function QuoteForm({
       // Sayfanın dili — alıcı formu hangi dilde doldurdu. Panelin "Formun
       // Dili" dağılımı buradan beslenir; gönderilmezse satır "bilinmiyor" olur.
       languageCode: lang,
+      nickname: form.nickname,
     };
 
     const fail = (fields: FieldErrors, general: string[]) => {
@@ -773,6 +777,24 @@ export function QuoteForm({
             checked={form.requestsSamples}
             onChange={(v) => set("requestsSamples", v)}
             label={tr("quote.option.samples", "Numune talep ediyorum.")}
+          />
+        </div>
+
+        {/*
+          TUZAK ALAN (kasa §4.1) — iletişim formuyla aynı kalıp. `display:none`
+          DEĞİL: bazı botlar gizli alanı atlar, ekran dışına itilmiş alanı
+          doldurur. Kullanıcıya hiçbir şekilde ulaşmaz.
+        */}
+        <div aria-hidden="true" className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden">
+          <label htmlFor="quote-nickname">Nickname</label>
+          <input
+            id="quote-nickname"
+            name="nickname"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={form.nickname}
+            onChange={(e) => set("nickname", e.target.value)}
           />
         </div>
 

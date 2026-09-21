@@ -388,6 +388,8 @@ export interface CreateQuoteRequestBody {
    * hangi pazarın hangi dilde yazdığı bilgisi kayboluyordu.
    */
   languageCode?: string;
+  /** Tuzak alan — insan boş bırakır; doluysa sunucu kayıt açmaz (kasa §4.1). */
+  nickname?: string;
 }
 
 /** 201 yanıtı — MAKBUZ. Panel alanları (iç not, atanan kişi) bilinçli olarak yok. */
