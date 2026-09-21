@@ -97,19 +97,23 @@ public class PublicContentController(
             .Select(x => new { x.Id, x.Slug, x.IconKey })
             .ToListAsync(ct);
 
-        var text = await translations.ResolvePublishedAsync("SiteFeature", languageId, fallbackId, ct);
+        // Başlık ve spot AYNI dilden (SSS'teki kural): başlık istenen dilde
+        // varsa spot da o dilden gelir (yoksa spotsuz kart); yoksa ikisi de
+        // varsayılan dilden. Önceden bir kart iki dilde görünebiliyordu.
+        var requested = await translations.ResolvePublishedAsync("SiteFeature", languageId, languageId, ct);
+        var fallback = languageId == fallbackId
+            ? requested
+            : await translations.ResolvePublishedAsync("SiteFeature", fallbackId, fallbackId, ct);
+
+        PublicSiteFeatureDto? Card(Dictionary<(int, string), string> text, int id, string slug, string icon) =>
+            text.TryGetValue((id, "Title"), out var title)
+                ? new PublicSiteFeatureDto(slug, icon, title, text.GetValueOrDefault((id, "Summary")))
+                : null;
 
         // Spot ZORUNLU DEĞİL: başlık varsa kart basılır. Başlık yoksa düşer.
         var result = items
-            .Select(x => new
-            {
-                x.Slug,
-                x.IconKey,
-                Title = text.GetValueOrDefault((x.Id, "Title")),
-                Summary = text.GetValueOrDefault((x.Id, "Summary")),
-            })
-            .Where(x => x.Title is not null)
-            .Select(x => new PublicSiteFeatureDto(x.Slug, x.IconKey, x.Title!, x.Summary))
+            .Select(x => Card(requested, x.Id, x.Slug, x.IconKey) ?? Card(fallback, x.Id, x.Slug, x.IconKey))
+            .OfType<PublicSiteFeatureDto>()
             .ToList();
 
         return Ok(result);

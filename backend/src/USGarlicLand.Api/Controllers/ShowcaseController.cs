@@ -181,6 +181,7 @@ public class ShowcaseController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateFeature([FromBody] UpsertSiteFeatureRequest request, CancellationToken ct)
     {
+        ValidateIcon(request.IconKey, required: true);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var entity = new SiteFeature
@@ -207,6 +208,7 @@ public class ShowcaseController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateFeature(int id, [FromBody] UpsertSiteFeatureRequest request, CancellationToken ct)
     {
+        ValidateIcon(request.IconKey, required: true);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var entity = await db.SiteFeatures.FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -294,6 +296,7 @@ public class ShowcaseController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateCounter([FromBody] UpsertSiteCounterRequest request, CancellationToken ct)
     {
+        ValidateIcon(request.IconKey, required: false);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var entity = new SiteCounter
@@ -322,6 +325,7 @@ public class ShowcaseController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateCounter(int id, [FromBody] UpsertSiteCounterRequest request, CancellationToken ct)
     {
+        ValidateIcon(request.IconKey, required: false);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var entity = await db.SiteCounters.FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -471,4 +475,23 @@ public class ShowcaseController(
 
     private static string? NullIfBlank(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// Kasa Özellikler §4.2: ikon KAPALI KÜMEDEN. Panel seçici zaten öyle ama
+    /// API her metni kabul ediyordu; bilinmeyen anahtar sitede sessizce
+    /// varsayılan ikona dönüşüyordu. Küme ön yüzdeki ICON_KEYS ile aynı.
+    /// </summary>
+    private static readonly HashSet<string> IconKeys =
+        ["certificate", "leaf", "shield", "truck", "globe", "box", "calendar", "users", "clock", "check"];
+
+    private void ValidateIcon(string? key, bool required)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            if (required) ModelState.AddModelError("IconKey", "İkon seçilmeli.");
+            return;
+        }
+        if (!IconKeys.Contains(key.Trim()))
+            ModelState.AddModelError("IconKey", "Bilinmeyen ikon. Paneldeki seçiciden seçin.");
+    }
 }

@@ -152,6 +152,11 @@ export function ShowcaseManager({ kind, rows }: { kind: Kind; rows: Row[] }) {
   }
 
   async function save() {
+    // Boş/hatalı sayaç değeri sessizce 0 olarak kaydediliyordu.
+    if (kind === "counters" && !/^\d+$/.test(form.value.trim())) {
+      setError("Değer boş olamaz; yalnızca rakam girin (ör. 1250).");
+      return;
+    }
     setBusy(true);
     setError(null);
 
@@ -365,6 +370,7 @@ function RowSummary({ kind, row }: { kind: Kind; row: Row }) {
             animasyon kapalı
           </span>
         )}
+        <StaleNote updatedAt={r.updatedAt} />
       </span>
     </span>
   );
@@ -610,5 +616,26 @@ function Toggle({
       </label>
       {hint && <p className="mt-1 ps-6 text-[11px] text-text-muted">{hint}</p>}
     </div>
+  );
+}
+
+/**
+ * Kasa Sayaçlar §4.5 (Ekle): sayaçlar elle girilir ve ESKİR — "340 proje" üç
+ * yıl sonra hâlâ 340 görünür. Son güncelleme gösterilir; 12 aydan eskiyse uyarı.
+ */
+function StaleNote({ updatedAt }: { updatedAt: string | null }) {
+  // Şimdiki zaman bir kez okunur (render saf kalsın).
+  const [now] = useState(() => Date.now());
+  if (!updatedAt) return null;
+  const date = new Date(/Z|[+-]\d\d:\d\d$/.test(updatedAt) ? updatedAt : `${updatedAt}Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  const months = (now - date.getTime()) / (1000 * 60 * 60 * 24 * 30.44);
+  const text = `son güncelleme ${new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium" }).format(date)}`;
+  return months >= 12 ? (
+    <span className="mt-1 ms-1 inline-flex h-[18px] items-center rounded-badge bg-status-warning-bg px-1.5 text-[10px] font-semibold text-status-warning-fg">
+      {text} · 1 yıldan eski, kontrol edin
+    </span>
+  ) : (
+    <span className="mt-1 ms-1 inline-flex h-[18px] items-center text-[10px] text-text-muted">{text}</span>
   );
 }

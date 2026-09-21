@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons/IconSet";
-import { formatCounterValue } from "@/lib/counterFormat";
+import { CountUp } from "./CountUp";
 import { withLang, type LocaleCode } from "@/lib/locale";
 import {
   assetUrl,
@@ -68,16 +68,9 @@ export function FeatureGrid({ items, tr }: { items: PublicSiteFeature[]; tr: Tr 
 /**
  * Rakam şeridi.
  *
- * ── ANİMASYON YOK, BİLİNÇLİ ──────────────────────────────────────────────
- * Kasa §4.6 ve §14 animasyon için üç şart koyuyor: görünürlükte başlamalı,
- * hareket azaltma tercihinde çalışmamalı, ekran okuyucu ara değerleri
- * okumamalı. Üçü de istemci tarafı iş demek.
- *
- * Kasa §9 ve §14'ün asıl şartı ise şu: "Rakam JavaScript kapalıyken de
- * görünmeli." Rakamı sunucuda basıp animasyonu hiç kurmamak bu şartı
- * karşılıyor, diğer üçünü konusuz bırakıyor ve sayfaya tek satır JavaScript
- * eklemiyor. `isAnimated` alanı yine de saklanıyor: biçimlendirmeyi o
- * belirliyor (yıl gruplanmaz) ve animasyon eklenirse kontrol hazır.
+ * Animasyon CountUp'ta (kasa §4.6, §14): sunucu son değeri basar, görünür
+ * olunca sayar, hareket azaltmada ve yıl kayıtlarında (isAnimated=false)
+ * sabit kalır; ekran okuyucu yalnızca son değeri duyar.
  */
 export function CounterStrip({
   items,
@@ -105,8 +98,7 @@ export function CounterStrip({
               )}
               <dd className="mt-3 text-[36px] leading-none font-semibold tabular-nums text-white md:text-[42px]">
                 <bdi dir="ltr">
-                  {formatCounterValue(item.value, item.isAnimated, lang)}
-                  {item.suffix}
+                  <CountUp value={item.value} suffix={item.suffix} animated={item.isAnimated} lang={lang} />
                 </bdi>
               </dd>
               <dt className="mt-2 text-[14px] leading-6 text-[#D5DCC8]">
