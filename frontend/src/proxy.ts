@@ -9,6 +9,8 @@ import {
   isTokenExpired,
 } from "@/lib/auth";
 import { readMaintenanceState, renderMaintenanceHtml } from "@/lib/maintenance";
+import { activeLocaleCodesForProxy } from "@/lib/languages";
+import { DEFAULT_LOCALE, PUBLIC_PATH_HEADER } from "@/lib/locale";
 
 /**
  * Panel kapısı (Next.js 16 "proxy" kuralı — eski adıyla middleware).
@@ -41,6 +43,9 @@ export async function proxy(request: NextRequest) {
    * kapatıp panelde çalışmaya devam edebilmeli.
    */
   if (!pathname.startsWith(ADMIN_ROOT)) {
+    const languageRedirect = await languageGate(request);
+    if (languageRedirect) return languageRedirect;
+
     return maintenanceGate(request);
   }
 
@@ -94,10 +99,10 @@ async function maintenanceGate(request: NextRequest) {
   const state = await readMaintenanceState();
 
   // Ayar okunamadı ya da bakım kapalı: site normal çalışır.
-  if (state === null || !state.isEnabled) return NextResponse.next();
+  if (state === null || !state.isEnabled) return nextWithPublicPath(request);
 
   const hasSession = Boolean(request.cookies.get(ACCESS_TOKEN_COOKIE)?.value);
-  if (hasSession) return NextResponse.next();
+  if (hasSession) return nextWithPublicPath(request);
 
   const requestedLang = request.nextUrl.searchParams.get("lang") ?? "tr";
   const html = renderMaintenanceHtml(state, requestedLang);
@@ -121,6 +126,50 @@ async function maintenanceGate(request: NextRequest) {
   }
 
   return new NextResponse(html, { status: 503, headers });
+}
+
+/**
+ * Dil kapısı — kasa Diller §4.1: `aktif = gelen ∈ DESTEKLENEN ? gelen : VARSAYILAN`.
+ *
+ * Sayfalar bilinmeyen kodu zaten varsayılana düşürüyordu; ama PASİFE ALINMIŞ
+ * bir dil (`?lang=de`, panelden kapatılmış) kabuğu Almanca, içeriği Türkçe
+ * gösteriyordu. Kapalı kümenin dışındaki her değer burada varsayılan dilin
+ * adresine YÖNLENDİRİLİR — aynı sayfaya, dil parametresi olmadan.
+ *
+ * `?lang=tr` da parametresiz adrese gider: varsayılan dilin tek adresi olsun,
+ * kanonik URL bölünmesin. 307 (geçici): pasif dil yeniden açılabilir.
+ */
+async function languageGate(request: NextRequest): Promise<NextResponse | null> {
+  const values = request.nextUrl.searchParams.getAll("lang");
+  if (values.length === 0) return null;
+
+  const code = values[0].trim().toLowerCase();
+  const active = await activeLocaleCodesForProxy();
+
+  const isCanonical = values.length === 1 && values[0] === code;
+  if (isCanonical && code !== DEFAULT_LOCALE && active.has(code)) return null;
+
+  const url = request.nextUrl.clone();
+  url.searchParams.delete("lang");
+  if (code !== DEFAULT_LOCALE && active.has(code)) url.searchParams.set("lang", code);
+
+  return NextResponse.redirect(url, 307);
+}
+
+/**
+ * Sayfaya kendi adresini (dil parametresi hariç) iletir: PublicShell bununla
+ * `hreflang` bağlantılarını kurar (kasa Diller §9). Layout ve sunucu
+ * bileşenleri istek yolunu başka türlü bilemiyor.
+ */
+function nextWithPublicPath(request: NextRequest) {
+  const params = new URLSearchParams(request.nextUrl.searchParams);
+  params.delete("lang");
+  const query = params.toString();
+
+  const headers = new Headers(request.headers);
+  headers.set(PUBLIC_PATH_HEADER, request.nextUrl.pathname + (query ? `?${query}` : ""));
+
+  return NextResponse.next({ request: { headers } });
 }
 
 interface RefreshedTokens {

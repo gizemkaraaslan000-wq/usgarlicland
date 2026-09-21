@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { chrome, withLang, type LocaleCode } from "@/lib/locale";
+import { chrome, withLang, type Locale, type LocaleCode } from "@/lib/locale";
 import type { PublicMenuItem } from "@/lib/public-api";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
@@ -60,10 +60,13 @@ function isCurrentPath(pathname: string, path: string): boolean {
 
 export function SiteHeader({
   lang,
+  locales,
   menu,
   social,
 }: {
   lang: LocaleCode;
+  /** Açık diller (kasa Diller §7) — PublicShell API'den bir kez çeker. */
+  locales: readonly Locale[];
   /**
    * Sosyal hesap ikonları (kasa Sosyal-Medya §7 "Header"). Sunucuda çizilmiş
    * hazır öğe: ikon paketi bu istemci bileşeninin paketine girmesin.
@@ -213,7 +216,7 @@ export function SiteHeader({
           {/* Geniş ekranda: dar ekranda gezinmeyle yarışmasın diye yalnızca xl. */}
           <div className="hidden text-text-muted xl:block">{social}</div>
 
-          <LanguageSwitcher current={lang} label={t.languageLabel} className="hidden sm:flex" />
+          <LanguageSwitcher locales={locales} current={lang} label={t.languageLabel} className="hidden sm:flex" />
 
           {/* Altın OUTLINE buton, dolgu DEĞİL: sayfa içindeki birincil sage
               butonla yarışmasın. Faz 5'te /quote yayına alındı. */}
@@ -282,7 +285,7 @@ export function SiteHeader({
           </nav>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <LanguageSwitcher current={lang} label={t.languageLabel} />
+            <LanguageSwitcher locales={locales} current={lang} label={t.languageLabel} />
             <div className="text-text-muted">{social}</div>
             <Link
               href={withLang("/quote", lang)}

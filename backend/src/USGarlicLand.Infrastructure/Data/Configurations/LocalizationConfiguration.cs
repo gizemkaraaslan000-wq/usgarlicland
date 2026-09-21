@@ -15,6 +15,9 @@ public class LanguageConfiguration : IEntityTypeConfiguration<Language>
 
         e.HasIndex(x => x.Code).IsUnique();
 
+        // Kasa Diller §10: dil seçici aktifleri sırayla okur.
+        e.HasIndex(x => new { x.IsActive, x.SortOrder });
+
         // Yalnızca bir varsayılan dil olabilir
         e.HasIndex(x => x.IsDefault)
             .IsUnique()

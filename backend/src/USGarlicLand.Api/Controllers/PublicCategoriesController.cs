@@ -35,6 +35,7 @@ namespace USGarlicLand.Api.Controllers;
 [AllowAnonymous]
 public class PublicCategoriesController(
     AppDbContext db,
+    LanguageCatalog languages,
     IStorageService storage,
     EntityTranslationService translations,
     CategoryCache cache) : ControllerBase
@@ -47,18 +48,11 @@ public class PublicCategoriesController(
         [FromQuery] string lang = "tr",
         CancellationToken ct = default)
     {
-        var code = lang.Trim().ToLowerInvariant();
+        // Anahtar ÇÖZÜLMÜŞ koddur, ham ?lang= değeri değil (kasa Diller §4.1).
+        var (requested, fallback) = await languages.ResolveAsync(db, lang, ct);
 
-        var result = await cache.GetOrCreateAsync(code, async () =>
+        var result = await cache.GetOrCreateAsync(requested?.Code ?? "", async () =>
         {
-            var languages = await db.Languages.AsNoTracking()
-                .Where(l => l.IsActive)
-                .Select(l => new { l.Id, l.Code, l.IsDefault })
-                .ToListAsync(ct);
-
-            var fallback = languages.FirstOrDefault(l => l.IsDefault);
-            var requested = languages.FirstOrDefault(l => l.Code == code) ?? fallback;
-
             var rows = await db.Categories.AsNoTracking()
                 .Where(c => c.IsActive)
                 .OrderBy(c => c.SortOrder).ThenBy(c => c.Id)

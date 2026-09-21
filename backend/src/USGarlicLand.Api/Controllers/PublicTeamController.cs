@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using USGarlicLand.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using USGarlicLand.Application.Content;
 using USGarlicLand.Application.Storage;
@@ -26,6 +27,7 @@ namespace USGarlicLand.Api.Controllers;
 [AllowAnonymous]
 public class PublicTeamController(
     AppDbContext db,
+    LanguageCatalog languages,
     IStorageService storage,
     EntityTranslationService translations) : ControllerBase
 {
@@ -37,15 +39,7 @@ public class PublicTeamController(
         [FromQuery] string lang = "tr",
         CancellationToken ct = default)
     {
-        var code = lang.Trim().ToLowerInvariant();
-
-        var languages = await db.Languages.AsNoTracking()
-            .Where(l => l.IsActive)
-            .Select(l => new { l.Id, l.Code, l.IsDefault })
-            .ToListAsync(ct);
-
-        var fallback = languages.FirstOrDefault(l => l.IsDefault);
-        var requested = languages.FirstOrDefault(l => l.Code == code) ?? fallback;
+        var (requested, fallback) = await languages.ResolveAsync(db, lang, ct);
 
         var rows = await db.TeamMembers.AsNoTracking()
             .Where(x => x.IsActive)

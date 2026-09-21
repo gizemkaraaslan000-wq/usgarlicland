@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { API_BASE_URL } from "./auth";
-import { DEFAULT_LOCALE, LOCALES, withLang } from "./locale";
+import { DEFAULT_LOCALE, withLang, type Locale } from "./locale";
+import { getActiveLocales } from "./languages";
 
 /**
  * Site haritası — kasa: Sitemap.
@@ -117,14 +118,16 @@ async function readSitemapData(): Promise<SitemapData | null> {
  * yapı bu. Varsayılan dil (tr) parametresiz adrestedir, bu yüzden `x-default`
  * da oraya bakar.
  */
-function alternates(path: string): Record<string, string> | undefined {
+function alternates(path: string, locales: readonly Locale[]): Record<string, string> | undefined {
   const base = siteUrl();
   if (base === null) return undefined;
 
   const languages: Record<string, string> = {};
 
-  for (const locale of LOCALES) {
-    languages[locale.bcp47] = `${base}${withLang(path, locale.code)}`;
+  // hreflang DİL kodudur ("en"); "en-GB" yalnızca İngiltere'yi hedeflerdi.
+  // Yalnızca AÇIK diller (kasa Diller §9) — pasif dil haritada da yok.
+  for (const locale of locales) {
+    languages[locale.code] = `${base}${withLang(path, locale.code)}`;
   }
 
   languages["x-default"] = `${base}${withLang(path, DEFAULT_LOCALE)}`;
@@ -133,13 +136,17 @@ function alternates(path: string): Record<string, string> | undefined {
 }
 
 /** `lastModified` yalnızca GERÇEK bir tarih varsa yazılır (kasa §4.3). */
-function entry(path: string, lastModified: string | null): MetadataRoute.Sitemap[number] {
+function entry(
+  path: string,
+  lastModified: string | null,
+  locales: readonly Locale[],
+): MetadataRoute.Sitemap[number] {
   const base = siteUrl()!;
 
   return {
     url: `${base}${path}`,
     ...(lastModified ? { lastModified: new Date(lastModified) } : {}),
-    alternates: { languages: alternates(path) },
+    alternates: { languages: alternates(path, locales) },
   };
 }
 
@@ -162,7 +169,8 @@ export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
     return [];
   }
 
-  const data = await readSitemapData();
+  const [data, locales] = await Promise.all([readSitemapData(), getActiveLocales()]);
+  const e = (path: string, lastModified: string | null) => entry(path, lastModified, locales);
 
   if (data === null) {
     /*
@@ -174,7 +182,7 @@ export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
      * adresleri. Yarım ama doğru bir harita, boş bir haritadan iyidir.
      */
     console.warn("[sitemap] Harita verisi okunamadı; yalnızca sabit sayfalar yazıldı.");
-    return STATIC_ROUTES.map((route) => entry(route.path, null));
+    return STATIC_ROUTES.map((route) => e(route.path, null));
   }
 
   const sectionDate = (key: SectionKey | "all" | undefined): string | null => {
@@ -188,13 +196,13 @@ export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
   };
 
   return [
-    ...STATIC_ROUTES.map((route) => entry(route.path, sectionDate(route.section))),
-    ...data.products.map((p) => entry(`/products/${p.slug}`, p.lastModified)),
-    ...data.albums.map((a) => entry(`/galeri/${a.slug}`, a.lastModified)),
+    ...STATIC_ROUTES.map((route) => e(route.path, sectionDate(route.section))),
+    ...data.products.map((p) => e(`/products/${p.slug}`, p.lastModified)),
+    ...data.albums.map((a) => e(`/galeri/${a.slug}`, a.lastModified)),
     // Serbest sayfalar sitenin KÖKÜNDE: /gizlilik, /kvkk … Adres deseni
     // kasa HTML-Sayfalar §9'un tercih ettiği temiz desen.
-    ...data.pages.map((p) => entry(`/${p.slug}`, p.lastModified)),
-    ...data.videos.map((v) => entry(`/video/${v.slug}`, v.lastModified)),
+    ...data.pages.map((p) => e(`/${p.slug}`, p.lastModified)),
+    ...data.videos.map((v) => e(`/video/${v.slug}`, v.lastModified)),
   ];
 }
 

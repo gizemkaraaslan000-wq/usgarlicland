@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LOCALES, withLang, type LocaleCode } from "@/lib/locale";
+import { withLang, type Locale, type LocaleCode } from "@/lib/locale";
 
 /**
  * Dil seçici — ISO kod chip'leri.
@@ -18,10 +18,13 @@ import { LOCALES, withLang, type LocaleCode } from "@/lib/locale";
  * eklenmeli — sessizce taşımak, dil değişiminde beklenmedik durum sızdırır.
  */
 export function LanguageSwitcher({
+  locales,
   current,
   className = "",
   label,
 }: {
+  /** Açık diller, panelin sırasıyla (kasa Diller §7). */
+  locales: readonly Locale[];
   current: LocaleCode;
   className?: string;
   label: string;
@@ -30,7 +33,7 @@ export function LanguageSwitcher({
 
   return (
     <nav aria-label={label} className={`flex items-center gap-1 ${className}`}>
-      {LOCALES.map((locale) => {
+      {locales.map((locale) => {
         const isActive = locale.code === current;
 
         return (

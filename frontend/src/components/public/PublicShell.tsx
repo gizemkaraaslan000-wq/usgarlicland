@@ -10,7 +10,10 @@ import {
   getPublicSocial,
 } from "@/lib/public-api";
 import { SocialLinks } from "./SocialLinks";
-import { isRtl, type LocaleCode } from "@/lib/locale";
+import { headers } from "next/headers";
+import { DEFAULT_LOCALE, PUBLIC_PATH_HEADER, isRtl, withLang, type Locale, type LocaleCode } from "@/lib/locale";
+import { getActiveLocales } from "@/lib/languages";
+import { siteUrl } from "@/lib/sitemap";
 import { getTranslations, translator } from "@/lib/translations";
 
 /**
@@ -45,7 +48,7 @@ export async function PublicShell({
 }) {
   // Altbilgi iletişim bilgilerini ve CI kaydını API'den alır; ulaşılamazsa
   // null döner ve SiteFooter kendi indirgenmiş halini gösterir.
-  const [company, consent, bundle, menus, social] = await Promise.all([
+  const [company, consent, bundle, menus, social, locales, requestHeaders] = await Promise.all([
     getPublicCompany(),
     getPublicCookieConsent(),
     getTranslations(lang),
@@ -55,7 +58,11 @@ export async function PublicShell({
     // Kasa Sosyal-Medya §7, §13: tek kayıt kümesi, bir kez çekilir; başlık ve
     // altbilgi AYNI listeyi paylaşır (§10: aynı istekte iki kez okunmasın).
     getPublicSocial(),
+    getActiveLocales(),
+    headers(),
   ]);
+
+  const alternates = languageAlternates(locales, requestHeaders.get(PUBLIC_PATH_HEADER));
 
   const tr = translator(bundle);
 
@@ -69,13 +76,18 @@ export async function PublicShell({
       lang={lang}
       className="flex min-h-screen flex-col"
     >
+      {/* React 19 bu <link>'leri <head>'e taşır. */}
+      {alternates.map((a) => (
+        <link key={a.hrefLang} rel="alternate" hrefLang={a.hrefLang} href={a.href} />
+      ))}
       <SiteHeader
         lang={lang}
+        locales={locales}
         menu={menus?.header}
         social={<SocialLinks accounts={social} lang={lang} size={16} />}
       />
       <main className="flex-1">{children}</main>
-      <SiteFooter lang={lang} company={company} menu={menus?.footer} social={social} />
+      <SiteFooter lang={lang} locales={locales} company={company} menu={menus?.footer} social={social} />
 
       {/*
         Metinler BURADA çözülür ve düz nesne olarak geçer. `tr` işlevini
@@ -103,4 +115,26 @@ export async function PublicShell({
       <GoogleTagManagerScript isConsentRequired={bannerEnabled} retentionMonths={retentionMonths} />
     </div>
   );
+}
+
+/**
+ * Sayfanın açık dillerdeki karşılıkları — kasa Diller §9: "`hreflang` çok
+ * dilli sitede en önemli SEO işaretidir."
+ *
+ * hreflang DİL kodudur ("en"), bölge değil ("en-GB" yalnızca İngiltere'yi
+ * hedefler; ihracat sitesi bütün İngilizce okuyanlara yazıyor).
+ * `SITE_URL` yoksa hiçbir şey basılmaz: hreflang MUTLAK adres ister,
+ * uydurma alan adı yazılmaz (site haritasıyla aynı kural).
+ */
+function languageAlternates(
+  locales: readonly Locale[],
+  path: string | null,
+): { hrefLang: string; href: string }[] {
+  const base = siteUrl();
+  if (base === null || path === null || !path.startsWith("/")) return [];
+
+  return [
+    ...locales.map((l) => ({ hrefLang: l.code, href: `${base}${withLang(path, l.code)}` })),
+    { hrefLang: "x-default", href: `${base}${withLang(path, DEFAULT_LOCALE)}` },
+  ];
 }

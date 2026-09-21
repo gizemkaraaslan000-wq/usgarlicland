@@ -909,6 +909,8 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                         .HasDatabaseName("UX_Languages_SingleDefault")
                         .HasFilter("[IsDefault] = 1");
 
+                    b.HasIndex("IsActive", "SortOrder");
+
                     b.ToTable("Languages", (string)null);
                 });
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { apiGet } from "@/lib/api";
 import type {
+  LanguageDto,
   AuthenticatedUser,
   CookieConsentSettings,
   MaintenanceSettings,
@@ -11,6 +12,7 @@ import { Topbar } from "@/components/admin/Topbar";
 import { MetricStrip, type Metric } from "@/components/admin/MetricStrip";
 import { CookieConsentCard } from "@/components/admin/settings/CookieConsentCard";
 import { MaintenanceCard } from "@/components/admin/settings/MaintenanceCard";
+import { LanguagesEditor } from "@/components/admin/settings/LanguagesEditor";
 import { readSitemapSummary } from "@/lib/sitemap";
 import { SectionCard } from "@/components/admin/products/FormField";
 
@@ -33,11 +35,12 @@ export const metadata: Metadata = {
  * görüntüsüdür. Üç ayrı uç, üç farklı ana ait sayılar gösterirdi.
  */
 export default async function SettingsPage() {
-  const [statusResult, meResult, cookieResult, maintenanceResult] = await Promise.all([
+  const [statusResult, meResult, cookieResult, maintenanceResult, languagesResult] = await Promise.all([
     apiGet<SystemStatus>("/api/system/status"),
     apiGet<AuthenticatedUser>("/api/auth/me"),
     apiGet<CookieConsentSettings>("/api/cookieconsent"),
     apiGet<MaintenanceSettings>("/api/maintenance"),
+    apiGet<LanguageDto[]>("/api/languages?includeInactive=true"),
   ]);
 
   // Kasa Sitemap §6: "Panelde en değerli bilgi URL sayısıdır — 4 URL gören
@@ -271,61 +274,13 @@ export default async function SettingsPage() {
         <SectionCard
           id="diller"
           title="İçerik dilleri"
-          description="Sitenin dört içerik dili. Panelin arayüz dilinden ayrıdır."
+          description="Sitenin içerik dilleri; sıra dil seçicideki sıradır. Panelin arayüz dilinden ayrıdır."
         >
-          {configuration.languages.length === 0 ? (
-            <p className="text-[13px] text-text-muted">Dil kaydı bulunamadı.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-[13px]">
-                <thead>
-                  <tr className="border-b border-border-light text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-text-muted">
-                    <th className="pb-2 pe-4 font-semibold">Dil</th>
-                    <th className="pb-2 pe-4 font-semibold">Durum</th>
-                    <th className="pb-2 pe-4 text-right font-semibold">Girilmiş</th>
-                    <th className="pb-2 text-right font-semibold">Yayında</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-row-rule">
-                  {configuration.languages.map((language) => (
-                    <tr key={language.code}>
-                      <td className="py-2.5 pe-4">
-                        <span className="font-mono text-[12px] font-semibold text-text-main">
-                          {language.code.toUpperCase()}
-                        </span>
-                        <span className="ms-2 text-text-muted">
-                          {language.nativeName}
-                        </span>
-                        {language.isRtl && (
-                          <span className="ms-2 rounded-badge bg-surface-subtle px-1.5 py-0.5 text-[10px] font-semibold text-text-muted">
-                            RTL
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 pe-4 text-text-muted">
-                        {language.isDefault
-                          ? "Kaynak dil"
-                          : language.isActive
-                            ? "Aktif"
-                            : "Pasif"}
-                      </td>
-                      <td className="py-2.5 pe-4 text-right tabular-nums text-text-muted">
-                        {numberFormat.format(language.valueCount)}
-                      </td>
-                      {/*
-                        "Yayında" sayısı yalnızca Approved satırları sayar —
-                        public paketin gerçekten döndürdüğü şey bu. Girilmiş
-                        sayısıyla arasındaki fark, onay bekleyen iştir.
-                      */}
-                      <td className="py-2.5 text-right tabular-nums font-medium text-text-main">
-                        {numberFormat.format(language.approvedCount)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <LanguagesEditor
+            languages={languagesResult.ok ? languagesResult.data : []}
+            counts={configuration.languages}
+            canWrite={canWriteSettings}
+          />
         </SectionCard>
 
         {/* ── E-posta gönderimi ── */}

@@ -5,7 +5,7 @@ import {
   formatDateOnly,
   giTypeLabel,
   withLang,
-  type LocaleCode,
+  type Locale, type LocaleCode,
 } from "@/lib/locale";
 import type { PublicCompany, PublicMenuItem, PublicSocialAccount } from "@/lib/public-api";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -36,11 +36,14 @@ interface FooterColumn {
 
 export function SiteFooter({
   lang,
+  locales,
   company,
   menu,
   social,
 }: {
   lang: LocaleCode;
+  /** Açık diller (kasa Diller §7) — PublicShell API'den bir kez çeker. */
+  locales: readonly Locale[];
   company: PublicCompany | null;
   /** Panelden yonetilen alt menu (kasa: Footer-Menu). Bossa koddaki yedek. */
   menu?: PublicMenuItem[] | null;
@@ -229,7 +232,7 @@ export function SiteFooter({
           {/* ── Dil ── */}
           <div>
             <FooterHeading>{t.footer.language}</FooterHeading>
-            <LanguageSwitcher current={lang} label={t.footer.language} className="mt-3" />
+            <LanguageSwitcher locales={locales} current={lang} label={t.footer.language} className="mt-3" />
           </div>
         </div>
       </div>

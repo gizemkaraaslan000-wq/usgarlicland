@@ -46,6 +46,7 @@ namespace USGarlicLand.Api.Controllers;
 [AllowAnonymous]
 public class PublicCatalogController(
     AppDbContext db,
+    LanguageCatalog languages,
     IStorageService storage,
     TranslationBundleBuilder bundles) : ControllerBase
 {
@@ -438,21 +439,9 @@ public class PublicCatalogController(
     /// public sitede bir query parametresi yüzünden 400 göstermek anlamsız;
     /// varsayılan dile düşülür.
     /// </summary>
-    private async Task<(int LanguageId, int FallbackId)> ResolveLanguagesAsync(
-        string lang, CancellationToken ct)
-    {
-        var code = lang.Trim().ToLowerInvariant();
-
-        var languages = await db.Languages.AsNoTracking()
-            .Where(l => l.IsActive)
-            .Select(l => new { l.Id, l.Code, l.IsDefault })
-            .ToListAsync(ct);
-
-        var fallback = languages.FirstOrDefault(l => l.IsDefault);
-        var requested = languages.FirstOrDefault(l => l.Code == code) ?? fallback;
-
-        return (requested?.Id ?? 0, fallback?.Id ?? 0);
-    }
+    private Task<(int LanguageId, int FallbackId)> ResolveLanguagesAsync(
+        string lang, CancellationToken ct) =>
+        languages.ResolveIdsAsync(db, lang, ct);
 
     /// <summary>
     /// Ürün adlarını çözer. Kural 7: yalnızca Approved çeviriler.
