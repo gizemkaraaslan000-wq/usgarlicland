@@ -64,3 +64,9 @@ public sealed class SocialCache(IMemoryCache cache) : VersionedCache(cache, "soc
 /// istek başına sorgu atılmaz."
 /// </summary>
 public sealed class PageHeaderCache(IMemoryCache cache) : VersionedCache(cache, "pageheader");
+
+/// <summary>
+/// Firma künyesi — kasa Site-Ayarlari §4.5, §10: "Tek satır, her sayfada
+/// okunuyor → önbellek zorunlu." Künye veya dil metinleri yazılınca geçersiz.
+/// </summary>
+public sealed class CompanyCache(IMemoryCache cache) : VersionedCache(cache, "company");

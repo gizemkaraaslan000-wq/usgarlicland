@@ -525,7 +525,6 @@ public class SystemSettingsConfiguration : IEntityTypeConfiguration<SystemSettin
         e.Property(x => x.TimeZoneId).HasMaxLength(80).IsRequired();
         e.Property(x => x.CurrencyCode).HasMaxLength(3).IsRequired();
         e.Property(x => x.DateFormat).HasMaxLength(20).IsRequired();
-        e.Property(x => x.GoogleAnalyticsId).HasMaxLength(40);
 
         e.HasOne(x => x.DefaultLanguage).WithMany()
             .HasForeignKey(x => x.DefaultLanguageId).OnDelete(DeleteBehavior.Restrict);

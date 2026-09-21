@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { Metadata } from "next";
 import { apiGet } from "@/lib/api";
 import type {
@@ -13,6 +12,11 @@ import { MetricStrip, type Metric } from "@/components/admin/MetricStrip";
 import { CookieConsentCard } from "@/components/admin/settings/CookieConsentCard";
 import { MaintenanceCard } from "@/components/admin/settings/MaintenanceCard";
 import { LanguagesEditor } from "@/components/admin/settings/LanguagesEditor";
+import {
+  CompanySettingsEditor,
+  type CompanySettingsData,
+} from "@/components/admin/settings/CompanySettingsEditor";
+import { SmtpTestButton } from "@/components/admin/settings/SmtpTestButton";
 import { readSitemapSummary } from "@/lib/sitemap";
 import { SectionCard } from "@/components/admin/products/FormField";
 
@@ -35,12 +39,13 @@ export const metadata: Metadata = {
  * görüntüsüdür. Üç ayrı uç, üç farklı ana ait sayılar gösterirdi.
  */
 export default async function SettingsPage() {
-  const [statusResult, meResult, cookieResult, maintenanceResult, languagesResult] = await Promise.all([
+  const [statusResult, meResult, cookieResult, maintenanceResult, languagesResult, companyResult] = await Promise.all([
     apiGet<SystemStatus>("/api/system/status"),
     apiGet<AuthenticatedUser>("/api/auth/me"),
     apiGet<CookieConsentSettings>("/api/cookieconsent"),
     apiGet<MaintenanceSettings>("/api/maintenance"),
     apiGet<LanguageDto[]>("/api/languages?includeInactive=true"),
+    apiGet<CompanySettingsData>("/api/settings/company"),
   ]);
 
   // Kasa Sitemap §6: "Panelde en değerli bilgi URL sayısıdır — 4 URL gören
@@ -377,6 +382,8 @@ export default async function SettingsPage() {
               Son hata: {configuration.email.lastError}
             </p>
           )}
+
+          {canWriteSettings && <SmtpTestButton />}
         </SectionCard>
 
         {/* ── Site haritası ── */}
@@ -482,14 +489,20 @@ export default async function SettingsPage() {
                   `${numberFormat.format(configuration.rfqRateLimitPerHour)} istek`
                 )}
               </Row>
-              <Row
-                term="Google Analytics"
-                mono
-                note="Ölçüm public sitede toplanır; panele veri akışı yok."
+<Row
+                term="Ölçüm ve site adresi"
+                note="Ortam değişkeninden gelir (tek kaynak); panelden değişmez. Serbest script alanı bilinçli olarak yok."
+                className="md:col-span-2"
               >
-                {configuration.googleAnalyticsId ?? (
-                  <Unknown hint="Tanımlanmamış" />
-                )}
+                <span className="block font-mono text-[12px]">
+                  SITE_URL: {process.env.SITE_URL?.trim() || "tanımlı değil"}
+                </span>
+                <span className="block font-mono text-[12px]">
+                  NEXT_PUBLIC_GA_ID: {process.env.NEXT_PUBLIC_GA_ID?.trim() || "tanımlı değil"}
+                </span>
+                <span className="block font-mono text-[12px]">
+                  NEXT_PUBLIC_GTM_ID: {process.env.NEXT_PUBLIC_GTM_ID?.trim() || "tanımlı değil"}
+                </span>
               </Row>
             </dl>
           )}
@@ -560,48 +573,14 @@ export default async function SettingsPage() {
         <SectionCard
           id="firma"
           title="Firma künyesi"
-          description="Sitenin altbilgisinde, iletişim sayfasında ve proforma belgelerinde kullanılan tek kaynak."
+          description="Sitenin altbilgisinde, iletişim sayfasında ve proforma belgelerinde kullanılan tek kaynak. Yalnızca Admin düzenler; her değişiklik kayda geçer."
         >
-          {company === null ? (
+          {!companyResult.ok ? (
             <p className="rounded border border-border-light bg-surface-subtle px-3 py-6 text-center text-[13px] text-text-muted">
-              CompanySettings tablosunda satır yok.
+              {company === null ? "CompanySettings tablosunda satır yok." : "Firma bilgisi okunamadı."}
             </p>
           ) : (
-            <dl className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
-              <Row term="Ticari unvan">{company.legalTitle}</Row>
-              <Row term="Görünen ad">{company.displayName}</Row>
-              <Row term="Vergi dairesi">
-                {company.taxOffice ?? <Unknown hint="Girilmemiş" />}
-              </Row>
-              <Row term="Vergi no" mono>
-                {company.taxNumber ?? <Unknown hint="Girilmemiş" />}
-              </Row>
-              <Row term="Ticaret sicil no" mono>
-                {company.tradeRegistryNo ?? <Unknown hint="Girilmemiş" />}
-              </Row>
-              <Row term="MERSİS no" mono>
-                {company.mersisNo ?? <Unknown hint="Girilmemiş" />}
-              </Row>
-              <Row term="İhracatçı kodu" mono>
-                {company.exporterRegistrationCode ?? <Unknown hint="Girilmemiş" />}
-              </Row>
-              <Row term="E-posta">
-                {company.email ?? <Unknown hint="Girilmemiş" />}
-              </Row>
-              <Row term="Telefon">
-                {company.phone1 ?? <Unknown hint="Girilmemiş" />}
-                {company.phone2 && ` · ${company.phone2}`}
-              </Row>
-              {/* Sosyal hesaplar kendi ekranında (kasa: Sosyal-Medya). */}
-              <Row term="Sosyal medya">
-                <Link href="/admin/social" className="text-sage-deep underline underline-offset-2">
-                  Sosyal Medya ekranında yönetilir
-                </Link>
-              </Row>
-              <Row term="Adres" className="md:col-span-2">
-                {formatAddress(company) ?? <Unknown hint="Girilmemiş" />}
-              </Row>
-            </dl>
+            <CompanySettingsEditor initial={companyResult.data} canWrite={canWriteSettings} />
           )}
         </SectionCard>
 
@@ -730,21 +709,4 @@ function formatDateTime(iso: string): string {
 
   const [, y, mo, d, h, mi] = match;
   return `${d}.${mo}.${y} ${h}:${mi}`;
-}
-
-function formatAddress(company: {
-  addressLine: string | null;
-  district: string | null;
-  city: string | null;
-  postalCode: string | null;
-  countryCode: string;
-}): string | null {
-  const parts = [
-    company.addressLine,
-    company.district,
-    [company.postalCode, company.city].filter(Boolean).join(" "),
-    company.countryCode,
-  ].filter((part): part is string => Boolean(part && part.trim()));
-
-  return parts.length > 0 ? parts.join(", ") : null;
 }

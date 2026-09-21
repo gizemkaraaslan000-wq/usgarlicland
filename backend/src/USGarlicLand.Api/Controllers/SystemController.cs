@@ -42,8 +42,48 @@ public class SystemController(
     IWebHostEnvironment environment,
     IConfiguration configuration,
     IOptions<LocalStorageOptions> storageOptions,
-    IOptions<EmailOptions> emailOptions) : ControllerBase
+    IOptions<EmailOptions> emailOptions,
+    SmtpEmailTransport smtpTransport,
+    ICurrentUserProvider currentUser) : ControllerBase
 {
+    public record SmtpTestResultDto(bool Ok, string To, string? Error);
+
+    /// <summary>
+    /// SMTP bağlantı testi — kasa Site-Ayarlari §6: "kaydedip ummak yerine test et."
+    ///
+    /// Kuyruğa ALMAZ, doğrudan gönderir: sorulan soru "şu an gidiyor mu" ve
+    /// cevap bu istekte gelmeli. Alıcı YALNIZCA giriş yapmış yöneticinin kendi
+    /// adresi — uç, rastgele adrese e-posta atan bir araca dönüşmesin.
+    /// Yalnızca Admin (kasa §5: SMTP en üst yetki).
+    /// </summary>
+    [HttpPost("smtp-test")]
+    [Authorize(Policy = AuthorizationPolicies.SettingsWrite)]
+    [ProducesResponseType(typeof(SmtpTestResultDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SmtpTestResultDto>> TestSmtp(CancellationToken ct)
+    {
+        var to = await db.Users.AsNoTracking()
+            .Where(u => u.Id == currentUser.UserId)
+            .Select(u => u.Email)
+            .FirstOrDefaultAsync(ct);
+
+        if (to is null) return Unauthorized();
+
+        var smtp = emailOptions.Value.Smtp;
+        if (!smtp.IsConfigured)
+            return Ok(new SmtpTestResultDto(false, to,
+                "SMTP yapılandırılmamış: Email:Smtp:Host ve Email:Smtp:FromAddress ortam değişkeni / user-secrets ile verilmeli."));
+
+        var error = await smtpTransport.TrySendAsync(smtp, new Domain.Entities.OutboundEmail
+        {
+            To = to,
+            Subject = "US Garlic Land — SMTP test",
+            TextBody = $"Bu e-posta panelden başlatılan SMTP bağlantı testidir.\nSunucu: {smtp.Host}:{smtp.Port}\nZaman (UTC): {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}",
+            Kind = EmailKind.Transactional,
+        }, ct);
+
+        return Ok(new SmtpTestResultDto(error is null, to, error));
+    }
+
     /// <summary>
     /// Süreç başlangıcı. Her istekte Process nesnesi açmamak için bir kez okunur;
     /// okunamazsa (kısıtlı konteyner) null kalır ve panel çalışma süresini "—" basar.
@@ -193,7 +233,6 @@ public class SystemController(
                 s.TimeZoneId,
                 s.CurrencyCode,
                 s.DateFormat,
-                s.GoogleAnalyticsId,
                 s.RfqRateLimitPerHour,
                 DefaultLanguageCode = s.DefaultLanguage.Code,
             })
@@ -231,7 +270,6 @@ public class SystemController(
             CurrencyCode: settings?.CurrencyCode,
             DateFormat: settings?.DateFormat,
             DefaultLanguageCode: settings?.DefaultLanguageCode,
-            GoogleAnalyticsId: settings?.GoogleAnalyticsId,
             RfqRateLimitPerHour: settings?.RfqRateLimitPerHour,
             Languages: languages,
             CorsAllowedOrigins: corsOrigins,

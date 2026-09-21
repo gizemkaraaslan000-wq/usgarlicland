@@ -48,7 +48,9 @@ public class PublicCatalogController(
     AppDbContext db,
     LanguageCatalog languages,
     IStorageService storage,
-    TranslationBundleBuilder bundles) : ControllerBase
+    TranslationBundleBuilder bundles,
+    EntityTranslationService translations,
+    CompanyCache companyCache) : ControllerBase
 {
     /// <summary>Public katalog: yayınlanmış ürünler.</summary>
     [HttpGet("products")]
@@ -262,12 +264,35 @@ public class PublicCatalogController(
     /// </summary>
     [HttpGet("company")]
     [ProducesResponseType(typeof(PublicCompanyDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<PublicCompanyDto>> GetCompany(CancellationToken ct)
+    public async Task<ActionResult<PublicCompanyDto>> GetCompany(
+        [FromQuery] string lang = "tr",
+        CancellationToken ct = default)
+    {
+        // Kasa Site-Ayarlari §4.5: her sayfada okunuyor → önbellek. Anahtar
+        // ÇÖZÜLMÜŞ dil kodu (kasa Diller §4.1), ham ?lang= değil.
+        var (requested, fallback) = await languages.ResolveAsync(db, lang, ct);
+
+        var dto = await companyCache.GetOrCreateAsync(requested?.Code ?? "", () =>
+            BuildCompanyAsync(requested?.Id ?? 0, fallback?.Id ?? 0, ct));
+
+        return dto is null
+            ? Problem("Firma bilgisi tanımlı değil.", statusCode: StatusCodes.Status503ServiceUnavailable)
+            : Ok(dto);
+    }
+
+    /// <summary>
+    /// Kasa Site-Ayarlari §8: SMTP, script ve sunum alanları DÖNMEZ; vergi ve
+    /// sicil numaraları da dönmez (panel içi künye).
+    /// </summary>
+    private async Task<PublicCompanyDto?> BuildCompanyAsync(int languageId, int fallbackId, CancellationToken ct)
     {
         var company = await db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(ct);
 
         if (company is null)
-            return Problem("Firma bilgisi tanımlı değil.", statusCode: StatusCodes.Status503ServiceUnavailable);
+            return null;
+
+        var texts = await translations.ResolvePublishedAsync(
+            CompanySettingsController.CompanyEntity, languageId, fallbackId, ct);
 
         var gi = await db.GeographicalIndications.AsNoTracking()
             .Select(g => new PublicGeographicalIndicationDto(
@@ -283,7 +308,7 @@ public class PublicCatalogController(
             .Select(s => new PublicProcessStepDto(s.StepNumber, s.Slug, s.IconName))
             .ToListAsync(ct);
 
-        return Ok(new PublicCompanyDto(
+        return new PublicCompanyDto(
             company.DisplayName,
             company.AddressLine,
             company.District,
@@ -294,7 +319,9 @@ public class PublicCatalogController(
             company.Latitude,
             company.Longitude,
             gi,
-            steps));
+            steps,
+            texts.GetValueOrDefault((company.Id, "Slogan")),
+            texts.GetValueOrDefault((company.Id, "MetaDescription")));
     }
 
     /// <summary>

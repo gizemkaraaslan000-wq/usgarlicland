@@ -142,7 +142,7 @@ export default async function ContactPage({
 
   // Firma verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
   const [company, bundle, social] = await Promise.all([
-    getPublicCompany(),
+    getPublicCompany(lang),
     loadBundle(lang),
     // PublicShell de çekiyor; iki ayrı bileşen, uç önbellekli (kasa §10).
     getPublicSocial(),

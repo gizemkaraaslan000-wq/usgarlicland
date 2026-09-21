@@ -93,7 +93,7 @@ export default async function QualityPage({
 
   // Firma verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
   const [company, certificateList, bundle] = await Promise.all([
-    getPublicCompany(),
+    getPublicCompany(lang),
     getPublicCertificates(),
     loadBundle(lang),
   ]);

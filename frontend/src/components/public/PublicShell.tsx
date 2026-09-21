@@ -49,7 +49,7 @@ export async function PublicShell({
   // Altbilgi iletişim bilgilerini ve CI kaydını API'den alır; ulaşılamazsa
   // null döner ve SiteFooter kendi indirgenmiş halini gösterir.
   const [company, consent, bundle, menus, social, locales, requestHeaders] = await Promise.all([
-    getPublicCompany(),
+    getPublicCompany(lang),
     getPublicCookieConsent(),
     getTranslations(lang),
     // Kasa Footer-Menu §10: iki menü TEK çağrıda. Uç yanıt vermezse `null`

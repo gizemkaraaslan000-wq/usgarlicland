@@ -183,6 +183,10 @@ export interface PublicCompany {
   geographicalIndication: PublicGeographicalIndication | null;
   /* Sertifikalar bu sözleşmeden çıktı — `getPublicCertificates()`. */
   processSteps: PublicProcessStep[];
+  /** Dile bağlı, yalnızca onaylı (kasa Site-Ayarlari §11). */
+  slogan: string | null;
+  /** Sayfanın kendi açıklaması yoksa kullanılır (kasa Site-Ayarlari §9). */
+  metaDescription: string | null;
 }
 
 // ─────────────────────────── İstemci ───────────────────────────
@@ -279,8 +283,8 @@ export function getPublicProduct(
 }
 
 /** Firma bilgisi, coğrafi işaret kaydı, yayınlanabilir sertifikalar, üretim adımları. */
-export function getPublicCompany(): Promise<PublicCompany | null> {
-  return publicGet<PublicCompany>("/api/public/company");
+export function getPublicCompany(lang: string = "tr"): Promise<PublicCompany | null> {
+  return publicGet<PublicCompany>(`/api/public/company?lang=${encodeURIComponent(lang)}`);
 }
 
 /**

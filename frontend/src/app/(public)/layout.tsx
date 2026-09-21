@@ -1,3 +1,8 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { PUBLIC_LANG_HEADER, resolveLocale } from "@/lib/locale";
+import { getPublicCompany } from "@/lib/public-api";
+
 /**
  * Public site kabuğu.
  *
@@ -49,6 +54,22 @@
  * HİÇBİR ŞEY basmaz.
  * ⚠ GA ve GTM.i BİRLİKTE açmayın: çift sayım olur (bkz. GoogleTagManager.tsx).
  * ------------------------------------------------------------------------ */
+/**
+ * Varsayılan meta açıklama — kasa Site-Ayarlari §9: "sayfa bazında değer
+ * olmadığında kullanılır". Panelden dile göre girilir (yalnızca onaylı).
+ *
+ * Layout searchParams alamaz; dil proxy'nin doğrulayıp ilettiği başlıktan
+ * okunur. Sayfanın kendi `description`'ı varsa o kazanır (Next metadata
+ * birleştirmesi). Panel boşsa kök layout'taki koddaki metin kalır — kasa §3:
+ * "boş alan için makul varsayılan".
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = resolveLocale((await headers()).get(PUBLIC_LANG_HEADER) ?? undefined).code;
+  const company = await getPublicCompany(lang);
+
+  return company?.metaDescription ? { description: company.metaDescription } : {};
+}
+
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return <div className="flex min-h-screen flex-col bg-canvas">{children}</div>;
 }

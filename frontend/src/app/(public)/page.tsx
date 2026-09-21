@@ -104,7 +104,7 @@ export default async function HomePage({
    * basılmaz — sayfanın geri kalanı ayakta kalır.
    */
   const [company, bundle, features, counters, faq, newsletterAvailable, certificateList] = await Promise.all([
-    getPublicCompany(),
+    getPublicCompany(lang),
     loadBundle(lang),
     getPublicFeatures(lang, true),
     getPublicCounters(lang),

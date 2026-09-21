@@ -2994,10 +2994,6 @@ namespace USGarlicLand.Infrastructure.Data.Migrations
                     b.Property<int>("DefaultLanguageId")
                         .HasColumnType("int");
 
-                    b.Property<string>("GoogleAnalyticsId")
-                        .HasMaxLength(40)
-                        .HasColumnType("nvarchar(40)");
-
                     b.Property<int>("RfqRateLimitPerHour")
                         .HasColumnType("int");
 

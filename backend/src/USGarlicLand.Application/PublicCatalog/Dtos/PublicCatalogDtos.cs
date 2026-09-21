@@ -157,7 +157,11 @@ public record PublicCompanyDto(
     decimal? Latitude,
     decimal? Longitude,
     PublicGeographicalIndicationDto? GeographicalIndication,
-    IReadOnlyList<PublicProcessStepDto> ProcessSteps);
+    IReadOnlyList<PublicProcessStepDto> ProcessSteps,
+    /// <summary>Dile bağlı (kasa Site-Ayarlari §11); yalnızca onaylı, yoksa null.</summary>
+    string? Slogan,
+    /// <summary>Sayfanın kendi açıklaması yoksa kullanılır (kasa §9).</summary>
+    string? MetaDescription);
 
 public record PublicProcessStepDto(int StepNumber, string Slug, string? IconName);
 

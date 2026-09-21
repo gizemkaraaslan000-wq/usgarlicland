@@ -110,8 +110,6 @@ public class SystemSettings : BaseEntity
     /// <summary>Sitenin varsayılan içerik dili — Ayarlar'daki radio seçimi.</summary>
     public int DefaultLanguageId { get; set; }
 
-    public string? GoogleAnalyticsId { get; set; }
-
     /// <summary>RFQ formu için saatlik istek limiti (bot koruması).</summary>
     public int RfqRateLimitPerHour { get; set; } = 5;
 

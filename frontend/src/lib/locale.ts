@@ -43,6 +43,9 @@ export const DEFAULT_LOCALE: LocaleCode = "tr";
 /** Proxy'nin sayfaya ilettiği istek yolu başlığı (dil parametresi hariç) — hreflang için. */
 export const PUBLIC_PATH_HEADER = "x-public-path";
 
+/** Proxy'nin doğruladığı dil kodu — layout searchParams alamadığı için. */
+export const PUBLIC_LANG_HEADER = "x-public-lang";
+
 /**
  * `searchParams.lang` değerini güvenli bir dil koduna çevirir.
  * Dizi gelirse (`?lang=tr&lang=en`) ilk değer alınır; tanınmayan kod varsayılana düşer.

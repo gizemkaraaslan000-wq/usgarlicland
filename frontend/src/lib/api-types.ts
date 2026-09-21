@@ -531,7 +531,6 @@ export interface ConfigurationInfo {
    * site yayındaydı. Bakım modunun tek kaynağı artık MaintenanceSettings ve
    * onu okuyan iki kapı (Next vekili + MaintenanceGateMiddleware).
    */
-  googleAnalyticsId: string | null;
   rfqRateLimitPerHour: number | null;
   languages: LanguageState[];
   corsAllowedOrigins: string[];

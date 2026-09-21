@@ -84,7 +84,7 @@ export default async function TaskopruPage({
 
   // Firma verisi ve çeviri paketi BİRBİRİNİ BEKLEMEZ.
   const [company, bundle] = await Promise.all([
-    getPublicCompany(),
+    getPublicCompany(lang),
     loadBundle(lang),
   ]);
 

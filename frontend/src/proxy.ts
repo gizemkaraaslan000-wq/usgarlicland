@@ -10,7 +10,7 @@ import {
 } from "@/lib/auth";
 import { readMaintenanceState, renderMaintenanceHtml } from "@/lib/maintenance";
 import { activeLocaleCodesForProxy } from "@/lib/languages";
-import { DEFAULT_LOCALE, PUBLIC_PATH_HEADER } from "@/lib/locale";
+import { DEFAULT_LOCALE, PUBLIC_LANG_HEADER, PUBLIC_PATH_HEADER } from "@/lib/locale";
 
 /**
  * Panel kapısı (Next.js 16 "proxy" kuralı — eski adıyla middleware).
@@ -168,6 +168,8 @@ function nextWithPublicPath(request: NextRequest) {
 
   const headers = new Headers(request.headers);
   headers.set(PUBLIC_PATH_HEADER, request.nextUrl.pathname + (query ? `?${query}` : ""));
+  // languageGate'ten geçtiyse ?lang= zaten açık ve kanonik bir koddur.
+  headers.set(PUBLIC_LANG_HEADER, request.nextUrl.searchParams.get("lang") ?? DEFAULT_LOCALE);
 
   return NextResponse.next({ request: { headers } });
 }
