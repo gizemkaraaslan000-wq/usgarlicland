@@ -168,7 +168,8 @@ public class PublicContentController(
                 x.Slug,
                 CoverPath = x.CoverMediaAsset.StoragePath,
                 x.TargetType,
-                FilePath = x.FileMediaAsset != null ? x.FileMediaAsset.StoragePath : null,
+                // Silinmiş (soft) dosya hedef sayılmaz — kapak için sorgu filtresi var, dosya için yoktu.
+                FilePath = x.FileMediaAsset != null && !x.FileMediaAsset.IsDeleted ? x.FileMediaAsset.StoragePath : null,
                 FileSize = x.FileMediaAsset != null ? (long?)x.FileMediaAsset.FileSizeBytes : null,
                 Pages = x.FileMediaAsset != null ? x.FileMediaAsset.PageCount : null,
                 x.LinkUrl,
@@ -233,7 +234,7 @@ public class PublicContentController(
             .Where(c => c.Slug == slug
                      && c.IsPublished
                      && c.TargetType == CatalogTargetType.File
-                     && c.FileMediaAsset != null)
+                     && c.FileMediaAsset != null && !c.FileMediaAsset.IsDeleted)
             .Select(c => new
             {
                 c.FileMediaAsset!.StoragePath,

@@ -100,7 +100,7 @@ export default async function CatalogPage({
           ) : (
             <ul className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((item) => (
-                <CatalogCard key={item.slug} item={item} tr={tr} />
+                <CatalogCard key={item.slug} item={item} tr={tr} lang={lang} />
               ))}
             </ul>
           )}
@@ -122,7 +122,7 @@ export default async function CatalogPage({
   );
 }
 
-function CatalogCard({ item, tr }: { item: PublicCatalogItem; tr: Tr }) {
+function CatalogCard({ item, tr, lang }: { item: PublicCatalogItem; tr: Tr; lang: LocaleCode }) {
   const isLink = item.targetType === "Link";
   const href = isLink ? item.targetUrl : assetUrl(item.targetUrl);
 
@@ -159,7 +159,7 @@ function CatalogCard({ item, tr }: { item: PublicCatalogItem; tr: Tr }) {
           ) : (
             <bdi>
               PDF
-              {item.fileSizeBytes !== null && ` · ${formatBytes(item.fileSizeBytes)}`}
+              {item.fileSizeBytes !== null && ` · ${formatBytes(item.fileSizeBytes, lang)}`}
               {item.pageCount !== null &&
                 ` · ${item.pageCount} ${tr("catalog.card.pages", "sayfa")}`}
             </bdi>
@@ -183,12 +183,12 @@ function CatalogCard({ item, tr }: { item: PublicCatalogItem; tr: Tr }) {
   );
 }
 
-/** Boyutu okunur birime çevirir. Ondalık ayracı sitenin diline göre değil, sabit. */
-function formatBytes(bytes: number): string {
+/** Boyutu okunur birime çevirir; ondalık ayracı sitenin diline göre (TR 2,4 · EN 2.4). */
+function formatBytes(bytes: number, lang: LocaleCode): string {
   if (bytes < 1024) return `${bytes} B`;
   const kb = bytes / 1024;
   if (kb < 1024) return `${Math.round(kb)} KB`;
-  return `${(kb / 1024).toFixed(1).replace(".", ",")} MB`;
+  return `${new Intl.NumberFormat(lang, { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(kb / 1024)} MB`;
 }
 
 function Notice({ tone, children }: { tone: "warning" | "muted"; children: React.ReactNode }) {

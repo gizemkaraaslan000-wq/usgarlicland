@@ -151,12 +151,19 @@ public class LibraryController(
         var entity = await db.Catalogs.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return NotFound();
 
+        var mediaIds = new[] { (int?)entity.CoverMediaAssetId, entity.FileMediaAssetId };
+
         await translations.RemoveForEntityAsync(CatalogEntity, id, ct);
         db.Catalogs.Remove(entity);
         await db.SaveChangesAsync(ct);
 
-        // Kasa §3 "dosyası da silinir" demiyor: dosya paylaşılan kitaplıkta.
-        // Medya ekranı artık kullanılmadığını görüp silinmesine izin verir.
+        // Kasa Kataloglar §3: "Silinen kataloğun kapak görseli VE dosyası
+        // silinir." Önceki not bunun tersini söylüyordu — yanlış okumaydı.
+        // Başka bir yerde (ürün, albüm, belge…) kullanılan dosya KALIR:
+        // bağ sayımı bu katalog silindikten SONRA yapılır.
+        foreach (var mediaId in mediaIds.OfType<int>().Distinct())
+            await mediaFiles.DeleteIfUnusedAsync(mediaId, ct);
+
         return NoContent();
     }
 
@@ -372,11 +379,20 @@ public class LibraryController(
         var entity = await db.PhotoAlbums.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return NotFound();
 
+        var mediaIds = await db.AlbumPhotos.Where(p => p.PhotoAlbumId == id)
+            .Select(p => p.MediaAssetId).ToListAsync(ct);
+        if (entity.CoverMediaAssetId is { } coverId) mediaIds.Add(coverId);
+
         await translations.RemoveForEntityAsync(AlbumEntity, id, ct);
-        // Fotoğraf BAĞLARI cascade ile gider (yetim satır oluşamaz); görsellerin
-        // kendisi paylaşılan kitaplıkta kalır ve Medya ekranından silinir.
+        // Fotoğraf BAĞLARI cascade ile gider (yetim satır oluşamaz).
         db.PhotoAlbums.Remove(entity);
         await db.SaveChangesAsync(ct);
+
+        // Kasa Foto-Galeri §14: "Albüm silinince diskteki dosyalar da silinir."
+        // Başka yerde kullanılan görsel KALIR (bağ sayımı silmeden sonra).
+        foreach (var mediaId in mediaIds.Distinct())
+            await mediaFiles.DeleteIfUnusedAsync(mediaId, ct);
+
         return NoContent();
     }
 
