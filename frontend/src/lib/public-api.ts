@@ -44,6 +44,8 @@ export interface PublicProductListItem {
   name: string | null;
   nameSource: NameSource;
   coverImageUrl: string | null;
+  /** Kısa özet; onaylı çeviri yoksa null. */
+  summary: string | null;
 }
 
 export interface PublicVarietalSpec {
@@ -155,6 +157,10 @@ export interface PublicProductDetail {
   hsCodes: PublicHsCode[];
   documents: PublicDocument[];
   geographicalIndication: PublicGeographicalIndication | null;
+  summary: string | null;
+  /** Düz metin; paragraflar boş satırla ayrılır. Boşsa bölüm çizilmez. */
+  description: string | null;
+  metaDescription: string | null;
 }
 
 export interface PublicProcessStep {

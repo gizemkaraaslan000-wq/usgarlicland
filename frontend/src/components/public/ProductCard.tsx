@@ -38,6 +38,8 @@ export interface PublicProductListItem {
   /** "translation" · "fallback" · "none" */
   nameSource: string;
   coverImageUrl: string | null;
+  /** Kısa özet (kasa "spot"); onaylı çeviri yoksa null ve kartta çizilmez. */
+  summary?: string | null;
 }
 
 /* ── Çeviri okuyucusu ─────────────────────────────────────────────────────
@@ -248,6 +250,12 @@ export function ProductCard({
                 "Ürün adı bu dilde henüz yayınlanmadı; başlık ambalaj ve boy bilgisinden kurulmuştur.",
               )}
             </bdi>
+          </p>
+        ) : null}
+
+        {product.summary ? (
+          <p className="mt-2 text-[13px] leading-6 text-text-muted">
+            <bdi>{product.summary}</bdi>
           </p>
         ) : null}
 

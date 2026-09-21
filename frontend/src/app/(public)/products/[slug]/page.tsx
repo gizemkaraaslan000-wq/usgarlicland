@@ -79,6 +79,10 @@ interface PublicProductDetail {
   hsCodes: PublicHsCode[];
   documents: PublicDocument[];
   geographicalIndication: PublicGeographicalIndication | null;
+  /** Kısa özet, açıklama (düz metin), arama sonucu metni — onaylı çeviri yoksa null. */
+  summary: string | null;
+  description: string | null;
+  metaDescription: string | null;
 }
 
 /* ── Geçici yerel veri çekme ──────────────────────────────────────────────
@@ -196,7 +200,8 @@ export async function generateMetadata({
 
   return {
     title: `${title} · US Garlic Land`,
-    description: fill(
+    // Panelden yazılmış arama sonucu metni varsa o; yoksa kalıp cümle.
+    description: result.product.metaDescription ?? fill(
       tr(
         "products.detail.meta.description",
         "{origin} menşeli {title}. Ambalaj, çeşit özellikleri ve kalite belgeleri.",
@@ -383,9 +388,35 @@ export default async function ProductDetailPage({
                 </p>
               ) : null}
 
+              {/* Kısa özet — panelde Metinler sekmesinden; yoksa çizilmez. */}
+              {product.summary ? (
+                <p className="mt-4 max-w-xl text-start text-[16px] leading-7 text-text-muted">
+                  <bdi>{product.summary}</bdi>
+                </p>
+              ) : null}
+
               <div className="mt-8">
                 <SpecTable rows={summaryRows} />
               </div>
+
+              {/*
+                Ürün açıklaması — DÜZ METİN (kullanıcı kararı): paragraflar boş
+                satırla ayrılır, HTML olarak basılmaz (React metni kaçışlar).
+                Boşsa bölüm hiç çizilmez.
+              */}
+              {product.description ? (
+                <div className="mt-8 max-w-xl space-y-4 text-start text-[15px] leading-7 text-text-main">
+                  {product.description
+                    .split(/\n\s*\n/)
+                    .map((paragraph) => paragraph.trim())
+                    .filter(Boolean)
+                    .map((paragraph, index) => (
+                      <p key={index} className="whitespace-pre-line">
+                        <bdi>{paragraph}</bdi>
+                      </p>
+                    ))}
+                </div>
+              ) : null}
 
               {product.geographicalIndication ? (
                 <GeographicalIndicationSeal

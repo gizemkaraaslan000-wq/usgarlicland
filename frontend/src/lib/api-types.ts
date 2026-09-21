@@ -1415,3 +1415,35 @@ export type UpdatePageHeaderBody = Omit<
   PageHeaderItem,
   "key" | "label" | "path" | "titleKey" | "title" | "backgroundUrl"
 >;
+
+/* ── Ürün düzenleme (kasa: Urunler) ──────────────────────────────────────── */
+
+export interface ProductTextItem {
+  languageId: number;
+  languageCode: string;
+  languageName: string;
+  isRtl: boolean;
+  name: string | null;
+  summary: string | null;
+  description: string | null;
+  metaDescription: string | null;
+}
+
+export interface ProductMediaEntry {
+  mediaAssetId: number;
+  previewUrl: string | null;
+  width: number | null;
+  height: number | null;
+  isCover: boolean;
+  sortOrder: number;
+}
+
+export interface ProductDeleteResult {
+  imagesDeleted: number;
+  imagesKept: number;
+  documentsDeleted: number;
+  documentsKept: number;
+}
+
+/** Backend CatalogWrite politikasının aynası. */
+export const CATALOG_WRITE_ROLES = ["Admin", "QualityLogistics", "ContentEditor"] as const;

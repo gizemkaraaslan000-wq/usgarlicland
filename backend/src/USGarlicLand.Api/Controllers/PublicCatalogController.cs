@@ -75,7 +75,10 @@ public class PublicCatalogController(
                 p.OriginText,
                 CoverPath = p.Media
                     .Where(m => m.IsCover)
-                    .Select(m => m.MediaAsset.StoragePath)
+                    .Select(m => 
+                        // Liste kartı küçük boyutu kullanır (kasa Urunler §9 çoklu boyut);
+                        // önizleme yoksa (görsel zaten küçük) orijinal.
+                        m.MediaAsset.ThumbnailStoragePath ?? m.MediaAsset.StoragePath)
                     .FirstOrDefault(),
             })
             .ToListAsync(ct);
@@ -85,6 +88,9 @@ public class PublicCatalogController(
         var names = await ResolveProductNamesAsync(
             products.Select(p => p.Id).ToList(), languageId, fallbackId, ct);
 
+        var summaries = await ResolveProductFieldAsync(
+            products.Select(p => p.Id).ToList(), "Summary", languageId, ct);
+
         var items = products.Select(p =>
         {
             var (name, source) = names.GetValueOrDefault(p.Id, (null, "none"));
@@ -93,7 +99,8 @@ public class PublicCatalogController(
                 p.Slug, p.Sku, p.CategorySlug, p.PackagingFormat, p.SizeGrade,
                 p.BulbsPerPack, p.NetWeightMinG, p.NetWeightMaxG, p.OriginText,
                 name, source,
-                p.CoverPath is null ? null : storage.GetPublicUrl(p.CoverPath));
+                p.CoverPath is null ? null : storage.GetPublicUrl(p.CoverPath),
+                summaries.GetValueOrDefault(p.Id));
         }).ToList();
 
         return Ok(items);
@@ -171,6 +178,11 @@ public class PublicCatalogController(
         var names = await ResolveProductNamesAsync([product.Id], languageId, fallbackId, ct);
         var (name, nameSource) = names.GetValueOrDefault(product.Id, (null, "none"));
 
+        List<int> ids = [product.Id];
+        var summary = await ResolveProductFieldAsync(ids, "Summary", languageId, ct);
+        var description = await ResolveProductFieldAsync(ids, "Description", languageId, ct);
+        var meta = await ResolveProductFieldAsync(ids, "MetaDescription", languageId, ct);
+
         var spec = product.Spec;
 
         // Kural 4: dokuz alan tamam değilse tek bir lojistik değeri bile dönmez.
@@ -235,7 +247,10 @@ public class PublicCatalogController(
                     product.Gi.ProductName, product.Gi.IndicationType, product.Gi.FileNumber,
                     product.Gi.ApplicationDate, product.Gi.RegistrationNumber,
                     product.Gi.RegistrationDate, product.Gi.ProductGroup,
-                    product.Gi.Province, product.Gi.Applicant));
+                    product.Gi.Province, product.Gi.Applicant),
+            summary.GetValueOrDefault(product.Id),
+            description.GetValueOrDefault(product.Id),
+            meta.GetValueOrDefault(product.Id));
 
         return Ok(detail);
     }
@@ -483,5 +498,33 @@ public class PublicCatalogController(
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Adın dışındaki metin alanları (Summary, Description, MetaDescription).
+    /// Yalnızca Approved ve YALNIZCA İSTENEN DİL — yedek dile DÜŞMEZ. Ad için
+    /// düşüş var ama "fallback" diye işaretleniyor; özet ve açıklama için böyle
+    /// bir işaret yok ve İngilizce sayfada açıklamasız Türkçe paragraf çıkıyordu
+    /// (ölçüldü). O dilde metin yoksa alan dönmez, bölüm çizilmez.
+    /// </summary>
+    private async Task<Dictionary<int, string>> ResolveProductFieldAsync(
+        List<int> productIds, string field, int languageId, CancellationToken ct)
+    {
+        var values = await db.TranslationValues.AsNoTracking()
+            .Where(v => v.TranslationKey.EntityType == "Product"
+                     && v.TranslationKey.FieldName == field
+                     && v.TranslationKey.EntityId != null
+                     && productIds.Contains(v.TranslationKey.EntityId!.Value)
+                     && v.Value != null
+                     && v.Status == TranslationStatus.Approved
+                     && v.LanguageId == languageId)
+            .Select(v => new { ProductId = v.TranslationKey.EntityId!.Value, v.LanguageId, v.Value })
+            .ToListAsync(ct);
+
+        return values
+            .GroupBy(v => v.ProductId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.First().Value!);
     }
 }

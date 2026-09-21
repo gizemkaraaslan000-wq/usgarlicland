@@ -246,6 +246,18 @@ public record ProductDetailDto
 
     /// <summary>Doğrulanmamışlar DA yer alır — bkz. ProductClaimDto.</summary>
     public IReadOnlyList<ProductClaimDto> Claims { get; init; } = [];
+
+    /// <summary>Dil başına ad, özet, açıklama, meta açıklama — çeviri tablosundan.</summary>
+    public IReadOnlyList<ProductTextDto> Texts { get; init; } = [];
+
+    /// <summary>Galeri, sıraya göre; kapak işaretli.</summary>
+    public IReadOnlyList<ProductMediaItemDto> Media { get; init; } = [];
+
+    /// <summary>
+    /// Bu ürünü içeren teklif talebi satırı sayısı. 0 değilse ürün SİLİNEMEZ,
+    /// yalnızca arşivlenir (kasa Urunler §4.9'un teklif karşılığı).
+    /// </summary>
+    public int QuoteReferenceCount { get; init; }
 }
 
 // ─────────────────────────────── Yazma DTO'ları ───────────────────────────────
@@ -326,7 +338,14 @@ public record UpdateProductRequest
     [Range(0, int.MaxValue)]
     public int SortOrder { get; init; }
 
-    public ProductStatus Status { get; init; }
+    [MaxLength(80)]
+    public string? HarvestSeason { get; init; }
+
+    [Range(0, 100)]
+    public decimal? WeightTolerancePercent { get; init; }
+
+    // Status BURADA YOK: yayın durumu POST /api/products/{id}/status ile değişir
+    // ki yayına alma anı ve kişisi (PublishedAt/By) her seferinde kaydedilsin.
 
     /// <summary>GET detayından alınan jeton, değiştirilmeden geri gönderilir.</summary>
     [Required]
@@ -380,3 +399,56 @@ public record UpdateProductLogisticsRequest
     [Range(0, 3_650)] public int? LeadTimeMaxDays { get; init; }
     [Range(1, int.MaxValue)] public int? DefaultPortId { get; init; }
 }
+
+// ─────────────────────────────── Metinler, galeri, durum ───────────────────────────────
+
+/// <summary>
+/// Ürünün dile bağlı metinleri (kasa Urunler §11: baslik, spot, icerik,
+/// metaAciklama). Teknik ek bilgi (ekBilgi) BİLİNÇLİ YOK: çeşit özellikleri,
+/// lojistik ve belgeler zaten yapılandırılmış sekmelerde (kullanıcı kararı).
+/// </summary>
+public record ProductTextDto(
+    int LanguageId,
+    string LanguageCode,
+    string LanguageName,
+    bool IsRtl,
+    string? Name,
+    string? Summary,
+    string? Description,
+    string? MetaDescription);
+
+public record UpdateProductTextsRequest
+{
+    public ProductTextInput[] Texts { get; init; } = [];
+}
+
+public record ProductTextInput
+{
+    public int LanguageId { get; init; }
+
+    [MaxLength(200)] public string? Name { get; init; }
+
+    /// <summary>Kasa "spot": listede görünen kısa özet.</summary>
+    [MaxLength(400)] public string? Summary { get; init; }
+
+    /// <summary>Düz metin; paragraflar boş satırla ayrılır. HTML kabul edilmez.</summary>
+    [MaxLength(4000)] public string? Description { get; init; }
+
+    [MaxLength(300)] public string? MetaDescription { get; init; }
+}
+
+public record ProductMediaItemDto(
+    int MediaAssetId,
+    string? PreviewUrl,
+    int? Width,
+    int? Height,
+    bool IsCover,
+    int SortOrder);
+
+public record ChangeProductStatusRequest
+{
+    public ProductStatus Status { get; init; }
+}
+
+/// <summary>Silme sonucu: dosyalara gerçekte ne olduğu (bkz. CertificateDeleteResultDto).</summary>
+public record ProductDeleteResultDto(int ImagesDeleted, int ImagesKept, int DocumentsDeleted, int DocumentsKept);

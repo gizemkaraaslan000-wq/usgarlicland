@@ -7,6 +7,9 @@ using USGarlicLand.Domain.Entities;
 using USGarlicLand.Domain.Enums;
 using USGarlicLand.Infrastructure.Data;
 using USGarlicLand.Infrastructure.Identity;
+using USGarlicLand.Infrastructure.Localization;
+using USGarlicLand.Infrastructure.Storage;
+using USGarlicLand.Application.Storage;
 
 namespace USGarlicLand.Api.Controllers;
 
@@ -22,7 +25,13 @@ namespace USGarlicLand.Api.Controllers;
 // Okuma AdminPanel (tüm panel rolleri); YAZMA uç bazında CatalogWrite. Önceden yazma
 // uçları korumasızdı: Çevirmen ve İhracat Operatörü ürün oluşturup yayına alabiliyordu.
 [Authorize(Policy = AuthorizationPolicies.AdminPanel)]
-public class ProductsController(AppDbContext db) : ControllerBase
+public class ProductsController(
+    AppDbContext db,
+    IStorageService storage,
+    EntityTranslationService translations,
+    ICurrentUserProvider currentUser,
+    MediaAssetFiles files,
+    IMediaUsageTracker mediaUsage) : ControllerBase
 {
     // ─────────────────────────────── Liste ───────────────────────────────
 
@@ -40,9 +49,17 @@ public class ProductsController(AppDbContext db) : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            // Görünen ad çeviri tablosunda tutulduğu için arama teknik kimliklerle sınırlıdır.
+            // Kasa §6: "ürün kodu ve başlıkla aramak". Başlık çeviri tablosunda —
+            // HERHANGİ bir dildeki ad eşleşirse ürün bulunur (operatör adı hangi
+            // dilde hatırlıyorsa).
             var term = query.Search.Trim();
-            products = products.Where(p => p.Sku.Contains(term) || p.Slug.Contains(term));
+            products = products.Where(p =>
+                p.Sku.Contains(term) || p.Slug.Contains(term)
+                || db.TranslationValues.Any(v =>
+                    v.TranslationKey.EntityType == ProductEntity
+                    && v.TranslationKey.EntityId == p.Id
+                    && v.TranslationKey.FieldName == "Name"
+                    && v.Value != null && v.Value.Contains(term)));
         }
 
         if (query.CategoryId is int categoryId)
@@ -272,7 +289,8 @@ public class ProductsController(AppDbContext db) : ControllerBase
         product.NetWeightMaxG = request.NetWeightMaxG;
         product.OriginText = request.OriginText;
         product.SortOrder = request.SortOrder;
-        product.Status = request.Status;
+        product.HarvestSeason = string.IsNullOrWhiteSpace(request.HarvestSeason) ? null : request.HarvestSeason.Trim();
+        product.WeightTolerancePercent = request.WeightTolerancePercent;
 
         db.Entry(product).Property(p => p.RowVersion).OriginalValue = request.RowVersion;
 
@@ -395,7 +413,200 @@ public class ProductsController(AppDbContext db) : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Çeşit tanımları — ürün formundaki açılır liste (serbest kimlik girişi değil).</summary>
+    [HttpGet("varietals")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetVarietals(CancellationToken ct) =>
+        Ok(await db.VarietalSpecifications.AsNoTracking()
+            .OrderBy(v => v.Name)
+            .Select(v => new { v.Id, v.Name })
+            .ToListAsync(ct));
+
+    // ─────────────────────────────── Metinler ───────────────────────────────
+
+    /// <summary>
+    /// Ürün adı, kısa özet, açıklama ve meta açıklama — dört dilde, tek istekte.
+    ///
+    /// Önceden bu metinlerin panelde yazılacağı HİÇBİR yer yoktu: 7 üründen 6'sının
+    /// adı yoktu ve sitede yapısal etiketle ("Sapsız fileli, büyük boy") çıkıyordu.
+    /// Anahtarlar varlığa bağlı (EntityType=Product), yani Çeviriler ekranında da
+    /// aynı satırlar görünür ve onay akışından geçer.
+    /// </summary>
+    [HttpPut("{id:int}/texts")]
+    [Authorize(Policy = AuthorizationPolicies.CatalogWrite)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateTexts(int id, [FromBody] UpdateProductTextsRequest request, CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        var product = await db.Products.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (product is null) return NotFound();
+
+        var active = await db.Languages.Where(l => l.IsActive).Select(l => l.Id).ToListAsync(ct);
+        var unknown = request.Texts.Select(t => t.LanguageId).Except(active).ToArray();
+        if (unknown.Length > 0)
+        {
+            ModelState.AddModelError(nameof(request.Texts), $"Tanınmayan dil: {string.Join(", ", unknown)}");
+            return ValidationProblem(ModelState);
+        }
+
+        // Açıklama DÜZ METİN (kullanıcı kararı): HTML işareti reddedilir; sessizce
+        // silmek, yazanın neyin kaybolduğunu anlamamasına yol açardı.
+        foreach (var text in request.Texts)
+        {
+            if (LooksLikeHtml(text.Description) || LooksLikeHtml(text.Summary))
+            {
+                ModelState.AddModelError(nameof(request.Texts),
+                    "Özet ve açıklama düz metin olmalı; < > işaretleriyle HTML yazılamaz.");
+                return ValidationProblem(ModelState);
+            }
+        }
+
+        foreach (var text in request.Texts.GroupBy(t => t.LanguageId).Select(g => g.First()))
+        {
+            await WriteTextAsync(product, "Name", "name", text.LanguageId, text.Name,
+                "Ürün adı — katalog kartı ve ürün sayfası başlığı.", ct);
+            await WriteTextAsync(product, "Summary", "summary", text.LanguageId, text.Summary,
+                "Kısa özet — katalog kartında adın altında, 1–2 cümle.", ct);
+            await WriteTextAsync(product, "Description", "description", text.LanguageId, text.Description,
+                "Ürün açıklaması — düz metin, paragraflar boş satırla ayrılır.", ct);
+            await WriteTextAsync(product, "MetaDescription", "metaDescription", text.LanguageId, text.MetaDescription,
+                "Arama sonucu açıklaması (en fazla 300 karakter).", ct);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    // ─────────────────────────────── Yayın durumu ───────────────────────────────
+
+    /// <summary>
+    /// Yayına al / taslağa çek / arşivle. Genel güncellemeden AYRI: yayına alma
+    /// anı ve kişisi (PublishedAt/By) her geçişte kaydedilir. Önceden PUT durumu
+    /// değiştiriyor ama bu alanları hiç doldurmuyordu.
+    /// </summary>
+    [HttpPost("{id:int}/status")]
+    [Authorize(Policy = AuthorizationPolicies.CatalogWrite)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ChangeStatus(int id, [FromBody] ChangeProductStatusRequest request, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(request.Status))
+        {
+            ModelState.AddModelError(nameof(request.Status), "Tanınmayan durum.");
+            return ValidationProblem(ModelState);
+        }
+
+        var product = await db.Products.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (product is null) return NotFound();
+
+        if (product.Status == request.Status) return NoContent();
+
+        if (request.Status == ProductStatus.Published)
+        {
+            product.PublishedAt = DateTime.UtcNow;
+            product.PublishedByUserId = currentUser.UserId;
+        }
+
+        product.Status = request.Status;
+        await db.SaveChangesAsync(ct);
+
+        return NoContent();
+    }
+
+    // ─────────────────────────────── Silme ───────────────────────────────
+
+    /// <summary>
+    /// Kasa Urunler §4.9: "Siparişi olan ürün silinmez — yayından kaldırılır."
+    /// Bu sitede sipariş yok, TEKLİF TALEBİ var: bir talepte geçen ürün silinirse
+    /// talebin ürün satırı anlamsızlaşır. O ürün yalnızca arşivlenir (409).
+    ///
+    /// Silme soft-delete'tir (ISoftDeletable): SKU ve adres benzersizlik
+    /// indeksinde kalır, yeniden kullanılamaz — bilinçli, eski bağlantılar başka
+    /// bir ürüne gitmesin. Galeri bağları kaldırılır; başka yerde kullanılmayan
+    /// görsel dosyaları silinir. Belgeler ürünle birlikte kalır: teknik
+    /// iddialar kaynak belge olarak onlara bağlı ve denetim izi taşıyorlar.
+    /// </summary>
+    [HttpDelete("{id:int}")]
+    [Authorize(Policy = AuthorizationPolicies.CatalogWrite)]
+    [ProducesResponseType(typeof(ProductDeleteResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ProductDeleteResultDto>> Delete(int id, CancellationToken ct)
+    {
+        var product = await db.Products.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (product is null) return NotFound();
+
+        var references = await db.QuoteRequestItems.CountAsync(i => i.ProductId == id, ct);
+        if (references > 0)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Ürün silinemez",
+                Detail = $"Bu ürün {references} teklif talebinde geçiyor. Silmek yerine arşivleyin: " +
+                         "ürün sitede görünmez, talepler bozulmaz.",
+            });
+        }
+
+        var gallery = await db.ProductMedia.Where(m => m.ProductId == id).ToListAsync(ct);
+        var mediaIds = gallery.Select(m => m.MediaAssetId).Distinct().ToList();
+
+        db.ProductMedia.RemoveRange(gallery);
+        await translations.RemoveForEntityAsync(ProductEntity, id, ct);
+
+        product.IsDeleted = true;
+        product.DeletedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+
+        var deleted = 0;
+        foreach (var mediaId in mediaIds)
+            if (await files.DeleteIfUnusedAsync(mediaId, ct)) deleted++;
+
+        await mediaUsage.RecalculateAsync(mediaIds, ct);
+
+        var documents = await db.ProductDocuments.IgnoreQueryFilters().CountAsync(d => d.ProductId == id, ct);
+        return Ok(new ProductDeleteResultDto(deleted, mediaIds.Count - deleted, 0, documents));
+    }
+
     // ─────────────────────────────── Yardımcılar ───────────────────────────────
+
+    private const string ProductEntity = "Product";
+
+    private async Task<IReadOnlyList<ProductTextDto>> ReadTextsAsync(int productId, CancellationToken ct)
+    {
+        var languages = await db.Languages.AsNoTracking()
+            .Where(l => l.IsActive).OrderBy(l => l.SortOrder)
+            .Select(l => new { l.Id, l.Code, l.NativeName, l.IsRtl })
+            .ToListAsync(ct);
+
+        var values = await translations.GetAllValuesAsync(ProductEntity, [productId], ct);
+
+        string? Get(string field, int languageId) => values.GetValueOrDefault((productId, field, languageId));
+
+        return languages.Select(l => new ProductTextDto(
+            l.Id, l.Code, l.NativeName, l.IsRtl,
+            Get("Name", l.Id), Get("Summary", l.Id), Get("Description", l.Id), Get("MetaDescription", l.Id)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Anahtar adı ürünün SKU'sundan değil kimliğinden türetilir (`product.{id}.name`):
+    /// SKU düzenlenebilir, kimlik değişmez. Mevcut anahtarlar varlık + alan ile
+    /// bulunduğu için eski adlandırmalı anahtar (ör. products.netted_bulb_large.name)
+    /// yeniden kullanılır, yinelenmez.
+    /// </summary>
+    private Task WriteTextAsync(
+        Product product, string field, string keySuffix, int languageId, string? value, string context, CancellationToken ct) =>
+        translations.WriteForLanguageAsync(
+            $"product.{product.Id}.{keySuffix}", ProductEntity, product.Id, field,
+            languageId, string.IsNullOrWhiteSpace(value) ? null : value.Trim(),
+            TranslationModule.ProductCatalog, context, currentUser.UserId, ct);
+
+    private static bool LooksLikeHtml(string? value) =>
+        value is not null && System.Text.RegularExpressions.Regex.IsMatch(value, @"<\s*/?\s*[a-zA-Z!]");
 
     /// <summary>
     /// Detay projeksiyonu. Türetilmiş alanlar (eksik alan listesi, konteyner özeti)
@@ -516,10 +727,33 @@ public class ProductsController(AppDbContext db) : ControllerBase
                         c.ComparisonMinValue, c.ComparisonMaxValue, c.ComparisonLabel,
                         c.IsVerified, c.SourceDocumentId, c.SourceNote, c.VerifiedAt))
                     .ToList(),
+
+                QuoteReferenceCount = p.QuoteRequestItems.Count(),
             })
             .FirstOrDefaultAsync(ct);
 
         if (detail is null) return null;
+
+        // Galeri: önizleme varsa o (panelde küçük kart), yoksa orijinal.
+        var media = await db.ProductMedia.AsNoTracking()
+            .Where(m => m.ProductId == id)
+            .OrderByDescending(m => m.IsCover).ThenBy(m => m.SortOrder)
+            .Select(m => new
+            {
+                m.MediaAssetId, m.IsCover, m.SortOrder,
+                m.MediaAsset.StoragePath, m.MediaAsset.ThumbnailStoragePath,
+                m.MediaAsset.Width, m.MediaAsset.Height,
+            })
+            .ToListAsync(ct);
+
+        detail = detail with
+        {
+            Texts = await ReadTextsAsync(id, ct),
+            Media = media.Select(m => new ProductMediaItemDto(
+                m.MediaAssetId,
+                storage.GetPublicUrl(m.ThumbnailStoragePath ?? m.StoragePath),
+                m.Width, m.Height, m.IsCover, m.SortOrder)).ToList(),
+        };
 
         var fields = detail.Logistics is null
             ? default

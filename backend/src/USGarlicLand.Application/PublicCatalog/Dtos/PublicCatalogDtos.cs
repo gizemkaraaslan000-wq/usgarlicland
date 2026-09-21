@@ -30,7 +30,10 @@ public record PublicProductListItemDto(
     /// </summary>
     string NameSource,
 
-    string? CoverImageUrl);
+    string? CoverImageUrl,
+
+    /// <summary>Kısa özet (kasa "spot"); onaylı çeviri yoksa null ve kartta çizilmez.</summary>
+    string? Summary);
 
 public record PublicVarietalSpecDto(
     int? BulbDiameterMinMm,
@@ -121,7 +124,11 @@ public record PublicProductDetailDto(
     IReadOnlyList<PublicClaimDto> Claims,
     IReadOnlyList<PublicHsCodeDto> HsCodes,
     IReadOnlyList<PublicDocumentDto> Documents,
-    PublicGeographicalIndicationDto? GeographicalIndication);
+    PublicGeographicalIndicationDto? GeographicalIndication,
+    string? Summary,
+    /// <summary>Düz metin; paragraflar boş satırla ayrılır. Boşsa bölüm çizilmez.</summary>
+    string? Description,
+    string? MetaDescription);
 
 public record PublicGeographicalIndicationDto(
     string ProductName,

@@ -161,7 +161,7 @@ export default async function ProductsPage({
                 {!productsResult.ok
                   ? "Liste yüklenemedi"
                   : search
-                    ? `"${search}" için ${numberFormat.format(totalCount)} kayıt · SKU ve slug içinde arandı`
+                    ? `"${search}" için ${numberFormat.format(totalCount)} kayıt · SKU, adres ve ürün adında arandı`
                     : `${numberFormat.format(totalCount)} kayıt · sıralama ölçütü ürün sırası`}
               </p>
             </div>
@@ -175,6 +175,13 @@ export default async function ProductsPage({
                 {numberFormat.format(incompleteCount)} üründe lojistik eksik
               </span>
             )}
+
+            <Link
+              href="/admin/products/new"
+              className="inline-flex h-9 items-center rounded bg-sage-deep px-4 text-[13px] font-semibold text-card transition-colors duration-[120ms] hover:bg-sage-secondary"
+            >
+              Yeni ürün
+            </Link>
           </header>
 
           {!productsResult.ok ? (

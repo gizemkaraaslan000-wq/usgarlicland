@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { apiGet } from "@/lib/api";
+import { CATALOG_WRITE_ROLES } from "@/lib/api-types";
 import type {
   AuthenticatedUser,
+  CategoryNode,
   LanguageDto,
+  ProductMediaEntry,
+  ProductTextItem,
   PackagingFormat,
   PagedResult,
   ProductDocument,
@@ -20,13 +24,9 @@ import {
   Field,
   Meter,
   MissingCountBadge,
-  NumberInput,
   ProductStatusPill,
-  RangeField,
-  SegmentField,
   TextInput,
   ToggleField,
-  type SelectOption,
 } from "@/components/admin/products/FormField";
 import {
   TabbedPanel,
@@ -46,6 +46,10 @@ import {
   type ProductLogistics,
 } from "@/components/admin/products/LogisticsSection";
 import { DocumentDropzone } from "@/components/admin/products/DocumentDropzone";
+import { ProductBasicsForm } from "@/components/admin/products/ProductBasicsForm";
+import { ProductTextsForm } from "@/components/admin/products/ProductTextsForm";
+import { ProductGalleryEditor } from "@/components/admin/products/ProductGalleryEditor";
+import { ProductActions } from "@/components/admin/products/ProductActions";
 
 export const metadata: Metadata = {
   title: "Ürün detayı · US Garlic Land",
@@ -91,6 +95,11 @@ interface ProductDetail {
     nameEn: string;
     region: string | null;
   }[];
+  rowVersion: string | null;
+  texts: ProductTextItem[];
+  media: ProductMediaEntry[];
+  /** Bu ürünü içeren teklif satırı sayısı — 0 değilse silinemez, arşivlenir. */
+  quoteReferenceCount: number;
 }
 
 /* ── Etiket sözlükleri ────────────────────────────────────────────────── */
@@ -100,22 +109,8 @@ const decimalFormat = new Intl.NumberFormat("tr-TR", {
   maximumFractionDigits: 1,
 });
 
-const PACKAGING_OPTIONS: SelectOption[] = [
-  { value: "WithStalk", label: "Saplı" },
-  { value: "Stemless", label: "Sapsız" },
-  { value: "Peeled", label: "Soyulmuş" },
-  { value: "Powder", label: "Toz" },
-];
 
-const SIZE_OPTIONS: SelectOption[] = [
-  { value: "Large", label: "İri" },
-  { value: "Medium", label: "Orta" },
-  { value: "Small", label: "Küçük" },
-  { value: "NotApplicable", label: "Uygulanmaz" },
-];
 
-const GRAM_UNIT: SelectOption[] = [{ value: "g", label: "g" }];
-const MM_UNIT: SelectOption[] = [{ value: "mm", label: "mm" }];
 
 const DOCUMENT_TYPE_LABEL: Record<ProductDocumentType, string> = {
   Phytosanitary: "Bitki Sağlık Sertifikası",
@@ -187,6 +182,16 @@ const PRODUCT_SECTION_META = [
     description: "Ürünün kimliği ve fiziksel tanımı.",
   },
   {
+    id: "metinler",
+    label: "Metinler",
+    description: "Ürün adı, kısa özet, açıklama ve arama sonucu metni — dört dilde.",
+  },
+  {
+    id: "gorseller",
+    label: "Görseller",
+    description: "Galeri ve kapak görseli.",
+  },
+  {
     id: "ambalaj",
     label: "Ambalaj",
     description: "Perakende ve toptan sunum biçimi.",
@@ -235,7 +240,7 @@ export default async function ProductDetailPage({
     PRODUCT_SECTION_META,
   );
 
-  const [detailResult, documentsResult, checklistResult, meResult, languagesResult] =
+  const [detailResult, documentsResult, checklistResult, meResult, languagesResult, categoriesResult, varietalsResult] =
     await Promise.all([
       apiGet<ProductDetail>(`/api/products/${productId}`),
       apiGet<ProductDocument[]>(`/api/products/${productId}/documents`),
@@ -244,6 +249,8 @@ export default async function ProductDetailPage({
       ),
       apiGet<AuthenticatedUser>("/api/auth/me"),
       apiGet<LanguageDto[]>("/api/languages"),
+      apiGet<CategoryNode[]>("/api/categories"),
+      apiGet<{ id: number; name: string }[]>("/api/products/varietals"),
     ]);
 
   if (!detailResult.ok) {
@@ -277,6 +284,23 @@ export default async function ProductDetailPage({
   const documents = documentsResult.ok ? documentsResult.data : [];
   const checklist = checklistResult.ok ? checklistResult.data : [];
   const languages = languagesResult.ok ? languagesResult.data : [];
+
+  // Kategori ağacı düzleştirilir; alt kategoriler girintiyle ayırt edilir.
+  const flattenCategories = (nodes: CategoryNode[], depth: number): { id: number; label: string }[] =>
+    nodes.flatMap((n) => [
+      { id: n.id, label: `${"— ".repeat(depth)}${n.title ?? n.slug}` },
+      ...flattenCategories(n.children, depth + 1),
+    ]);
+  const categoryOptions = categoriesResult.ok
+    ? flattenCategories(categoriesResult.data, 0)
+    : [{ id: product.categoryId, label: product.categorySlug ?? `#${product.categoryId}` }];
+  const varietals = varietalsResult.ok ? varietalsResult.data : [];
+
+  // Backend CatalogWrite politikasının aynası: yetkisi olmayana kaydet düğmesi çizilmez.
+  const canWriteCatalog =
+    meResult.ok && meResult.data.roles.some((r) => (CATALOG_WRITE_ROLES as readonly string[]).includes(r));
+
+  const namedLanguages = product.texts.filter((t) => t.name).length;
 
   /*
    * Çeviri durumu ürün bazında sorgulanır: çeviri anahtarları EntityType/EntityId
@@ -380,6 +404,14 @@ export default async function ProductDetailPage({
     "temel-bilgiler": {
       fill: fillOf(basicFilled, basicValues.length),
       fillTitle: fillTitle(basicFilled, basicValues.length),
+    },
+    metinler: {
+      fill: fillOf(namedLanguages, product.texts.length),
+      fillTitle: `${namedLanguages} / ${product.texts.length} dilde ürün adı var`,
+    },
+    gorseller: {
+      fill: product.media.length > 0 ? "full" : "empty",
+      fillTitle: product.media.length > 0 ? `${product.media.length} görsel` : "Görsel yok",
     },
     ambalaj: {
       fill: fillOf(packagingFilled, 4),
@@ -512,13 +544,16 @@ export default async function ProductDetailPage({
           </div>
         </section>
 
-        {/* Bu turun kapsamı — ekranda açıkça yazılır ki kimse kaydettiğini sanmasın */}
+        {/*
+          Kapsam ekranda AÇIKÇA yazılır ki kimse kaydettiğini sanmasın. Kaydeden
+          sekmeler: Temel Bilgiler, Metinler, Görseller, Belgeler. Ambalaj ve
+          Lojistik hâlâ yalnızca GÖRÜNTÜLÜYOR.
+        */}
         <p className="mt-4 rounded border border-border-light bg-surface-subtle px-4 py-2.5 text-[12px] text-text-muted">
-          Bu ekran şu an <span className="font-medium text-text-main">salt
-          okuma</span> ve <span className="font-medium text-text-main">belge
-          yükleme</span> için bağlıdır. Form alanları düzenlenebilir görünür
-          ancak kaydetme (PUT) uçları henüz bağlanmadı — girdiğiniz değerler
-          sayfadan ayrılınca kaybolur.
+          <span className="font-medium text-text-main">Temel Bilgiler, Metinler, Görseller ve
+          Belgeler</span> sekmeleri kaydediyor.{" "}
+          <span className="font-medium text-text-main">Ambalaj ve Lojistik</span> şimdilik
+          yalnızca görüntülüyor; oradaki alanlar kaydedilmez.
         </p>
 
         <div className="mt-6">
@@ -529,90 +564,46 @@ export default async function ProductDetailPage({
             label="Ürün bölümleri"
             description={activeMeta.description}
           >
-            {/* ── TEMEL BİLGİLER ── */}
+            {/* ── TEMEL BİLGİLER — kaydediyor (PUT /api/products/{id}) ── */}
             {activeSection === "temel-bilgiler" && (
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                <Field label="Ürün adı (slug)" htmlFor="basic-slug">
-                  <TextInput id="basic-slug" value={product.slug} />
-                </Field>
-
-                <Field label="SKU" htmlFor="basic-sku">
-                  <TextInput id="basic-sku" value={product.sku} mono />
-                </Field>
-
-                <SegmentField
-                  label="Format"
-                  name="basic-packagingFormat"
-                  options={PACKAGING_OPTIONS}
-                  value={product.packagingFormat}
+              <>
+                <ProductBasicsForm
+                  product={{
+                    id: product.id,
+                    sku: product.sku,
+                    slug: product.slug,
+                    categoryId: product.categoryId,
+                    varietalSpecificationId: product.varietalSpecification?.id ?? null,
+                    packagingFormat: product.packagingFormat,
+                    sizeGrade: product.sizeGrade,
+                    bulbsPerPack: product.bulbsPerPack,
+                    netWeightMinG: product.netWeightMinG,
+                    netWeightMaxG: product.netWeightMaxG,
+                    weightTolerancePercent: product.weightTolerancePercent,
+                    harvestSeason: product.harvestSeason,
+                    originText: product.originText,
+                    sortOrder: product.sortOrder,
+                    rowVersion: product.rowVersion,
+                  }}
+                  categories={categoryOptions}
+                  varietals={varietals}
+                  canWrite={canWriteCatalog}
                 />
+                <p className="mt-5 text-[11px] leading-5 text-text-muted">
+                  Kalibre ({product.caliberMinMm ?? "—"}–{product.caliberMaxMm ?? "—"} mm) müşteri
+                  teyidi bekliyor; teyit alınmadan doldurulmaz ve bu formda düzenlenmez.
+                </p>
+              </>
+            )}
 
-                <SegmentField
-                  label="Boy"
-                  name="basic-sizeGrade"
-                  options={SIZE_OPTIONS}
-                  value={product.sizeGrade}
-                  note={
-                    product.sizeGrade === "NotApplicable"
-                      ? "Toz ve soyulmuş üründe boy sınıfı uygulanmaz."
-                      : undefined
-                  }
-                />
+            {/* ── METİNLER — ad, özet, açıklama, meta (dört dil) ── */}
+            {activeSection === "metinler" && (
+              <ProductTextsForm productId={product.id} texts={product.texts} canWrite={canWriteCatalog} />
+            )}
 
-                <Field
-                  label="Baş adedi"
-                  htmlFor="basic-bulbsPerPack"
-                  missing={product.bulbsPerPack === null}
-                >
-                  <NumberInput
-                    id="basic-bulbsPerPack"
-                    value={product.bulbsPerPack}
-                    placeholder="örn. 3"
-                  />
-                </Field>
-
-                <RangeField
-                  label="Net ağırlık"
-                  id="basic-netWeight"
-                  min={product.netWeightMinG}
-                  max={product.netWeightMaxG}
-                  unitOptions={GRAM_UNIT}
-                  placeholderMin="asgari"
-                  placeholderMax="azami"
-                  missing={
-                    product.netWeightMinG === null &&
-                    product.netWeightMaxG === null
-                  }
-                />
-
-                <Field label="Menşei" htmlFor="basic-originText">
-                  <TextInput id="basic-originText" value={product.originText} />
-                </Field>
-
-                <Field
-                  label="Hasat sezonu"
-                  htmlFor="basic-harvestSeason"
-                  missing={!product.harvestSeason}
-                >
-                  <TextInput
-                    id="basic-harvestSeason"
-                    value={product.harvestSeason}
-                    placeholder="örn. Temmuz – Ağustos"
-                  />
-                </Field>
-
-                <RangeField
-                  label="Kalibre"
-                  id="basic-caliber"
-                  min={product.caliberMinMm}
-                  max={product.caliberMaxMm}
-                  unitOptions={MM_UNIT}
-                  placeholderMin="asgari"
-                  placeholderMax="azami"
-                  note="Müşteri teyidi bekliyor. Kalibre değerleri teyit alınmadan doldurulmaz; boş olması normaldir."
-                  className="md:col-span-2"
-                />
-              </div>
+            {/* ── GÖRSELLER ── */}
+            {activeSection === "gorseller" && (
+              <ProductGalleryEditor productId={product.id} media={product.media} canWrite={canWriteCatalog} />
             )}
 
             {/* ── AMBALAJ ── */}
@@ -752,41 +743,24 @@ export default async function ProductDetailPage({
         </div>
       </main>
 
-      {/* ── Alt aksiyon barı ── */}
+      {/* ── Alt aksiyon barı — yayın durumu ve silme bağlı ── */}
       <div className="sticky bottom-0 z-20 border-t border-border-light bg-card">
-        <div className="mx-auto flex h-actionbar max-w-[1440px] items-center justify-between gap-4 px-6">
-          {/*
-            Otomatik kayıt göstergesi DOLU DEĞİL: bu turda PUT ucu bağlanmadı,
-            "Taslak kaydedildi" yazmak kaydedilmemiş bir formu kaydedilmiş
-            göstermek olurdu. Nokta içi boş halka olarak durur.
-          */}
+        <div className="mx-auto flex min-h-actionbar max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-2">
           <p className="flex items-center gap-2 text-[12px] text-text-muted">
-            <span
-              aria-hidden
-              className="size-1.5 shrink-0 rounded-full border border-border-light"
-            />
-            Otomatik kayıt bağlı değil · değişiklikler saklanmıyor
+            <ProductStatusPill status={product.status} />
+            {product.publishedAt && product.status === "Published" && (
+              <span>Yayında: {formatDate(product.publishedAt)}</span>
+            )}
           </p>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-disabled="true"
-              title="Public site henüz yayında değil"
-              className="h-8 rounded px-3 text-[13px] text-sage-deep transition-colors duration-[120ms] hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-sage-deep focus-visible:outline-offset-2"
-            >
-              Sitede önizle
-            </button>
-
-            <button
-              type="button"
-              aria-disabled="true"
-              title="Yayınlama ucu bu turda bağlanmadı"
-              className="h-8 rounded bg-sage-deep px-4 text-[13px] font-semibold text-white transition-colors duration-[120ms] hover:bg-sage-secondary focus-visible:outline-2 focus-visible:outline-sage-deep focus-visible:outline-offset-2"
-            >
-              Yayınla
-            </button>
-          </div>
+          <ProductActions
+            productId={product.id}
+            slug={product.slug}
+            status={product.status}
+            quoteReferenceCount={product.quoteReferenceCount}
+            canWrite={canWriteCatalog}
+            siteOrigin=""
+          />
         </div>
       </div>
     </>
