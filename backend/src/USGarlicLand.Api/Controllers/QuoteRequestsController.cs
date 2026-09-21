@@ -311,6 +311,9 @@ public class QuoteRequestsController(AppDbContext db, ICurrentUserProvider curre
     /// Müşteri beyanı (form alanları) bilinçli olarak güncellenmez.
     /// </summary>
     [HttpPut("{id:int}")]
+    // Durum, atama ve not değiştirmek teklif ekibinin işi. RfqWrite tanımlıydı ama bu
+    // uca bağlanmamıştı: Çevirmen veya İçerik Editörü bir talebi "Kazanıldı" yapabiliyordu.
+    [Authorize(Policy = AuthorizationPolicies.RfqWrite)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

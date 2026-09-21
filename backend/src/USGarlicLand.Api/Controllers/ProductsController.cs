@@ -19,7 +19,8 @@ namespace USGarlicLand.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
-// Public katalog uclari henuz yazilmadi: bu controller tamamen panel icidir.
+// Okuma AdminPanel (tüm panel rolleri); YAZMA uç bazında CatalogWrite. Önceden yazma
+// uçları korumasızdı: Çevirmen ve İhracat Operatörü ürün oluşturup yayına alabiliyordu.
 [Authorize(Policy = AuthorizationPolicies.AdminPanel)]
 public class ProductsController(AppDbContext db) : ControllerBase
 {
@@ -170,6 +171,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
     /// için, satırı sonradan açmayı kullanıcıya bırakmak kaydı kuyruktan gizler.
     /// </summary>
     [HttpPost]
+    [Authorize(Policy = AuthorizationPolicies.CatalogWrite)]
     [ProducesResponseType(typeof(ProductDetailDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -230,6 +232,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
     /// DbUpdateConcurrencyException'a yol açar — panel operatörü kör üzerine yazmaz.
     /// </summary>
     [HttpPut("{id:int}")]
+    [Authorize(Policy = AuthorizationPolicies.CatalogWrite)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -299,6 +302,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
     /// elle "tamam" işaretleyip eksik veriden konteyner hesabı üretilmesine yol açabilir.
     /// </summary>
     [HttpPut("{id:int}/logistics")]
+    [Authorize(Policy = AuthorizationPolicies.CatalogWrite)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

@@ -121,6 +121,9 @@ export default async function QuoteRequestDetailPage({
   const activeSection = resolveSection(params_.bolum, RFQ_SECTION_META);
 
   const userInitials = meResult.ok ? meResult.data.initials : "?";
+  // Backend RfqWrite politikasının aynası: Admin + ExportOperator.
+  const canWriteRfq =
+    meResult.ok && meResult.data.roles.some((r) => r === "Admin" || r === "ExportOperator");
 
   if (!detailResult.ok) {
     if (detailResult.status === 404) notFound();
@@ -470,17 +473,31 @@ export default async function QuoteRequestDetailPage({
 
           {/* ── SAĞ: operatörün işi ── */}
           <aside className="space-y-6 xl:sticky xl:top-[72px] xl:self-start">
-            <RfqStatusForm
-              quoteRequestId={rfq.id}
-              status={rfq.status}
-              estimatedValueEur={rfq.estimatedValueEur}
-              internalNotes={rfq.internalNotes}
-              assignedUserId={rfq.assignedUserId}
-              assignedUserFullName={rfq.assignedUserFullName}
-              assignableUsers={assignableUsers}
-              closedAt={rfq.closedAt}
-              updatedAt={rfq.updatedAt}
-            />
+            {/*
+              Yazma yetkisi (RfqWrite) Admin ve İhracat Operatörü'nde. Diğer
+              rollere form ÇİZİLMEZ: kaydet dediğinde 403 alacağı bir form
+              göstermek, panelin yalan söylemesidir (Ayarlar ekranındaki kalıp).
+            */}
+            {canWriteRfq ? (
+              <RfqStatusForm
+                quoteRequestId={rfq.id}
+                status={rfq.status}
+                estimatedValueEur={rfq.estimatedValueEur}
+                internalNotes={rfq.internalNotes}
+                assignedUserId={rfq.assignedUserId}
+                assignedUserFullName={rfq.assignedUserFullName}
+                assignableUsers={assignableUsers}
+                closedAt={rfq.closedAt}
+                updatedAt={rfq.updatedAt}
+              />
+            ) : (
+              <p className="rounded border border-border-light bg-surface-subtle px-4 py-3 text-[12px] leading-5 text-text-muted">
+                Talebin durumunu, sorumlusunu ve notlarını yalnızca{" "}
+                <span className="font-medium text-text-main">Yönetici</span> ve{" "}
+                <span className="font-medium text-text-main">İhracat Operatörü</span>{" "}
+                değiştirebilir. Bu ekranı görüntüleme amaçlı açtınız.
+              </p>
+            )}
 
             <section
               aria-labelledby="rfq-record-title"
