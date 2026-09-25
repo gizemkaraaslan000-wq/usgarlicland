@@ -85,7 +85,9 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         e.Property(x => x.DraftVersion).HasMaxLength(10);
         e.Property(x => x.WeightTolerancePercent).HasPrecision(5, 2);
 
-        e.Property(x => x.RowVersion).IsRowVersion();
+        // PostgreSQL'de rowversion yok: kolon bytea, değeri AppDbContext üretir
+        // (ApplyRowVersions). Eşzamanlılık davranışı ve API sözleşmesi aynı.
+        e.Property(x => x.RowVersion).IsConcurrencyToken();
 
         e.HasIndex(x => x.Sku).IsUnique();
         e.HasIndex(x => x.Slug).IsUnique();

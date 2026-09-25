@@ -134,7 +134,7 @@ builder.Services.AddControllers()
 // ─────────────────────────────── EF Core ───────────────────────────────
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(
+    options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection"),
         sql => sql
             .MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)
@@ -320,8 +320,31 @@ builder.Services.PostConfigure<LocalStorageOptions>(o =>
         o.RootPath = Path.Combine(builder.Environment.ContentRootPath, o.RootPath);
 });
 
-// Buluta taşırken DEĞİŞECEK TEK SATIR: S3StorageService veya AzureBlobStorageService.
-builder.Services.AddSingleton<IStorageService, LocalFileStorageService>();
+/*
+ * DEPO SEÇİMİ — Supabase varsa o, yoksa yerel disk.
+ *
+ * Railway'in diski her dağıtımda sıfırlanır: orada yerel depo kullanılırsa
+ * yüklenen her görsel ilk güncellemede kaybolur. Bu yüzden yayında
+ * Supabase__Url ve Supabase__ServiceKey ortam değişkenleri verilir ve dosyalar
+ * veritabanıyla aynı yerde durur. Geliştirici makinesinde bu değişkenler yoktur,
+ * uygulama sessizce yerel diske düşer — kurulum gerektirmez.
+ *
+ * Veritabanındaki StoragePath değerleri iki sürücüde de aynı biçimdedir.
+ */
+builder.Services.Configure<SupabaseStorageOptions>(
+    builder.Configuration.GetSection(SupabaseStorageOptions.SectionName));
+
+var supabaseStorage = builder.Configuration
+    .GetSection(SupabaseStorageOptions.SectionName).Get<SupabaseStorageOptions>();
+
+if (supabaseStorage?.IsConfigured == true)
+{
+    builder.Services.AddHttpClient<IStorageService, SupabaseStorageService>();
+}
+else
+{
+    builder.Services.AddSingleton<IStorageService, LocalFileStorageService>();
+}
 builder.Services.AddScoped<IMediaUsageTracker, MediaUsageTracker>();
 builder.Services.AddSingleton<IImageVariantService, SkiaImageVariantService>();
 builder.Services.AddScoped<MediaAssetFiles>();

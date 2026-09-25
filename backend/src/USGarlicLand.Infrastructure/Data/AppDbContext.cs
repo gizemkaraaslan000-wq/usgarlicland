@@ -223,13 +223,34 @@ public class AppDbContext : DbContext
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         ApplyAuditInformation();
+        ApplyRowVersions();
         return base.SaveChangesAsync(cancellationToken);
     }
 
     public override int SaveChanges()
     {
         ApplyAuditInformation();
+        ApplyRowVersions();
         return base.SaveChanges();
+    }
+
+    /// <summary>
+    /// Eşzamanlılık damgası. SQL Server'da bunu `rowversion` kolonu kendisi
+    /// üretiyordu; PostgreSQL'de öyle bir tip yok. Değeri burada üretiyoruz:
+    /// her ekleme/güncellemede yeni bir rastgele damga yazılır, EF de kolonu
+    /// eşzamanlılık belirteci olarak WHERE'e koyar. Sonuç aynı: paneldeki iki
+    /// operatörden ikincisi eski damgayla kaydederse 0 satır etkilenir ve
+    /// DbUpdateConcurrencyException fırlar ("kayıt değişmiş" uyarısı).
+    ///
+    /// API sözleşmesi DEĞİŞMEDİ: alan yine byte[] ve istemci onu opak taşır.
+    /// </summary>
+    private void ApplyRowVersions()
+    {
+        foreach (var entry in ChangeTracker.Entries<IHasRowVersion>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+                entry.Entity.RowVersion = Guid.NewGuid().ToByteArray();
+        }
     }
 
     /// <summary>CreatedAt/UpdatedAt ve kullanıcı alanlarını otomatik doldurur.</summary>

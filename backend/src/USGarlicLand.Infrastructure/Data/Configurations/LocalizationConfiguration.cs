@@ -21,7 +21,7 @@ public class LanguageConfiguration : IEntityTypeConfiguration<Language>
         // Yalnızca bir varsayılan dil olabilir
         e.HasIndex(x => x.IsDefault)
             .IsUnique()
-            .HasFilter("[IsDefault] = 1")
+            .HasFilter("\"IsDefault\"")
             .HasDatabaseName("UX_Languages_SingleDefault");
     }
 }
@@ -42,7 +42,7 @@ public class TranslationKeyConfiguration : IEntityTypeConfiguration<TranslationK
         // Bir kaydın belirli bir alanı için tek anahtar
         e.HasIndex(x => new { x.EntityType, x.EntityId, x.FieldName })
             .IsUnique()
-            .HasFilter("[EntityType] IS NOT NULL")
+            .HasFilter("\"EntityType\" IS NOT NULL")
             .HasDatabaseName("UX_TranslationKeys_Entity");
 
         e.HasOne(x => x.ContextMediaAsset)
@@ -58,7 +58,9 @@ public class TranslationValueConfiguration : IEntityTypeConfiguration<Translatio
     {
         e.ToTable("TranslationValues");
 
-        e.Property(x => x.RowVersion).IsRowVersion();
+        // PostgreSQL'de rowversion yok: kolon bytea, değeri AppDbContext üretir
+        // (ApplyRowVersions). Eşzamanlılık davranışı ve API sözleşmesi aynı.
+        e.Property(x => x.RowVersion).IsConcurrencyToken();
 
         e.HasIndex(x => new { x.TranslationKeyId, x.LanguageId }).IsUnique();
 

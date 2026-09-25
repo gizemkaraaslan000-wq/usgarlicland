@@ -105,7 +105,7 @@ public class PortConfiguration : IEntityTypeConfiguration<Port>
         e.Property(x => x.Name).HasMaxLength(120).IsRequired();
         e.Property(x => x.UnLocode).HasMaxLength(10);
 
-        e.HasIndex(x => x.UnLocode).IsUnique().HasFilter("[UnLocode] IS NOT NULL");
+        e.HasIndex(x => x.UnLocode).IsUnique().HasFilter("\"UnLocode\" IS NOT NULL");
 
         e.HasOne(x => x.Country).WithMany(x => x.Ports)
             .HasForeignKey(x => x.CountryId).OnDelete(DeleteBehavior.Restrict);
@@ -146,7 +146,7 @@ public class MediaAssetConfiguration : IEntityTypeConfiguration<MediaAsset>
         e.Property(x => x.ThumbnailStoragePath).HasMaxLength(500);
 
         // Mükerrer yükleme engeli
-        e.HasIndex(x => x.Hash).IsUnique().HasFilter("[Hash] IS NOT NULL AND [IsDeleted] = 0");
+        e.HasIndex(x => x.Hash).IsUnique().HasFilter("\"Hash\" IS NOT NULL AND NOT \"IsDeleted\"");
         e.HasIndex(x => new { x.MediaType, x.CreatedAt });
         e.HasIndex(x => x.IsUsed);
 
@@ -222,7 +222,7 @@ public class PageConfiguration : IEntityTypeConfiguration<Page>
          * ise veritabanı indeksinden 500 alırdı. MediaAsset.Hash ile aynı
          * kalıp.
          */
-        e.HasIndex(x => x.Slug).IsUnique().HasFilter("[IsDeleted] = 0");
+        e.HasIndex(x => x.Slug).IsUnique().HasFilter("NOT \"IsDeleted\"");
 
         // Kasa HTML-Sayfalar §10: "(yayinda, dil)" indeksi. Bu projede dil
         // sayfada değil çeviride; kalan ayırt edici alan yayın durumu.
@@ -279,7 +279,7 @@ public class NewsletterSubscriberConfiguration : IEntityTypeConfiguration<Newsle
         e.HasIndex(x => x.UnsubscribeToken).IsUnique();
 
         // Onay belirteci kullanıldıktan sonra null olur; filtreli benzersizlik.
-        e.HasIndex(x => x.ConfirmToken).IsUnique().HasFilter("[ConfirmToken] IS NOT NULL");
+        e.HasIndex(x => x.ConfirmToken).IsUnique().HasFilter("\"ConfirmToken\" IS NOT NULL");
     }
 }
 
@@ -504,7 +504,7 @@ public class CompanyCertificateConfiguration : IEntityTypeConfiguration<CompanyC
         e.Property(x => x.CertificateNumber).HasMaxLength(60);
         e.Property(x => x.IssuingBody).HasMaxLength(200);
 
-        e.HasIndex(x => x.CertificateNumber).IsUnique().HasFilter("[CertificateNumber] IS NOT NULL");
+        e.HasIndex(x => x.CertificateNumber).IsUnique().HasFilter("\"CertificateNumber\" IS NOT NULL");
 
         // Kasa Belgeler §10: yayın filtresi + sıralama.
         e.HasIndex(x => new { x.IsActive, x.SortOrder });

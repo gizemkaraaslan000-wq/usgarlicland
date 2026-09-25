@@ -27,7 +27,9 @@ public class ProductLogisticsConfiguration : IEntityTypeConfiguration<ProductLog
         e.Property(x => x.StorageTempMaxC).HasPrecision(5, 1);
         e.Property(x => x.CartonMaterial).HasMaxLength(150);
 
-        e.Property(x => x.RowVersion).IsRowVersion();
+        // PostgreSQL'de rowversion yok: kolon bytea, değeri AppDbContext üretir
+        // (ApplyRowVersions). Eşzamanlılık davranışı ve API sözleşmesi aynı.
+        e.Property(x => x.RowVersion).IsConcurrencyToken();
 
         // "Lojistiği eksik ürünler" listesi panelin ana iş akışı
         e.HasIndex(x => x.IsComplete);
@@ -120,7 +122,7 @@ public class ProductMediaConfiguration : IEntityTypeConfiguration<ProductMedia>
         // Ürün başına tek kapak görseli
         e.HasIndex(x => x.ProductId)
             .IsUnique()
-            .HasFilter("[IsCover] = 1")
+            .HasFilter("\"IsCover\"")
             .HasDatabaseName("UX_ProductMedia_SingleCover");
 
         e.HasOne(x => x.Product)
@@ -150,7 +152,7 @@ public class ProductDocumentConfiguration : IEntityTypeConfiguration<ProductDocu
         // Aynı ürün + belge türü + dil için tek "güncel" sürüm
         e.HasIndex(x => new { x.ProductId, x.DocumentType, x.LanguageId })
             .IsUnique()
-            .HasFilter("[IsCurrent] = 1 AND [IsDeleted] = 0")
+            .HasFilter("\"IsCurrent\" AND NOT \"IsDeleted\"")
             .HasDatabaseName("UX_ProductDocuments_SingleCurrent");
 
         e.HasIndex(x => x.ValidUntil);

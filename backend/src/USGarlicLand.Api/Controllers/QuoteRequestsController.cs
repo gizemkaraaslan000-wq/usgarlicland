@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using USGarlicLand.Application.Common;
 using USGarlicLand.Application.Notifications;
@@ -418,18 +418,19 @@ public class QuoteRequestsController(
     /// aynı numara iki kez üretilir ve ReferenceNo üzerindeki benzersiz index
     /// ihlal edilir (istek 500 alır). Public form trafiği saatte birkaç talep
     /// seviyesinde olduğu için şimdilik kabul edilebilir. Kalıcı çözüm Faz 2'de:
-    /// ülke+yıl başına ayrı bir sayaç tablosu ya da SQL Server SEQUENCE.
+    /// ülke+yıl başına ayrı bir sayaç tablosu ya da PostgreSQL SEQUENCE.
     ///
     /// Soft-delete edilmiş kayıtlar da sayılır (IgnoreQueryFilters): benzersiz index
     /// filtresiz olduğu için silinmiş bir kaydın numarası hâlâ "dolu" sayılır.
     /// </summary>
     /// <summary>
-    /// SQL Server benzersizlik ihlali kodları: 2601 (unique index), 2627 (unique constraint).
+    /// PostgreSQL benzersizlik ihlali: SQLSTATE 23505. (SQL Server'dayken
+    /// 2601/2627 idi; veritabanı Supabase/PostgreSQL'e taşındı.)
     /// Yalnızca ReferenceNo çakışmasında yeniden denenir; başka bir ihlal yutulmaz.
     /// </summary>
     private static bool IsDuplicateReferenceNo(DbUpdateException ex) =>
-        ex.InnerException is SqlException { Number: 2601 or 2627 } sql &&
-        sql.Message.Contains(nameof(QuoteRequest.ReferenceNo), StringComparison.OrdinalIgnoreCase);
+        ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg &&
+        (pg.ConstraintName ?? pg.Message).Contains(nameof(QuoteRequest.ReferenceNo), StringComparison.OrdinalIgnoreCase);
 
     private async Task<string> GenerateReferenceNoAsync(int countryId, string isoAlpha2, int year, CancellationToken ct)
     {
