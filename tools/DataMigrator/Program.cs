@@ -1,6 +1,7 @@
 using System.Data;
 using Microsoft.Data.SqlClient;
 using Npgsql;
+using NpgsqlTypes;
 
 // ─────────────────────────────────────────────────────────────────────────
 // SQL Server → PostgreSQL veri taşıyıcı (tek seferlik, taşıma için)
@@ -25,6 +26,30 @@ if (args.Length < 2)
 {
     Console.Error.WriteLine("Kullanım: DataMigrator <sqlserver-conn> <postgres-conn> [--force]");
     return 1;
+}
+
+// Yardımcı mod: hedefte SQL çalıştır (taşıma sonrası doğrulama ve temizlik için;
+// bu makinede psql kurulu değil).
+//   DataMigrator --sql "<postgres-conn>" <dosya.sql>
+if (args[0] == "--sql")
+{
+    await using var sqlConn = new NpgsqlConnection(args[1]);
+    await sqlConn.OpenAsync();
+    await using var sqlCmd = new NpgsqlCommand(await File.ReadAllTextAsync(args[2]), sqlConn);
+    await using var sqlReader = await sqlCmd.ExecuteReaderAsync();
+    do
+    {
+        if (sqlReader.FieldCount == 0) continue;
+        var headers = Enumerable.Range(0, sqlReader.FieldCount).Select(sqlReader.GetName);
+        Console.WriteLine(string.Join(" | ", headers));
+        while (await sqlReader.ReadAsync())
+        {
+            var cells = Enumerable.Range(0, sqlReader.FieldCount)
+                .Select(i => sqlReader.IsDBNull(i) ? "" : sqlReader.GetValue(i)?.ToString() ?? "");
+            Console.WriteLine(string.Join(" | ", cells));
+        }
+    } while (await sqlReader.NextResultAsync());
+    return 0;
 }
 
 var sqlServerConn = args[0];
@@ -69,7 +94,8 @@ var report = new List<(string Table, int Source, int Copied)>();
 
 foreach (var table in tables)
 {
-    var columns = await ReadColumnsAsync(pg, table);
+    var columnTypes = await ReadColumnsAsync(pg, table);
+    var columns = columnTypes.Keys.ToList();
     var sourceColumns = await ReadSqlServerColumnsAsync(ms, table);
     var shared = columns.Where(sourceColumns.Contains).ToList();
 
@@ -83,7 +109,8 @@ foreach (var table in tables)
     if (missing.Count > 0)
         Console.WriteLine($"  {table,-34} UYARI: kaynakta olmayan kolon(lar): {string.Join(", ", missing)}");
 
-    var rows = new List<object?[]>();
+    var targetTypes = shared.Select(c => columnTypes[c]).ToArray();
+    var rows = new List<(object?[] Values, string[] Types)>();
     await using (var read = new SqlCommand(
         $"SELECT {string.Join(", ", shared.Select(c => $"[{c}]"))} FROM [{table}]", ms))
     await using (var reader = await read.ExecuteReaderAsync())
@@ -101,7 +128,7 @@ foreach (var table in tables)
 
                 values[i] = value;
             }
-            rows.Add(values);
+            rows.Add((values, targetTypes));
         }
     }
 
@@ -114,10 +141,12 @@ foreach (var table in tables)
         foreach (var row in rows)
         {
             await writer.StartRowAsync();
-            foreach (var value in row)
+            for (var i = 0; i < row.Values.Length; i++)
             {
-                if (value is null) await writer.WriteNullAsync();
-                else await writer.WriteAsync(value);
+                // Tür eşlemesi AÇIK verilir: ikili COPY'de Npgsql tahmin
+                // yürütmez. TimeSpan varsayılan olarak interval'a gider ve
+                // 'time' kolonunda 22P03 verir (ölçüldü: BusinessHours.OpenTime).
+                await WriteValueAsync(writer, row.Values[i], row.Types[i]);
             }
         }
 
@@ -228,15 +257,64 @@ static async Task<List<string>> ReadTableOrderAsync(NpgsqlConnection pg)
     return ordered;
 }
 
-static async Task<List<string>> ReadColumnsAsync(NpgsqlConnection pg, string table)
+/// <summary>
+/// Kolon adı → HEDEF tipi. Tip tahmini kaynaktan yapılamaz: SQL Server 'date'
+/// kolonunu da DateTime olarak döndürüyor, PostgreSQL 'date' kolonuna
+/// timestamptz yazınca 22P03 veriyor (ölçüldü: GeographicalIndications.ApplicationDate).
+/// </summary>
+static async Task<Dictionary<string, string>> ReadColumnsAsync(NpgsqlConnection pg, string table)
 {
-    var columns = new List<string>();
+    var columns = new Dictionary<string, string>(StringComparer.Ordinal);
     await using var cmd = new NpgsqlCommand(
-        "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name=@t ORDER BY ordinal_position", pg);
+        "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema='public' AND table_name=@t ORDER BY ordinal_position", pg);
     cmd.Parameters.AddWithValue("t", table);
     await using var reader = await cmd.ExecuteReaderAsync();
-    while (await reader.ReadAsync()) columns.Add(reader.GetString(0));
+    while (await reader.ReadAsync()) columns[reader.GetString(0)] = reader.GetString(1);
     return columns;
+}
+
+/// <summary>Değeri hedef kolonun tipine göre yazar.</summary>
+static async Task WriteValueAsync(NpgsqlBinaryImporter writer, object? value, string targetType)
+{
+    if (value is null) { await writer.WriteNullAsync(); return; }
+
+    switch (targetType)
+    {
+        case "date":
+            await writer.WriteAsync(
+                value switch
+                {
+                    DateOnly d => d,
+                    DateTime dt => DateOnly.FromDateTime(dt),
+                    _ => (DateOnly)value,
+                }, NpgsqlDbType.Date);
+            return;
+
+        case "time without time zone":
+            await writer.WriteAsync(
+                value switch
+                {
+                    TimeOnly t => t,
+                    TimeSpan ts => TimeOnly.FromTimeSpan(ts),
+                    DateTime dt => TimeOnly.FromDateTime(dt),
+                    _ => (TimeOnly)value,
+                }, NpgsqlDbType.Time);
+            return;
+
+        case "timestamp with time zone":
+            await writer.WriteAsync(
+                DateTime.SpecifyKind((DateTime)value, DateTimeKind.Utc), NpgsqlDbType.TimestampTz);
+            return;
+
+        case "timestamp without time zone":
+            await writer.WriteAsync(
+                DateTime.SpecifyKind((DateTime)value, DateTimeKind.Unspecified), NpgsqlDbType.Timestamp);
+            return;
+
+        default:
+            await writer.WriteAsync(value);
+            return;
+    }
 }
 
 static async Task<HashSet<string>> ReadSqlServerColumnsAsync(SqlConnection ms, string table)

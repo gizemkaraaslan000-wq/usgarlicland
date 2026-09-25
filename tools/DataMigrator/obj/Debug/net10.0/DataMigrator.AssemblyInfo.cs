@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("DataMigrator")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+79584be8442c995a42ada1d79ea0d2a0ae268e68")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+caec7ed22c5905a522c25b63ba6fc5654d1ea222")]
 [assembly: System.Reflection.AssemblyProductAttribute("DataMigrator")]
 [assembly: System.Reflection.AssemblyTitleAttribute("DataMigrator")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
